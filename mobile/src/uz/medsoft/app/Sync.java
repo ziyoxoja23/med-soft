@@ -19,7 +19,7 @@ final class Sync {
         if (!Store.online(c) || !Store.signedIn(c)) return;
         String server = Store.server(c), cookie = CookieManager.getInstance().getCookie(server);
         try {
-            Reply reply = post(server + "api/app.sync", cookie == null ? "" : cookie, timeout);
+            Reply reply = post(server + "api/app.sync", cookie == null ? "" : cookie, timeout, "{}");
             if (!server.equals(Store.server(c)) || !Store.signedIn(c)) return; // shu orada chiqib ketgan
             if (reply.status == 401) {
                 Store.signOut(c);
@@ -51,15 +51,21 @@ final class Sync {
         Reply(int status, String body) { this.status = status; this.body = body; }
     }
 
-    private static Reply post(String url, String cookie, int timeout) throws IOException {
+    /** Serverda biror narsa o'zgarguncha (eng ko'pi 50 soniya) javob kutadi. */
+    static Reply waitForChange(Context c, long since) throws IOException {
+        String server = Store.server(c), cookie = CookieManager.getInstance().getCookie(server);
+        return post(server + "api/live.wait", cookie == null ? "" : cookie, 70_000, "{\"since\":" + since + "}");
+    }
+
+    private static Reply post(String url, String cookie, int timeout, String body) throws IOException {
         HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
         try {
-            http.setConnectTimeout(timeout); http.setReadTimeout(timeout);
+            http.setConnectTimeout(Math.min(timeout, 10_000)); http.setReadTimeout(timeout);
             http.setInstanceFollowRedirects(false);
             http.setRequestMethod("POST"); http.setDoOutput(true);
             http.setRequestProperty("Content-Type", "application/json");
             http.setRequestProperty("Cookie", cookie);
-            http.getOutputStream().write("{}".getBytes(StandardCharsets.UTF_8));
+            http.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));
             int status = http.getResponseCode();
             return new Reply(status, status == 200 ? read(http.getInputStream()) : "");
         } finally { http.disconnect(); }

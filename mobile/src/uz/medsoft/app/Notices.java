@@ -9,7 +9,7 @@ import org.json.JSONObject;
 
 /** Oddiy xabarlar: tahlil tayyor bo'ldi, ukol qilinmadi va boshqalar. */
 final class Notices {
-    static final String ALARM = "alarm", NOTICE = "notice";
+    static final String ALARM = "alarm", NOTICE = "notice", SHIFT = "shift";
     private static final int SIGNED_OUT = 2;
 
     static void channels(Context c) {
@@ -20,6 +20,7 @@ final class Notices {
         alarm.enableVibration(false);
         alarm.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         manager.createNotificationChannel(alarm);
+        manager.createNotificationChannel(new NotificationChannel(SHIFT, text.getString(R.string.channel_shift), NotificationManager.IMPORTANCE_LOW));
         manager.createNotificationChannel(new NotificationChannel(NOTICE, text.getString(R.string.channel_notice), NotificationManager.IMPORTANCE_HIGH));
     }
 

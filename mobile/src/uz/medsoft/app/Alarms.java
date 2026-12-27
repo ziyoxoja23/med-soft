@@ -20,6 +20,7 @@ final class Alarms {
         else manager.setAlarmClock(new AlarmManager.AlarmClockInfo(Math.max(next, now + 500), open(c)), ring);
         if (Store.online(c) && Store.signedIn(c)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, now + EVERY, refresh);
         else manager.cancel(refresh);
+        ShiftService.update(c);
     }
 
     private static PendingIntent intent(Context c, String action) {

@@ -25,6 +25,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
@@ -266,5 +269,42 @@ public final class AlarmTest {
         MainActivity main = Robolectric.buildActivity(MainActivity.class).setup().get();
         assertTrue(MainActivity.visible());
         assertTrue(shadowOf((android.webkit.WebView) ((ViewGroup) main.findViewById(android.R.id.content)).getChildAt(0)).getLastLoadedUrl().endsWith("index.html?connect=new"));
+    }
+
+    @Test public void smenada_yopiq_ilovaga_yangi_ukol_darhol_keladi() throws Exception {
+        CountDownLatch came = new CountDownLatch(1);
+        AtomicBoolean walkIn = new AtomicBoolean();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.setExecutor(Executors.newCachedThreadPool());
+        server.createContext("/", x -> {
+            String asked = new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            String body;
+            try {
+                if (x.getRequestURI().getPath().endsWith("live.wait")) {
+                    if (asked.contains(":1}")) came.await();
+                    else if (asked.contains(":2}")) Thread.sleep(60_000);
+                    body = "{\"data\":{\"version\":" + (asked.contains(":0}") ? 1 : 2) + "}}";
+                } else body = new JSONObject().put("data", walkIn.get() ? plan(dose(7, now() + 300_000, "Ko'cha Odami")) : plan()).toString();
+            } catch (Exception e) { return; }
+            byte[] out = body.getBytes(StandardCharsets.UTF_8);
+            x.sendResponseHeaders(200, out.length); x.getResponseBody().write(out); x.close();
+        });
+        server.start();
+        Store.setServer(app, "http://127.0.0.1:" + server.getAddress().getPort() + "/");
+        Sync.accept(app, plan(), false);
+        Intent started = shadowOf(app).getNextStartedService();
+        assertEquals(ShiftService.class.getName(), started.getComponent().getClassName());
+        ServiceController<ShiftService> shift = Robolectric.buildService(ShiftService.class, started).create().startCommand(0, 1);
+        assertEquals("Smenadasiz", shadowOf(shift.get()).getLastForegroundNotification().extras.getString(Notification.EXTRA_TITLE));
+        Thread.sleep(500);
+        assertEquals(-1, nextRing());
+        walkIn.set(true);
+        came.countDown();
+        for (int i = 0; i < 100 && nextRing() < 0; i++) Thread.sleep(30);
+        assertTrue("budilnik qo'yildi", nextRing() > 0);
+        // Smena tugasa yoki chiqib ketilsa, aloqa ham yopiladi.
+        Store.signOut(app); Alarms.schedule(app);
+        assertEquals(ShiftService.class.getName(), shadowOf(app).getNextStoppedService().getComponent().getClassName());
+        shift.destroy();
     }
 }

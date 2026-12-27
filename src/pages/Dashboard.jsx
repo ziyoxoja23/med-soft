@@ -11,11 +11,12 @@ import { TodayQueue, useVisitActions } from './Appointments.jsx'
 import { TodayDoctors } from './Doctors.jsx'
 import { MyShift } from './Shifts.jsx'
 import { TaskNote } from './Tasks.jsx'
+import WalkIns from './WalkIns.jsx'
 import Injections from './Injections.jsx'
 import { InvoiceTable } from './Invoices.jsx'
 import Lab from './Lab.jsx'
 import Pharmacy from './Pharmacy.jsx'
-import { AppointmentForm, ApptBadge, DOSE, DateRange, InvoiceForm, WalkInForm, doseState } from './shared.jsx'
+import { AppointmentForm, ApptBadge, DOSE, DateRange, InjectionWalkInForm, InvoiceForm, WalkInForm, doseState } from './shared.jsx'
 
 const CARDS = {
   patients: ['Yangi bemorlar', UserPlus], visits: ['Qabullar', CalendarHeart], done: ['Yakunlangan qabullar', CalendarCheck], cancelled: ['Bekor qilingan', Ban],
@@ -123,9 +124,11 @@ function Reception() {
   const [modal, setModal] = useState(null)
   return (
     <>
-      <PageHead title="Qabulxona" sub={fullDay(today())}><Button kind="light" icon={CalendarPlus} onClick={() => setModal('visit')}>Oldindan yozish</Button><Button icon={UserPlus} onClick={() => setModal('walkin')}>Bemor keldi</Button></PageHead>
+      <PageHead title="Qabulxona" sub={fullDay(today())}><Button kind="light" icon={CalendarPlus} onClick={() => setModal('visit')}>Oldindan yozish</Button><Button kind="light" icon={Syringe} onClick={() => setModal('injection')}>Ukolga keldi</Button><Button icon={UserPlus} onClick={() => setModal('walkin')}>Bemor keldi</Button></PageHead>
       <TodayDoctors />
       <TodayQueue />
+      <WalkIns />
+      {modal === 'injection' && <InjectionWalkInForm onClose={() => setModal(null)} />}
       {modal === 'walkin' && <WalkInForm onClose={() => setModal(null)} />}
       {modal === 'visit' && <AppointmentForm onClose={() => setModal(null)} />}
     </>

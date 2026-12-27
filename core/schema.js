@@ -41,6 +41,7 @@ export const SCHEMA = {
     patientId: 'int', doctorId: 'int', nurseId: 'int', serviceId: 'int', invoiceId: 'int',
     drug: 'text', dose: 'text', route: 'text', times: 'json', days: 'int', startDate: 'text',
     note: 'text', status: 'text', createdAt: 'text',
+    walkIn: 'bool', prescriber: 'text', createdBy: 'int', // ko'chadan ukolga kelgan odam: retseptni yozgan shifokor va kim qabul qilgani
   },
   injections: {
     prescriptionId: 'int', patientId: 'int', dueAt: 'text', status: 'text',

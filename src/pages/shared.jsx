@@ -74,15 +74,49 @@ export function AppointmentForm({ patientId = '', doctorId = '', onClose }) {
   return <Modal title="Qabulga yozish" onClose={onClose}><Form fields={fields} submit="Yozish" onCancel={onClose} onSubmit={async (v) => { needDoctor(v); await send('appointments.create', v); onClose() }} /></Modal>
 }
 
+const personFields = (isNew) => [
+  { name: 'mode', label: 'Klinikaga birinchi kelishimi?', type: 'custom', span: 'full', value: 'new', render: (v, set) => <div className="chips">{[['new', 'Birinchi marta'], ['old', 'Kartasi bor']].map(([k, label]) => <button key={k} type="button" aria-pressed={v === k} onClick={() => set(k)}>{label}</button>)}</div> },
+  { name: 'patientId', label: 'Bemor', required: true, type: 'custom', span: 'full', show: (v) => !isNew(v), render: (v, set, all, id) => <PatientPicker id={id} value={v} onChange={set} /> },
+  { name: 'name', label: 'Ism va familiya', required: true, span: 'full', show: isNew }, { name: 'phone', label: 'Telefon', required: true, type: 'tel', placeholder: '+998 90 123 45 67', show: isNew },
+  { name: 'birth', label: "Tug'ilgan sana", type: 'date', max: today(), show: isNew }, { name: 'gender', label: 'Jinsi', type: 'select', required: true, options: GENDERS, show: isNew },
+  allergyField(isNew),
+]
+
+// Ko'chadan faqat ukol olgani kelgan odam: birinchi ukol hozir qilinadi, hamshiraga eslatma darhol boradi.
+export function InjectionWalkInForm({ onClose }) {
+  const isNew = (v) => v.mode === 'new'
+  const services = useData('services.list'), products = useData('products.list')
+  const [clock] = useState(() => hour(now()))
+  if (!services.data) return null
+  const injections = services.data.filter((s) => s.category === 'injection' && s.active)
+  const later = (n) => [clock, ...Array.from({ length: n - 1 }, (_, i) => hour(addMinutes(now(), Math.round((i + 1) * (n === 2 ? 12 : 8) * 60))))]
+  const sum = (v) => (injections.find((s) => s.id === Number(v.serviceId))?.price ?? 0) * v.times.length * (v.days || 0)
+  const fields = [
+    ...personFields(isNew),
+    { name: 'drug', label: 'Dori nomi', required: true, span: 'wide', placeholder: 'Seftriakson', suggest: products.data?.filter((p) => p.active && p.kind === 'drug' && p.qty > 0).map((p) => p.name) }, { name: 'dose', label: 'Doza', required: true, span: 'quarter', placeholder: '1 g' },
+    { name: 'route', label: 'Yuborish usuli', type: 'select', value: 'im', options: Object.entries(ROUTES) },
+    { name: 'prescriber', label: 'Retseptni kim yozgan?', placeholder: 'Shifokor yoki klinika nomi' },
+    { name: 'days', label: 'Necha kun', type: 'number', required: true, min: 1, max: 60, value: 1 },
+    { name: 'serviceId', label: 'Hisobga yoziladigan xizmat', type: 'select', value: injections[0]?.id ?? '', options: [...injections.map((s) => [s.id, `${s.name} (${money(s.price)})`]), ['', 'Hisobga yozilmasin']] },
+    { name: 'times', label: 'Ukol vaqtlari', type: 'custom', span: 'full', value: later(1), hint: "Birinchi ukol hozir. Keyingi kunlari ham shu soatlarda eslatiladi", render: (times, set) => (
+      <div className="times">
+        <div className="chips">{[1, 2, 3].map((n) => <button key={n} type="button" aria-pressed={times.length === n} onClick={() => set(later(n))}>Kuniga {n} mahal</button>)}</div>
+        {times.length > 1 && <div className="time-row">{times.slice(1).map((t, i) => <input key={i} type="time" required aria-label={`${i + 2}-ukol vaqti`} value={t} onChange={(e) => set(times.map((x, j) => (j === i + 1 ? e.target.value : x)))} />)}</div>}
+      </div>
+    ) },
+    { name: 'note', label: 'Hamshiraga izoh', placeholder: 'Sekin yuborilsin', span: 'full' },
+  ]
+  return <Modal wide title="Ukolga keldi" onClose={onClose}><Form fields={fields} submit="Hamshirani chaqirish" onCancel={onClose} onSubmit={async ({ mode, patientId, name, phone, birth, gender, allergies, ...v }) => {
+    if (mode === 'old' && !patientId) throw new Error('Bemorni tanlang')
+    await send('injections.walkIn', { ...v, ...(mode === 'old' ? { patientId } : { name, phone, birth, gender, allergies }) }); onClose()
+  }}>{(v) => <p className="sum">Jami {num(v.times.length * (v.days || 0))} ta ukol{sum(v) > 0 && `, ${money(sum(v))}`}</p>}</Form></Modal>
+}
+
 // Oldindan yozilmay kelgan odam: kartasi va bugungi navbati bitta oynada ochiladi.
 export function WalkInForm({ doctorId, onClose }) {
   const isNew = (v) => v.mode === 'new'
   const fields = [
-    { name: 'mode', label: 'Klinikaga birinchi kelishimi?', type: 'custom', span: 'full', value: 'new', render: (v, set) => <div className="chips">{[['new', 'Birinchi marta'], ['old', 'Kartasi bor']].map(([k, label]) => <button key={k} type="button" aria-pressed={v === k} onClick={() => set(k)}>{label}</button>)}</div> },
-    { name: 'patientId', label: 'Bemor', required: true, type: 'custom', span: 'full', show: (v) => !isNew(v), render: (v, set, all, id) => <PatientPicker id={id} value={v} onChange={set} /> },
-    { name: 'name', label: 'Ism va familiya', required: true, span: 'full', show: isNew }, { name: 'phone', label: 'Telefon', required: true, type: 'tel', placeholder: '+998 90 123 45 67', show: isNew },
-    { name: 'birth', label: "Tug'ilgan sana", type: 'date', max: today(), show: isNew }, { name: 'gender', label: 'Jinsi', type: 'select', required: true, options: GENDERS, show: isNew },
-    allergyField(isNew),
+    ...personFields(isNew),
     doctorField(doctorId, today()),
     { name: 'reason', label: 'Sabab yoki shikoyat', span: 'full' },
   ]

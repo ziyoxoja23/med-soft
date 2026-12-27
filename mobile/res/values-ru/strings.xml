@@ -12,4 +12,7 @@
     <string name="signed_out_body">Пока вы не войдёте, новые напоминания об уколах не придут</string>
     <string name="old_webview">Компонент "Android System WebView" устарел. Обновите его в Play Маркете и откройте приложение снова.</string>
     <string name="open">Открыть</string>
+    <string name="channel_shift">Связь на смене</string>
+    <string name="shift_title">Вы на смене</string>
+    <string name="shift_body">Новые напоминания об уколах приходят сразу</string>
 </resources>

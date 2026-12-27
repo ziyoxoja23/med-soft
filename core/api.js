@@ -137,7 +137,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       const p = cached(patients, 'patients', i.patientId)
       return {
         ...i, drug: c.drug, dose: c.dose, route: c.route, courseNote: c.note, nurseId: c.nurseId, doctorId: c.doctorId,
-        nurse: users.get(c.nurseId) ?? null, doctor: users.get(c.doctorId), doneByName: users.get(i.doneBy) ?? null,
+        nurse: users.get(c.nurseId) ?? null, walkIn: !!c.walkIn, doctor: users.get(c.doctorId) ?? (c.prescriber || "ko'rsatilmagan"), doneByName: users.get(i.doneBy) ?? null,
         patient: p.name, cardNo: p.cardNo, allergies: p.allergies,
       }
     }).sort((a, b) => a.dueAt.localeCompare(b.dueAt))
@@ -236,6 +236,43 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       .filter((f) => CLINICAL.includes(user.role) || f.createdBy === user.id || (user.role === 'lab' && f.orderId))
       .map(({ key, ...f }) => ({ ...f, author: users.get(f.createdBy), mine: f.createdBy === user.id || user.role === 'admin' }))
   }
+  const createCourse = (u, patient, p, more = {}) => {
+    const drug = str(p.drug, 'Dori nomi', { required: true, max: 120 })
+    const dose = str(p.dose, 'Doza', { required: true, max: 60 })
+    const route = oneOf(p.route, ROUTES, 'Yuborish usuli')
+    const days = int(p.days, 'Kunlar soni', { min: 1, max: 60 })
+    const startDate = date(p.startDate, 'Boshlanish sanasi')
+    if (startDate < today()) fail("Boshlanish sanasi o'tgan kun bo'lmasin")
+    if (!Array.isArray(p.times) || !p.times.length || p.times.length > 12) fail('Ukol vaqtlarini kiriting')
+    const times = [...new Set(p.times.map((t) => time(t, 'Ukol vaqti')))].sort()
+    const nurse = p.nurseId ? activeUser(p.nurseId, 'nurse', 'Hamshira') : null
+    const drugWords = words(drug)
+    if (!p.confirmAllergy && words(patient.allergies).some((a) => drugWords.some((d) => d.startsWith(a) || a.startsWith(d)))) {
+      fail(`Diqqat: bemorda allergiya bor (${patient.allergies})`, 409, 'ALLERGY')
+    }
+    const service = p.serviceId ? need('services', p.serviceId, 'Xizmat') : null
+    const count = times.length * days
+    const invoice = service && service.price > 0
+      ? addInvoice(u, patient.id, [{ name: `${service.name}: ${drug}`, price: service.price, qty: count }], 'injection', more.walkIn ? null : u.id) : null
+    const course = store.insert('prescriptions', {
+      patientId: patient.id, doctorId: more.walkIn ? null : u.id, nurseId: nurse?.id ?? null, serviceId: service?.id ?? null, invoiceId: invoice?.id ?? null,
+      drug, dose, route, times, days, startDate, note: str(p.note, 'Izoh'), status: 'active', createdAt: now(), createdBy: u.id, ...more,
+    })
+    // Bugun o'tib ketgan vaqtlar tashlab o'tiladi va kurs oxiriga suriladi: dozalar soni kamaymaydi.
+    const start = now()
+    let made = 0
+    for (let day = startDate; made < count; day = addDays(day, 1)) {
+      for (const t of times) {
+        const dueAt = `${day}T${t}:00`
+        if (dueAt < start.slice(0, 16) || made >= count) continue
+        store.insert('injections', { prescriptionId: course.id, patientId: patient.id, dueAt, status: 'pending', reminded: 0 })
+        made++
+      }
+    }
+    if (more.walkIn) notify(shiftNurses(), 'injection', "Ko'chadan ukolga keldi", `${patient.name}: ${drug} ${dose}`, `/patients/${patient.id}/injections`)
+    else notify(nursesFor(course), 'injection', 'Yangi ukol tayinlandi', `${patient.name}: ${drug} ${dose}, kuniga ${times.length} mahal, ${days} kun`, `/patients/${patient.id}/injections`)
+    return course
+  }
   const busy = (doctorId, day, at) => store.all('appointments', { doctorId, date: day }).some((a) => a.time === at && a.status !== 'cancelled')
   const sum = (rows, key = 'amount') => rows.reduce((s, r) => s + r[key], 0)
 
@@ -312,7 +349,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       const patient = need('patients', p.id, 'Bemor')
       const out = { patient: patientView(u, patient) }
       const users = nameMap('users')
-      const withDoctor = (r) => ({ ...r, doctor: users.get(r.doctorId), nurse: users.get(r.nurseId) ?? null })
+      const withDoctor = (r) => ({ ...r, doctor: users.get(r.doctorId) ?? (r.prescriber || "ko'rsatilmagan"), nurse: users.get(r.nurseId) ?? null })
       if (CLINICAL.includes(u.role)) out.records = store.all('records', { patientId: patient.id }).reverse().map(withDoctor)
       if ([...CLINICAL, 'reception'].includes(u.role)) {
         out.prescriptions = store.all('prescriptions', { patientId: patient.id }).reverse().map(withDoctor)
@@ -460,45 +497,24 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     }, true],
 
     // ---- Ukol tayinlash va jadval ----
-    'prescriptions.create': [['doctor'], (u, p) => {
-      const patient = need('patients', p.patientId, 'Bemor')
-      const drug = str(p.drug, 'Dori nomi', { required: true, max: 120 })
-      const dose = str(p.dose, 'Doza', { required: true, max: 60 })
-      const route = oneOf(p.route, ROUTES, 'Yuborish usuli')
-      const days = int(p.days, 'Kunlar soni', { min: 1, max: 60 })
-      const startDate = date(p.startDate, 'Boshlanish sanasi')
-      if (startDate < today()) fail("Boshlanish sanasi o'tgan kun bo'lmasin")
-      if (!Array.isArray(p.times) || !p.times.length || p.times.length > 12) fail('Ukol vaqtlarini kiriting')
-      const times = [...new Set(p.times.map((t) => time(t, 'Ukol vaqti')))].sort()
-      const nurse = p.nurseId ? activeUser(p.nurseId, 'nurse', 'Hamshira') : null
-      const drugWords = words(drug)
-      if (!p.confirmAllergy && words(patient.allergies).some((a) => drugWords.some((d) => d.startsWith(a) || a.startsWith(d)))) {
-        fail(`Diqqat: bemorda allergiya bor (${patient.allergies})`, 409, 'ALLERGY')
-      }
-      const service = p.serviceId ? need('services', p.serviceId, 'Xizmat') : null
-      const count = times.length * days
-      const invoice = service && service.price > 0
-        ? addInvoice(u, patient.id, [{ name: `${service.name}: ${drug}`, price: service.price, qty: count }], 'injection', u.id) : null
-      const course = store.insert('prescriptions', {
-        patientId: patient.id, doctorId: u.id, nurseId: nurse?.id ?? null, serviceId: service?.id ?? null, invoiceId: invoice?.id ?? null,
-        drug, dose, route, times, days, startDate, note: str(p.note, 'Izoh'), status: 'active', createdAt: now(),
-      })
-      // Bugun o'tib ketgan vaqtlar tashlab o'tiladi va kurs oxiriga suriladi: dozalar soni kamaymaydi.
-      const start = now()
-      let made = 0
-      for (let day = startDate; made < count; day = addDays(day, 1)) {
-        for (const t of times) {
-          const dueAt = `${day}T${t}:00`
-          if (dueAt < start.slice(0, 16) || made >= count) continue
-          store.insert('injections', { prescriptionId: course.id, patientId: patient.id, dueAt, status: 'pending', reminded: 0 })
-          made++
-        }
-      }
-      notify(nursesFor(course), 'injection', 'Yangi ukol tayinlandi', `${patient.name}: ${drug} ${dose}, kuniga ${times.length} mahal, ${days} kun`, `/patients/${patient.id}/injections`)
-      return course
+    'prescriptions.create': [['doctor'], (u, p) => createCourse(u, need('patients', p.patientId, 'Bemor'), p), true],
+    // Ko'chadan faqat ukol olgani kelgan odam. Birinchi ukol hozir, shuning uchun smenadagi hamshiralarga eslatma o'sha zahoti boradi.
+    'injections.walkIn': [['reception', 'nurse', 'admin'], (u, p) => {
+      const patient = p.patientId ? need('patients', p.patientId, 'Bemor') : createPatient(u, p)
+      if (!Array.isArray(p.times) || !p.times.length) fail('Ukol vaqtlarini kiriting')
+      return createCourse(u, patient, { ...p, startDate: today(), times: [now().slice(11, 16), ...p.times.slice(1)], nurseId: null }, { walkIn: true, prescriber: str(p.prescriber, 'Shifokor', { max: 120 }) })
     }, true],
-    'prescriptions.cancel': [['doctor', 'admin'], (u, p) => {
+    'injections.walkIns': [['reception', 'nurse', 'admin'], (u, p) => {
+      const day = date(p.date, 'Sana')
+      const rows = store.all('injections', { dueAt: { gte: day, lte: day + 'T23:59:59' } }).filter((d) => d.status !== 'cancelled')
+      return injectionViews(rows).filter((d) => d.walkIn).map((d) => {
+        const course = store.get('prescriptions', d.prescriptionId), doses = store.all('injections', { prescriptionId: course.id }), invoice = course.invoiceId && store.get('invoices', course.invoiceId)
+        return { id: d.id, courseId: course.id, active: course.status === 'active', patientId: d.patientId, patient: d.patient, phone: store.get('patients', d.patientId).phone, drug: d.drug, dose: d.dose, dueAt: d.dueAt, status: d.status, done: doses.filter((x) => x.status === 'done').length, all: doses.length, paid: invoice ? invoice.status : null }
+      })
+    }],
+    'prescriptions.cancel': [['doctor', 'admin', 'reception'], (u, p) => {
       const course = need('prescriptions', p.id, 'Ukol kursi')
+      if (u.role === 'reception' && !course.walkIn) fail("Kursni faqat tayinlagan doktor to'xtata oladi", 403)
       if (u.role === 'doctor' && course.doctorId !== u.id) fail("Kursni faqat tayinlagan doktor to'xtata oladi", 403)
       if (course.status !== 'active') fail('Bu kurs allaqachon yopilgan')
       const reason = str(p.reason, 'Sabab', { required: true })
@@ -533,7 +549,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       const place = (id) => { const x = stays.get(id); return x ? `${wards.get(x.wardId)}, ${x.bed}-joy` : '' }
       return {
         role: u.role, rings,
-        doses: injectionViews(rows).sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map((d) => ({ id: d.id, patientId: d.patientId, at: epoch(d.dueAt), hour: d.dueAt.slice(11, 16), patient: d.patient, what: `${d.drug}, ${d.dose}`, place: place(d.patientId), allergies: d.allergies || '' })),
+        doses: injectionViews(rows).sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map((d) => ({ id: d.id, patientId: d.patientId, at: epoch(d.dueAt), hour: d.dueAt.slice(11, 16), patient: d.patient, what: `${d.drug}, ${d.dose}`, place: place(d.patientId) || (d.walkIn ? "Ko'chadan kelgan" : ''), allergies: d.allergies || '' })),
         // Ukol vaqti hamshirada budilnik bo'lib jiringlaydi, shuning uchun u haqdagi xabar takrorlanmaydi.
         notices: store.all('notifications', { userId: u.id, read: false }).filter((n) => !nurse || !(n.type === 'injection' || n.title === 'Ukol kechikmoqda')).slice(-10).map((n) => ({ id: n.id, title: n.title, body: n.body })),
       }

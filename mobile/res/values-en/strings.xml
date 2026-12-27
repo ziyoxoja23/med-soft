@@ -12,4 +12,7 @@
     <string name="signed_out_body">New injection reminders will not arrive until you sign in</string>
     <string name="old_webview">"Android System WebView" on this phone is outdated. Update it in the Play Store, then open the app again.</string>
     <string name="open">Open</string>
+    <string name="channel_shift">Shift connection</string>
+    <string name="shift_title">You are on shift</string>
+    <string name="shift_body">New injection reminders arrive right away</string>
 </resources>

@@ -190,6 +190,32 @@ for (const [label, make] of Object.entries(stores)) {
     for (const who of ['doktor', 'hamshira', 'reception']) assert.throws(() => as(who)('shifts.assign', { date: day, patientId: 9 }), { status: 403 })
   })
 
+  test(`${label}: ko'chadan ukolga kelgan odam`, () => {
+    const { store, as } = setup()
+    const reception = as('reception'), nurse = as('hamshira'), ceo = as('ceo'), day = today()
+    for (const id of [7, 8]) ceo('attendance.set', { userId: id, date: day, here: id === 7 })
+    const body = { name: "Ko'cha Odami", phone: '+998 1', gender: 'male', allergies: 'Penitsillin', drug: 'Ketorolak', dose: '30 mg', route: 'im', days: 3, times: ['00:00'], serviceId: 1, prescriber: 'Dr. Aliyev' }
+    const course = reception('injections.walkIn', body)
+    const own = (call) => call('injections.alarm').doses.filter((d) => d.prescriptionId === course.id)
+    assert.equal(own(nurse).length, 1) // birinchi ukol hoziroq jiringlaydi
+    assert.deepEqual([own(nurse)[0].walkIn, own(nurse)[0].doctor], [true, 'Dr. Aliyev'])
+    assert.equal(own(as('hamshira2')).length, 0) // smenada emas
+    assert.equal(nurse('app.sync').doses.find((d) => d.patientId === course.patientId).place, "Ko'chadan kelgan")
+    const doses = store.all('injections', { prescriptionId: course.id })
+    assert.deepEqual(doses.map((d) => d.dueAt.slice(0, 10)), [day, addDays(day, 1), addDays(day, 2)])
+    assert.equal(store.get('invoices', course.invoiceId).items[0].qty, 3)
+    nurse('injections.mark', { id: doses[0].id, status: 'done' })
+    const row = reception('injections.walkIns', { date: day }).find((x) => x.courseId === course.id)
+    assert.deepEqual([row.done, row.all, row.status], [1, 3, 'done'])
+    const people = store.count('patients')
+    assert.throws(() => reception('injections.walkIn', { ...body, drug: 'Penitsillin G' }), { code: 'ALLERGY' })
+    assert.equal(store.count('patients'), people) // rad etilsa, ortiqcha karta qolmaydi
+    assert.throws(() => reception('prescriptions.cancel', { id: 1, reason: 'x' }), { status: 403 })
+    reception('prescriptions.cancel', { id: course.id, reason: 'Kelmaydi' })
+    assert.equal(store.get('invoices', course.invoiceId).items[0].qty, 1)
+    assert.throws(() => as('kassa')('injections.walkIn', body), { status: 403 })
+  })
+
   test(`${label}: qilinadigan ishlar`, () => {
     const { as } = setup()
     const doctor = as('doktor'), nurse = as('hamshira'), other = as('hamshira2'), day = today()

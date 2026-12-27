@@ -13,4 +13,7 @@
     <string name="signed_out_body">Kirmaguningizcha yangi ukol eslatmalari kelmaydi</string>
     <string name="old_webview">Telefondagi "Android System WebView" eskirgan. Uni Play Market orqali yangilang, keyin ilovani qayta oching.</string>
     <string name="open">Ochish</string>
+    <string name="channel_shift">Smena aloqasi</string>
+    <string name="shift_title">Smenadasiz</string>
+    <string name="shift_body">Yangi ukol eslatmalari darhol keladi</string>
 </resources>

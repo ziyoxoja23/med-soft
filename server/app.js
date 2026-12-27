@@ -28,7 +28,7 @@ function createThrottle(limit = 10, windowMs = 15 * 60e3) {
   }
 }
 
-export function createApp({ api, distDir, filesDir = resolve('data/files'), voice }) {
+export function createApp({ api, distDir, filesDir = resolve('data/files'), voice, live }) {
   const app = express()
   const throttle = createThrottle()
   app.disable('x-powered-by')
@@ -107,6 +107,10 @@ export function createApp({ api, distDir, filesDir = resolve('data/files'), voic
     const { text, lang } = api.call(readCookie(req), 'voice.text', req.body), path = await voice?.clip(text, lang)
     if (!path) return res.status(204).end()
     res.sendFile(path, { dotfiles: 'allow', cacheControl: false })
+  })
+  app.post('/api/live.wait', (req, res) => {
+    if (!api.allowed(readCookie(req))) return res.status(401).json({ error: 'Tizimga kiring' })
+    live.wait(req.body?.since, res)
   })
   app.post('/api/files.remove', (req, res) => {
     const file = api.call(readCookie(req), 'files.remove', { id: req.body?.id })

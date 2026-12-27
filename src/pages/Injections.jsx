@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BellRing, Check, CircleAlert, Clock, Syringe, Timer, X } from 'lucide-react'
+import { BellRing, Check, CircleAlert, Clock, Plus, Syringe, Timer, X } from 'lucide-react'
 import { ROUTES } from '../../core/schema.js'
 import { now, today } from '../../core/time.js'
 import { useData } from '../lib/client.js'
@@ -10,13 +10,13 @@ import { Badge, Button, Card, Empty, Loaded, PageHead, Person, Stat, Table, Tabs
 import { DayPicker } from './Appointments.jsx'
 import { MyShift } from './Shifts.jsx'
 import { TaskNote } from './Tasks.jsx'
-import { DOSE, MarkDose, doseState } from './shared.jsx'
+import { DOSE, InjectionWalkInForm, MarkDose, doseState } from './shared.jsx'
 
 const GROUPS = [['late', 'Kechikkan'], ['due', 'Hozir qilinadi'], ['later', 'Keyinroq'], ['closed', 'Bajarilgan']]
 
 const DoseCard = ({ d, state, onMark }) => (
   <article className={`dose-card ${DOSE[state][0]}`}>
-    <div className="when"><strong>{hour(d.dueAt)}</strong>{d.dueAt.slice(0, 10) !== today() && <small>{day(d.dueAt)}</small>}<Badge tone={DOSE[state][0]}>{DOSE[state][1]}</Badge></div>
+    <div className="when"><strong>{hour(d.dueAt)}</strong>{d.dueAt.slice(0, 10) !== today() && <small>{day(d.dueAt)}</small>}<Badge tone={DOSE[state][0]}>{DOSE[state][1]}</Badge>{d.walkIn && <Badge tone="blue">Ko'chadan</Badge>}</div>
     <div className="what"><Link to={`/patients/${d.patientId}/injections`}>{d.patient}</Link><p><b>{d.drug}, {d.dose}</b> {ROUTES[d.route]}</p>
       {d.courseNote && <p className="muted">{d.courseNote}</p>}{d.allergies && <p className="allergy">Allergiya: {d.allergies}</p>}
       <small>Doktor {d.doctor}{d.nurse && `, hamshira ${d.nurse}`}{d.doneAt && `. ${d.doneByName}, soat ${hour(d.doneAt)}${d.note ? `: ${d.note}` : ''}`}</small></div>
@@ -45,14 +45,14 @@ export default function Injections() {
   const [date, setDate] = useState(today())
   const [scope, setScope] = useState('all')
   const [view, setView] = useState('list')
-  const [mark, setMark] = useState(null)
+  const [mark, setMark] = useState(null), [adding, setAdding] = useState(false)
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 15e3); return () => clearInterval(t) }, [])
   const list = useData('injections.list', { date })
   const onMark = nurse && date <= today() ? (dose, status) => setMark({ dose, status }) : null
   return (
     <>
-      <PageHead title={'Ukollar jadvali'} sub={`${fullDay(date)}, soat ${hour(now())}`}>{nurse && <AllowAlerts />}<DayPicker value={date} onChange={setDate} /></PageHead>
+      <PageHead title={'Ukollar jadvali'} sub={`${fullDay(date)}, soat ${hour(now())}`}>{nurse && <AllowAlerts />}{['nurse', 'admin'].includes(user.role) && <Button icon={Plus} onClick={() => setAdding(true)}>Ukolga keldi</Button>}<DayPicker value={date} onChange={setDate} /></PageHead>
       {nurse && <><TaskNote /><ShiftBar /><MyShift /></>}
       {!nurse && list.data && <Counts rows={list.data.filter((d) => scope === 'all' || !d.nurseId || d.nurseId === user.id)} />}
       <div className="toolbar">
@@ -71,6 +71,7 @@ export default function Injections() {
         const groups = Object.groupBy(own, (d) => (d.status === 'pending' ? doseState(d, time) : 'closed'))
         return GROUPS.map(([key, title]) => groups[key] && <Group key={key} title={title} count={groups[key].length} closed={key === 'closed' && phone()}>{groups[key].map((d) => <DoseCard key={d.id} d={d} state={doseState(d, time)} onMark={onMark} />)}</Group>)
       }}</Loaded>
+      {adding && <InjectionWalkInForm onClose={() => setAdding(false)} />}
       {mark && <MarkDose {...mark} onClose={() => setMark(null)} />}
     </>
   )

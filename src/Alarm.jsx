@@ -23,7 +23,7 @@ function AlarmWindow({ doses, silent, onHeard, onDone }) {
     <dialog ref={ref} className="alarm" aria-label="Ukol vaqti keldi" onCancel={(e) => { e.preventDefault(); onHeard() }}>
       <header><AlarmClock size={34} aria-hidden /><h2>Ukol vaqti keldi</h2></header>
       <ul>{doses.map((d) => <li key={d.id}><div><strong>{d.patient}</strong><p><b>{hour(d.dueAt)}</b> {d.drug}, {d.dose}, <span>{ROUTES[d.route]}</span></p>
-        <div className="tags">{d.ward && <Badge tone="blue"><BedDouble size={13} aria-hidden /> {`${d.ward}, ${d.bed}-joy`}</Badge>}{d.allergies && <Badge tone="red">Allergiya: {d.allergies}</Badge>}</div></div>
+        <div className="tags">{d.ward && <Badge tone="blue"><BedDouble size={13} aria-hidden /> {`${d.ward}, ${d.bed}-joy`}</Badge>}{!d.ward && d.walkIn && <Badge tone="blue">Ko'chadan kelgan</Badge>}{d.allergies && <Badge tone="red">Allergiya: {d.allergies}</Badge>}</div></div>
         <Button kind="light" icon={Check} onClick={() => onDone(d)}>Qildim</Button></li>)}</ul>
       <Button autoFocus onClick={onHeard}>Eshitdim, boraman</Button>
       <small>{silent ? "Ovoz chiqishi uchun ekranni bir marta bosing" : 'Ukol belgilanmasa, 5 daqiqadan keyin yana jiringlaydi'}</small>

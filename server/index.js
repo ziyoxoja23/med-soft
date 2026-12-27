@@ -47,7 +47,7 @@ async function prepareVoices() {
   } catch (error) { console.error(error) } finally { preparing = false }
 }
 const timer = setInterval(() => { try { api.tick() } catch (error) { console.error(error) } prepareVoices() }, 20e3)
-const server = createApp({ api, distDir: resolve(root, 'dist'), filesDir: resolve(dirname(dbFile), 'files'), voice }).listen(port, () => console.log(`med-soft: http://localhost:${port}`))
+const server = createApp({ api, distDir: resolve(root, 'dist'), filesDir: resolve(dirname(dbFile), 'files'), voice, live }).listen(port, () => console.log(`med-soft: http://localhost:${port}`))
 live.attach(server)
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

@@ -14,7 +14,7 @@ test("jonli aloqa: o'zgarish hamma ekranga boradi, begona ulana olmaydi", async 
   const live = createLive({ allowed: (cookie) => api.allowed(readCookie({ headers: { cookie } })), beat: 80, wait: 10 })
   const api = createApi({ store, auth, changed: live.changed })
   seedDemo(store, auth)
-  const server = createApp({ api, distDir: '/yoq', filesDir: '/tmp' }).listen(0)
+  const server = createApp({ api, distDir: '/yoq', filesDir: '/tmp', live }).listen(0)
   live.attach(server)
   await once(server, 'listening')
   t.after(() => { live.close(); server.close(); server.closeAllConnections() })
@@ -38,6 +38,16 @@ test("jonli aloqa: o'zgarish hamma ekranga boradi, begona ulana olmaydi", async 
   api.call(reception, 'patients.create', { name: 'Ikkinchi Bemor', phone: '2', gender: 'male' })
   assert.deepEqual((await heard).map(([m]) => String(m)), ['change', 'change']) // bemor ma'lumoti yuborilmaydi
   assert.equal(got.length, 1)
+  // Mobil ilova: javob o'zgarishgacha kutib turadi
+  const wait = async (cookie, since) => { const r = await fetch(`http://${base}/api/live.wait`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: `med_session=${cookie}` }, body: JSON.stringify({ since }) }); return [r.status, (await r.json()).data?.version] }
+  assert.equal((await wait('soxta', 0))[0], 401)
+  const [, version] = await wait(kassa, 0)
+  let early = true
+  const next = wait(kassa, version).then((r) => { assert.equal(early, false); return r })
+  await new Promise((done) => setTimeout(done, 60))
+  early = false
+  api.call(reception, 'patients.create', { name: 'Uchinchi Bemor', phone: '3', gender: 'male' })
+  assert.deepEqual(await next, [200, version + 1])
   const closed = once(one, 'close')
   api.logout(nurse)
   await closed

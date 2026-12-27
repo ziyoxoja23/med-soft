@@ -10,7 +10,8 @@ const sameSite = (req) => {
 
 export function createLive({ allowed, beat = 30e3, wait = 120 }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 })
-  let timer = null
+  let timer = null, version = Date.now()
+  const waiting = new Set()
   const heart = setInterval(() => {
     for (const ws of wss.clients) {
       if (!ws.alive || !allowed(ws.cookie)) { ws.terminate(); continue }
@@ -38,10 +39,20 @@ export function createLive({ allowed, beat = 30e3, wait = 120 }) {
     changed() {
       timer ??= setTimeout(() => {
         timer = null
+        version++
+        for (const done of [...waiting]) done()
         for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send('change')
       }, wait)
     },
-    count: () => wss.clients.size,
-    close() { clearInterval(heart); clearTimeout(timer); for (const ws of wss.clients) ws.terminate() },
+    // Mobil ilova yopiq turganda ham bilib tursin: javob biror narsa o'zgarganda yoki `ms` o'tganda qaytadi.
+    wait(since, res, ms = 50e3) {
+      const done = () => { clearTimeout(limit); waiting.delete(done); if (!res.writableEnded && !res.destroyed) res.json({ data: { version } }) }
+      const limit = setTimeout(done, ms)
+      if (Number(since) !== version) return done()
+      waiting.add(done)
+      res.on('close', () => { clearTimeout(limit); waiting.delete(done) })
+    },
+    count: () => wss.clients.size + waiting.size,
+    close() { clearInterval(heart); clearTimeout(timer); for (const done of [...waiting]) done(); for (const ws of wss.clients) ws.terminate() },
   }
 }

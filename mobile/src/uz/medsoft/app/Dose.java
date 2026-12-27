@@ -12,12 +12,13 @@ final class Dose {
     /** Bundan eski ukol jiringlamaydi: ro'yxatda "Kechikkan" bo'lib turadi. */
     static final long OLD = 12 * 3600_000L;
 
-    final long id, at;
+    final long id, at, patientId;
     final String hour, patient, what, place, allergies;
 
     Dose(JSONObject o) throws JSONException {
         id = o.getLong("id");
         at = o.getLong("at");
+        patientId = o.optLong("patientId");
         hour = o.optString("hour");
         patient = o.optString("patient");
         what = o.optString("what");

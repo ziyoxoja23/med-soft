@@ -56,7 +56,7 @@ public final class AlarmService extends Service {
         else if (TEST.equals(action)) {
             if (doses.isEmpty() && !checking) {
                 if (ringer != null) ringer.stop();
-                ringer = new Ringer(this, Collections.singletonList(String.valueOf(intent.getStringExtra("name"))), true, this::finish);
+                ringer = new Ringer(this, Collections.singletonList(String.valueOf(intent.getStringExtra("name"))), Voice.self(this), true, this::finish);
                 ringer.start();
             } else if (!doses.isEmpty()) showNote();
         } else if (!checking) {
@@ -74,11 +74,11 @@ public final class AlarmService extends Service {
         doses = due;
         if (fresh) {
             if (ringer != null) ringer.stop();
-            ringer = new Ringer(this, Dose.names(due), false, this::finish);
+            ringer = new Ringer(this, Dose.names(due), Voice.of(this, due), false, this::finish);
             ringer.start();
             handler.postDelayed(() -> hush(REST), LIMIT);
             if (MainActivity.visible()) startActivity(screen());
-        } else ringer.setNames(Dose.names(due));
+        } else ringer.setNames(Dose.names(due), Voice.of(this, due));
         showNote();
         AlarmActivity.update();
     }

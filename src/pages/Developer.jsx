@@ -36,6 +36,7 @@ export function System() {
       {message && <p className={message[0]} role="alert">{message[1]}</p>}
       <Loaded state={state}>{(s) => <>
         <div className="stats"><Stat icon={Timer} tone="green" label="Ishlayapti" value={uptime(s.uptime)} note={s.node && `Node ${s.node}`} /><Stat icon={Users} label="Ochiq seanslar" value={num(s.sessions)} /><Stat icon={DbIcon} tone="cyan" label="Baza hajmi" value={s.dbKb === undefined ? 'localStorage' : `${num(s.dbKb)} KB`} note={s.mode === 'server' ? 'SQLite' : 'Sinov rejimi'} /><Stat icon={HardDrive} tone="orange" label="Xotira" value={s.memoryMb === undefined ? '-' : `${s.memoryMb} MB`} /></div>
+        {s.voice && <Card title="Ovozli eslatma (ElevenLabs)"><p>{s.voice.error ? <Badge tone="red">Xato</Badge> : s.voice.ready ? <Badge tone="green">Ulangan</Badge> : <Badge tone="gray">Ulanmagan</Badge>} {s.voice.error || (s.voice.ready ? 'Bemor ismi ElevenLabs ovozida o\'qiladi' : "Serverda ELEVENLABS_API_KEY kiritilmagan. Ism qurilmaning o'z ovozida o'qiladi")}</p></Card>}
         <Card title="Jadvallar"><Table head={['Jadval', 'Ustunlar', { right: 'Yozuvlar' }]}>{s.tables.map((t) => <tr key={t.name}><td><b>{t.name}</b></td><td className="muted">{Object.keys(SCHEMA[t.name]).join(', ')}</td><td className="right">{num(t.rows)}</td></tr>)}</Table></Card>
         <p className="muted">Zaxira faylida bemorlarning tibbiy ma'lumotlari bor. Uni faqat himoyalangan joyda saqlang.</p></>}</Loaded>
     </>

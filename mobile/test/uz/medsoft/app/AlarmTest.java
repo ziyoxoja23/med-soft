@@ -204,6 +204,24 @@ public final class AlarmTest {
         assertEquals(at, nextRing());
     }
 
+    @Test public void elevenlabs_ovozini_oldindan_oladi() throws Exception {
+        serve(200, "ID3" + "x".repeat(600));
+        JSONObject one = dose(1, now() - 1000, "Anvar Qodirov").put("patientId", 7);
+        Sync.accept(app, plan(one), false);
+        assertTrue("ovoz hali yo'q", Voice.of(app, Store.doses(app)).isEmpty());
+        Voice.fetch(app, "med_session=abc");
+        assertEquals(3, cookies.size());
+        assertTrue(cookies.stream().allMatch(x -> x.equals("/api/voice.clip med_session=abc")));
+        assertEquals("ibora va ism", 2, Voice.of(app, Store.doses(app)).size());
+        Voice.fetch(app, "med_session=abc");
+        assertEquals("ikkinchi marta so'ralmaydi", 3, cookies.size());
+        // Ism tuzatilsa, eski ovoz ishlatilmaydi.
+        Sync.accept(app, plan(dose(1, now() - 1000, "Anvar Qodirova").put("patientId", 7)), false);
+        assertTrue(Voice.of(app, Store.doses(app)).isEmpty());
+        Store.signOut(app);
+        assertTrue(Voice.self(app).isEmpty());
+    }
+
     @Test public void seans_tugasa_ogohlantiradi() throws Exception {
         serve(401, "{}");
         Sync.accept(app, plan(dose(1, now() + 60_000, "A B")), false);

@@ -1227,4 +1227,7 @@ export const DICTIONARY = {
   "Faylni faqat uni yuklagan xodim yoki admin o'chiradi": ["Удалить файл может только загрузивший его сотрудник или администратор", "Only the person who uploaded the file or an admin can delete it"],
   "Tahlilga fayl qo'shildi": ["К анализу добавлен файл", "A file was added to a test"],
   "Tahlil buyurtmasini tanlang": ["Выберите назначенный анализ", "Choose the ordered test"],
+  "Ovozli eslatma (ElevenLabs)": ["Голосовые напоминания (ElevenLabs)", "Voice reminders (ElevenLabs)"],
+  "Bemor ismi ElevenLabs ovozida o'qiladi": ["Имя пациента читает голос ElevenLabs", "The patient's name is read by an ElevenLabs voice"],
+  "Serverda ELEVENLABS_API_KEY kiritilmagan. Ism qurilmaning o'z ovozida o'qiladi": ["На сервере не указан ELEVENLABS_API_KEY. Имя читает голос устройства", "ELEVENLABS_API_KEY is not set on the server. The device's own voice reads the name"],
 }

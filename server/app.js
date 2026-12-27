@@ -27,7 +27,7 @@ function createThrottle(limit = 10, windowMs = 15 * 60e3) {
   }
 }
 
-export function createApp({ api, distDir, filesDir = resolve('data/files') }) {
+export function createApp({ api, distDir, filesDir = resolve('data/files'), voice }) {
   const app = express()
   const throttle = createThrottle()
   app.disable('x-powered-by')
@@ -99,6 +99,11 @@ export function createApp({ api, distDir, filesDir = resolve('data/files') }) {
     const file = api.call(readCookie(req), 'files.read', { id: req.body?.id }), path = join(filesDir, file.key)
     if (!existsSync(path)) return res.status(404).json({ error: 'Fayl serverda topilmadi' })
     res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment' })
+    res.sendFile(path, { dotfiles: 'allow', cacheControl: false })
+  })
+  app.post('/api/voice.clip', async (req, res) => {
+    const { text, lang } = api.call(readCookie(req), 'voice.text', req.body), path = await voice?.clip(text, lang)
+    if (!path) return res.status(204).end()
     res.sendFile(path, { dotfiles: 'allow', cacheControl: false })
   })
   app.post('/api/files.remove', (req, res) => {

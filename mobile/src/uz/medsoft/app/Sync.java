@@ -24,7 +24,7 @@ final class Sync {
             if (reply.status == 401) {
                 Store.signOut(c);
                 Notices.signedOut(c);
-            } else if (reply.status == 200) accept(c, new JSONObject(reply.body).getJSONObject("data"), true);
+            } else if (reply.status == 200) { accept(c, new JSONObject(reply.body).getJSONObject("data"), true); Voice.fetch(c, cookie); }
         } catch (IOException | JSONException e) { Log.w("MedSoft", "Jadval yangilanmadi: " + e.getClass().getSimpleName()); }
     }
 
@@ -65,14 +65,16 @@ final class Sync {
         } finally { http.disconnect(); }
     }
 
-    private static String read(InputStream in) throws IOException {
+    static String read(InputStream in) throws IOException { return new String(bytes(in), StandardCharsets.UTF_8); }
+
+    static byte[] bytes(InputStream in) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] part = new byte[8192];
         for (int n; (n = in.read(part)) > 0;) {
             out.write(part, 0, n);
             if (out.size() > 4_000_000) throw new IOException("javob juda katta");
         }
-        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        return out.toByteArray();
     }
 
     private Sync() {}

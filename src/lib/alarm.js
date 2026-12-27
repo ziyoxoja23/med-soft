@@ -1,6 +1,7 @@
 // Ukol eslatmasining ovozi: qattiq jiringlash va bemor ismini o'qish.
 import { lang } from './i18n.js'
 import { native } from './native.js'
+import { voiceClip } from './client.js'
 
 export const SOUNDS = { both: 'Jiringlash va ism', ring: 'Faqat jiringlash', voice: 'Faqat ism' }
 const KEY = 'med-soft-alarm'
@@ -65,21 +66,56 @@ function speak(names, done) {
   synth.cancel(); synth.speak(say)
 }
 
-// To'xtatilguncha takrorlanadi: jiringlash, ism, qisqa jimlik. Qaytgan funksiya ovozni to'xtatadi.
-export function startAlarm(names, { once = false } = {}) {
+// ElevenLabs ovozlari: bir marta olinadi, keyin xotiradan chalinadi.
+const clips = new Map()
+async function clip(params) {
+  const key = JSON.stringify(params)
+  if (!clips.has(key)) {
+    const data = await voiceClip(params)
+    if (!data || !context) return null
+    try { clips.set(key, await context.decodeAudioData(data)) } catch { return null }
+  }
+  return clips.get(key)
+}
+// Ibora va hamma ismlar tayyor bo'lsagina: yarmi bir ovozda, yarmi boshqasida o'qilmaydi.
+async function load(people) {
+  const all = await Promise.all([{ hello: lang() }, ...people.map((p) => (p.patientId ? { patientId: p.patientId } : { self: true }))].map(clip))
+  return all.every(Boolean) ? all : null
+}
+function play(buffers, done) {
+  let at = context.currentTime + 0.05, last
+  const all = buffers.map((buffer) => {
+    const source = context.createBufferSource()
+    source.buffer = buffer; source.connect(context.destination); source.start(at)
+    at += buffer.duration + 0.15
+    return (last = source)
+  })
+  last.onended = done
+  return { stop: () => { last.onended = null; for (const s of all) try { s.stop() } catch { /* tugagan */ } }, ms: (at - context.currentTime) * 1000 }
+}
+
+// people: [{ name, patientId }]. To'xtatilguncha takrorlanadi: jiringlash, ism, qisqa jimlik. Qaytgan funksiya ovozni to'xtatadi.
+export function startAlarm(people, { once = false } = {}) {
   let stopped = false, timer, hush = () => {}
   const later = (run, ms) => { clearTimeout(timer); timer = setTimeout(run, ms) }
   const cycle = async () => {
     await unlock()
     if (stopped) return
+    const ready = sound === 'ring' ? null : load(people)
     if (sound !== 'voice') hush = ring()
-    later(() => {
+    later(async () => {
+      const buffers = await ready
       if (stopped) return
       let ended = false
       const next = () => { if (ended || stopped) return; ended = true; if (!once) later(cycle, 1800) }
       if (sound === 'ring') return next()
-      speak(names, next)
-      later(next, 5000 + names.length * 2500) // ovoz javob bermasa ham jiringlash davom etadi
+      if (buffers && context.state === 'running') {
+        const playing = play(buffers, next)
+        hush = playing.stop
+        return later(next, playing.ms + 2000)
+      }
+      speak(people.map((p) => p.name), next)
+      later(next, 5000 + people.length * 2500) // ovoz javob bermasa ham jiringlash davom etadi
     }, sound === 'voice' ? 0 : RING)
   }
   cycle()

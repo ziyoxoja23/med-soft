@@ -5,6 +5,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
+import android.media.MediaPlayer;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.os.Handler;
@@ -13,6 +14,9 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import java.io.File;
+import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -29,6 +33,8 @@ final class Ringer {
     private final boolean once;
     private final Runnable finished;
     private List<String> names;
+    private List<File> clips; // ElevenLabs ovozlari, hammasi tayyor bo'lmasa bo'sh
+    private MediaPlayer player;
     private TextToSpeech tts;
     private String voice; // null: ovoz hali tayyor emas yoki yo'q
     private AudioTrack track;
@@ -36,13 +42,13 @@ final class Ringer {
     private int volumeBefore = -1, turn;
     private boolean stopped;
 
-    Ringer(Context context, List<String> names, boolean once, Runnable finished) {
-        this.context = context; this.names = names; this.once = once; this.finished = finished;
+    Ringer(Context context, List<String> names, List<File> clips, boolean once, Runnable finished) {
+        this.context = context; this.names = names; this.clips = clips; this.once = once; this.finished = finished;
         audio = context.getSystemService(AudioManager.class);
         vibrator = context.getSystemService(Vibrator.class);
     }
 
-    void setNames(List<String> names) { this.names = names; }
+    void setNames(List<String> names, List<File> clips) { this.names = names; this.clips = clips; }
 
     void start() {
         loud();
@@ -76,17 +82,39 @@ final class Ringer {
         if (stopped) return;
         String sound = Store.sound(context);
         // Ovoz hali yuklanmagan yoki telefonda yo'q bo'lsa, "faqat ism" tanlangan bo'lsa ham jiringlaydi.
-        boolean ring = !sound.equals("voice") || voice == null;
+        boolean ring = !sound.equals("voice") || (voice == null && clips.isEmpty());
         if (ring) { play(); vibrate(); }
         handler.postDelayed(() -> {
             if (stopped) return;
             int mine = ++turn;
             if (spare != null) spare.stop();
+            if (!sound.equals("ring") && !clips.isEmpty()) { playClip(clips, 0, mine); return; }
             if (sound.equals("ring") || voice == null) { next(mine); return; }
             int result = tts.speak(Speech.text(names, voice, Store.plan(context).optString("lang", "uz")), TextToSpeech.QUEUE_FLUSH, null, String.valueOf(mine));
             if (result == TextToSpeech.ERROR) next(mine);
             else handler.postDelayed(() -> next(mine), 5000 + names.size() * 2500L); // ovoz javob bermasa ham davom etadi
         }, ring ? RING_MS : 0);
+    }
+
+    /** Ibora va ismlarni ketma-ket chaladi. Fayl buzuq bo'lsa, telefonning o'z ovoziga qaytadi. */
+    private void playClip(List<File> list, int index, int from) {
+        if (stopped || from != turn) return;
+        if (player != null) { player.release(); player = null; }
+        if (index >= list.size()) { next(from); return; }
+        MediaPlayer next = new MediaPlayer();
+        try {
+            next.setAudioAttributes(AS_ALARM);
+            next.setDataSource(list.get(index).getPath());
+            next.setOnCompletionListener(p -> handler.post(() -> playClip(list, index + 1, from)));
+            next.setOnErrorListener((p, what, extra) -> { handler.post(() -> { clips = Collections.emptyList(); next(from); }); return true; });
+            next.prepare();
+            next.start();
+            player = next;
+        } catch (IOException | IllegalStateException broken) {
+            next.release();
+            clips = Collections.emptyList();
+            next(from);
+        }
     }
 
     private void spoken(String id) { handler.post(() -> next(Integer.parseInt(id))); }
@@ -140,6 +168,7 @@ final class Ringer {
         handler.removeCallbacksAndMessages(null);
         if (track != null) track.release();
         if (spare != null) spare.stop();
+        if (player != null) player.release();
         if (tts != null) tts.shutdown();
         if (vibrator != null) vibrator.cancel();
         try { if (volumeBefore >= 0) audio.setStreamVolume(AudioManager.STREAM_ALARM, volumeBefore, 0); } catch (SecurityException silentMode) { /* o'zgartirib bo'lmaydi */ }

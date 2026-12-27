@@ -56,7 +56,7 @@ final class Store {
         return before;
     }
 
-    static synchronized void signOut(Context c) { prefs(c).edit().remove("plan").remove("heard").remove("notice").commit(); }
+    static synchronized void signOut(Context c) { Voice.clear(c); prefs(c).edit().remove("plan").remove("heard").remove("notice").commit(); }
 
     /** Matnlar telefon tilida emas, ilovada tanlangan tilda chiqadi. */
     static Context localized(Context c) {

@@ -189,7 +189,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void sync(String json) {
             try {
                 JSONObject data = new JSONObject(json);
-                runOnUiThread(() -> { try { Sync.accept(getApplicationContext(), data, !visible()); } catch (JSONException broken) { /* keyingi safar keladi */ } });
+                runOnUiThread(() -> { try { Sync.accept(getApplicationContext(), data, !visible()); Voice.fetchLater(getApplicationContext()); } catch (JSONException broken) { /* keyingi safar keladi */ } });
             } catch (JSONException broken) { /* keyingi safar keladi */ }
         }
 

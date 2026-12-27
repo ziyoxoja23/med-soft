@@ -1,17 +1,19 @@
 import { randomBytes } from 'node:crypto'
 import { statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { createApi } from '../core/api.js'
+import { HELLO, createApi } from '../core/api.js'
 import { seedBase, seedDemo } from '../core/seed.js'
 import { createApp } from './app.js'
 import { dhpHost } from './dhp.js'
 import { auth } from './auth.js'
 import { createSqliteStore } from './sqlite-store.js'
+import { createVoice } from './voice.js'
 
 const root = resolve(import.meta.dirname, '..')
 const dbFile = resolve(root, process.env.DB_FILE ?? 'data/med-soft.db')
 const port = Number(process.env.PORT ?? 3000)
 const store = createSqliteStore(dbFile)
+const voice = createVoice({ dir: resolve(dirname(dbFile), 'voice') })
 const startedAt = Date.now()
 
 if (!store.count('users')) {
@@ -28,12 +30,22 @@ if (!store.count('users')) {
 const api = createApi({
   store, auth,
   info: () => ({
-    mode: 'server', dhp: dhpHost, node: process.version, uptime: Math.round((Date.now() - startedAt) / 1000),
+    mode: 'server', dhp: dhpHost, voice: voice.status(), node: process.version, uptime: Math.round((Date.now() - startedAt) / 1000),
     memoryMb: Math.round(process.memoryUsage().rss / 1048576), dbKb: Math.round(statSync(dbFile).size / 1024),
   }),
 })
-const timer = setInterval(() => { try { api.tick() } catch (error) { console.error(error) } }, 20e3)
-const server = createApp({ api, distDir: resolve(root, 'dist'), filesDir: resolve(dirname(dbFile), 'files') }).listen(port, () => console.log(`med-soft: http://localhost:${port}`))
+// Ovozlar bittalab tayyorlanadi, shunda jiringlash paytida kutib qolinmaydi.
+let preparing = false
+async function prepareVoices() {
+  if (preparing || !voice.status().ready) return
+  preparing = true
+  try {
+    await voice.clip(HELLO.uz, 'uz')
+    for (const name of api.soonNames()) await voice.clip(name, 'uz')
+  } catch (error) { console.error(error) } finally { preparing = false }
+}
+const timer = setInterval(() => { try { api.tick() } catch (error) { console.error(error) } prepareVoices() }, 20e3)
+const server = createApp({ api, distDir: resolve(root, 'dist'), filesDir: resolve(dirname(dbFile), 'files'), voice }).listen(port, () => console.log(`med-soft: http://localhost:${port}`))
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => { clearInterval(timer); server.close(() => { store.close(); process.exit(0) }); server.closeIdleConnections() })

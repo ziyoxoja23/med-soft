@@ -22,6 +22,9 @@ Doktor ukol tayinlaganda tizim har bir ukol uchun alohida yozuv yaratadi. Hamshi
 10 daqiqa oldin ovozli eslatma boradi. 30 daqiqa kechiksa, hamshira va doktorga qayta xabar ketadi.
 Eslatmalar sayt ochiq turganda ko'rinadi.
 
+Ismni ElevenLabs ovozi o'qiydi (`server/voice.js`). U yerga faqat bemorning ism familiyasi yuboriladi, tashxis, dori va telefon yuborilmaydi.
+Har bir ism bir marta tayyorlanadi va baza yonidagi `voice/` papkada saqlanadi. Xizmat ishlamasa, qurilmaning o'z ovozi o'qiydi.
+
 ## Ishga tushirish
 
 Node.js 22.13 yoki yangisi kerak.
@@ -41,7 +44,11 @@ Ishlab chiqishda ikki terminal: `DEMO=1 npm run dev:server` va `npm run dev`.
 | `PORT` | Port, odatda 3000 |
 | `DB_FILE` | Baza fayli, odatda `data/med-soft.db` |
 | `ADMIN_PASSWORD` | Birinchi admin paroli. Berilmasa, tasodifiy parol konsolga yoziladi |
+| `ELEVENLABS_API_KEY` | Ovozli eslatma kaliti. Berilmasa, ismni qurilmaning o'z ovozi o'qiydi |
+| `ELEVENLABS_VOICE_ID` | Ovoz, odatda o'zbekcha ayol ovozi (Guli) |
 | `TRUST_PROXY` | nginx yoki boshqa proksi ortida bo'lsa `1` |
+
+O'zgaruvchilarni `.env` fayliga yozish mumkin, u gitga tushmaydi.
 
 Docker: `docker build -t med-soft . && docker run -p 3000:3000 -v med-data:/data -e ADMIN_PASSWORD=... med-soft`
 

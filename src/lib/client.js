@@ -46,6 +46,14 @@ export async function readFile(id) {
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? 'Xatolik yuz berdi')
   return response.blob()
 }
+// ElevenLabs ovozi (mp3). Server ulanmagan bo'lsa null, u holda qurilmaning o'z ovozi o'qiydi.
+export async function voiceClip(params) {
+  if (demo) return null
+  try {
+    const response = await fetch('api/voice.clip', { method: 'POST', signal: AbortSignal.timeout(6000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params) })
+    return response.status === 200 ? await response.arrayBuffer() : null
+  } catch { return null }
+}
 export async function send(action, params) {
   const result = await query(action, params)
   changed()

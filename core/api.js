@@ -43,6 +43,7 @@ const words = (text) => String(text ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u
 
 const ALL = Object.keys(ROLES)
 const CLINICAL = ['doctor', 'nurse', 'admin']
+export const HELLO = { uz: 'Ukol vaqti keldi. Bemor:', ru: 'Пора делать укол. Пациент:', en: 'Injection time. Patient:' }
 const UPLOADERS = ['doctor', 'nurse', 'lab', 'reception', 'admin'] // bemorga hujjat biriktira oladiganlar
 const LIMITED = ['cashier', 'pharmacist', 'lab'] // tibbiy ma'lumotni ko'rmaydigan lavozimlar
 const DAY = 1440
@@ -478,10 +479,15 @@ export function createApi({ store, auth, info = () => ({}) }) {
       const place = (id) => { const x = stays.get(id); return x ? `${wards.get(x.wardId)}, ${x.bed}-joy` : '' }
       return {
         role: u.role, rings,
-        doses: injectionViews(rows).sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map((d) => ({ id: d.id, at: epoch(d.dueAt), hour: d.dueAt.slice(11, 16), patient: d.patient, what: `${d.drug}, ${d.dose}`, place: place(d.patientId), allergies: d.allergies || '' })),
+        doses: injectionViews(rows).sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map((d) => ({ id: d.id, patientId: d.patientId, at: epoch(d.dueAt), hour: d.dueAt.slice(11, 16), patient: d.patient, what: `${d.drug}, ${d.dose}`, place: place(d.patientId), allergies: d.allergies || '' })),
         // Ukol vaqti hamshirada budilnik bo'lib jiringlaydi, shuning uchun u haqdagi xabar takrorlanmaydi.
         notices: store.all('notifications', { userId: u.id, read: false }).filter((n) => !nurse || !(n.type === 'injection' || n.title === 'Ukol kechikmoqda')).slice(-10).map((n) => ({ id: n.id, title: n.title, body: n.body })),
       }
+    }],
+    // Ovozda o'qiladigan matn. Faqat bazadagi ism yoki tayyor ibora: istalgan matnni o'qitib bo'lmaydi.
+    'voice.text': [['nurse'], (u, p) => {
+      if (p.hello) return { text: HELLO[oneOf(p.hello, HELLO, 'Til')], lang: p.hello }
+      return { text: p.self ? u.name : need('patients', p.patientId, 'Bemor').name, lang: 'uz' }
     }],
     'injections.mark': [['nurse'], (u, p) => {
       const dose = need('injections', p.id, 'Ukol')
@@ -1009,6 +1015,11 @@ export function createApi({ store, auth, info = () => ({}) }) {
         if (writes) log(found.user.id, action, auditDetail(params))
         return result ?? null
       })
+    },
+    // Yaqin bir soatda ukoli bor bemorlar: ovozi jiringlashdan oldin tayyorlab qo'yiladi.
+    soonNames() {
+      const time = now(), rows = store.all('injections', { status: 'pending', dueAt: { gte: addMinutes(time, -60), lte: addMinutes(time, 60) } })
+      return [...new Set(rows.map((d) => d.patientId))].map((id) => store.get('patients', id).name)
     },
     // Vaqti yaqinlashgan va kechikkan ukollar bo'yicha eslatma yuboradi. Doimiy ravishda chaqirib turiladi.
     tick() {

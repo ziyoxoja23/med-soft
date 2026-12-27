@@ -39,8 +39,8 @@ export function Alarm() {
   const [silent, setSilent] = useState(false)
   const [, tick] = useState(0)
   const doses = (data?.doses ?? []).filter((d) => !(heard[d.id] > Date.now()))
-  const names = [...new Set(doses.map((d) => d.patient))]
-  const ringing = names.join('|')
+  const people = [...new Map(doses.map((d) => [d.patientId, { name: d.patient, patientId: d.patientId }])).values()]
+  const ringing = people.length ? JSON.stringify(people) : ''
 
   useEffect(() => { const timer = setInterval(() => tick((n) => n + 1), 5e3); return () => clearInterval(timer) }, [])
   useEffect(() => {
@@ -50,7 +50,7 @@ export function Alarm() {
     events.forEach((e) => addEventListener(e, check))
     return () => events.forEach((e) => removeEventListener(e, check))
   }, [])
-  useEffect(() => { if (ringing && !mark) return startAlarm(ringing.split('|')) }, [ringing, mark])
+  useEffect(() => { if (ringing && !mark) return startAlarm(JSON.parse(ringing)) }, [ringing, mark])
   // Ekran o'chib qolsa brauzer ovozni ham to'xtatadi, shuning uchun smenada ekran yoniq turadi.
   const rings = data?.rings
   useEffect(() => {
@@ -87,7 +87,7 @@ export function ShiftBar() {
       <button type="button" role="switch" className="toggle" aria-checked={data.duty} onClick={shift}><i /><span>{data.duty ? 'Bugun smenadaman' : 'Bugun smenada emasman'}</span></button>
       <p className="muted">{!data.rings ? 'Sizga ukol eslatmasi kelmaydi' : data.duty ? 'Hamma bemorlarning ukol vaqtida jiringlaydi' : "Smenada hech kim yo'q, shuning uchun eslatma hammaga boradi"}</p>
       <label>Eslatma ovozi <select value={kind} onChange={(e) => { setSound(e.target.value); setKind(e.target.value) }}>{Object.entries(SOUNDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
-      <Button small kind="light" icon={Volume2} onClick={() => { if (native) return native.test(user.name); stop.run(); stop.run = startAlarm([user.name], { once: true }) }}>Sinab ko'rish</Button>
+      <Button small kind="light" icon={Volume2} onClick={() => { if (native) return native.test(user.name); stop.run(); stop.run = startAlarm([{ name: user.name }], { once: true }) }}>Sinab ko'rish</Button>
       {!ready && <Button small icon={BellRing} onClick={() => native.allowAlerts()}>Eslatmaga ruxsat berish</Button>}
       {error && <p className="form-error" role="alert">{error}</p>}
     </div>

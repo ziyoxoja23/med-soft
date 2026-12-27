@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CalendarPlus, Check, FileText, Pencil, Printer, Receipt, Syringe, X } from 'lucide-react'
 import { ROUTES } from '../../core/schema.js'
 import { today } from '../../core/time.js'
-import { send, useData } from '../lib/client.js'
+import { EMBEDDED, send, useData } from '../lib/client.js'
 import { age, day, fullDay, hour, money, stamp } from '../lib/format.js'
 import { Avatar, Badge, Button, Card, Empty, Form, Loaded, Modal, Table, Tabs, useApp, usePrint } from '../ui.jsx'
 import { AppointmentForm, ApptBadge, DOSE, InvoiceBadge, InvoiceForm, MarkDose, PatientForm, PrescriptionForm, RecordForm, doseState } from './shared.jsx'
@@ -76,7 +76,7 @@ export default function Patient() {
           <Tabs value={current} onChange={(k) => go(`/patients/${id}/${k}`, { replace: true })} options={tabs} />
 
           {current === 'injections' && (prescriptions.length ? <>
-            <div className="right-row"><Button kind="light" small icon={Printer} onClick={printCourses}>Jadvalni chop etish</Button></div>
+            {!EMBEDDED && <div className="right-row"><Button kind="light" small icon={Printer} onClick={printCourses}>Jadvalni chop etish</Button></div>}
             {prescriptions.map((c) => { const doses = dosesOf(c), done = doses.filter((d) => d.status === 'done').length; return (
               <Card key={c.id} className="course" title={<>{c.drug}, {c.dose} <Badge tone={{ active: 'blue', done: 'green', cancelled: 'gray' }[c.status]}>{{ active: 'Davom etmoqda', done: 'Tugagan', cancelled: "To'xtatilgan" }[c.status]}</Badge></>}
                 action={c.status === 'active' && (user.role === 'admin' || c.doctorId === user.id) && <Button kind="light" small onClick={() => setModal({ type: 'cancel', course: c })}>To'xtatish</Button>}>
@@ -87,7 +87,7 @@ export default function Patient() {
           </> : <Card><Empty>Bu bemorga hali ukol tayinlanmagan</Empty></Card>)}
 
           {current === 'records' && (records.length ? records.map((r) => (
-            <Card key={r.id} title={<>{r.diagnosis} {r.icd && <Badge tone="blue">{r.icd}</Badge>}</>} action={<div className="actions"><Button kind="light" small icon={Printer} onClick={() => printRecord(r)}>Chop etish</Button>{r.doctorId === user.id && <Button kind="light" small icon={Pencil} onClick={() => setModal({ type: 'record', record: r })}>Tahrirlash</Button>}</div>}>
+            <Card key={r.id} title={<>{r.diagnosis} {r.icd && <Badge tone="blue">{r.icd}</Badge>}</>} action={<div className="actions">{!EMBEDDED && <Button kind="light" small icon={Printer} onClick={() => printRecord(r)}>Chop etish</Button>}{r.doctorId === user.id && <Button kind="light" small icon={Pencil} onClick={() => setModal({ type: 'record', record: r })}>Tahrirlash</Button>}</div>}>
               <p className="muted">{stamp(r.createdAt)}, doktor {r.doctor}{r.updatedAt && `. Tahrirlangan: ${stamp(r.updatedAt)}`}</p><RecordBody r={r} />
             </Card>)) : <Card><Empty>Kasallik varaqasi hali yozilmagan</Empty></Card>)}
 

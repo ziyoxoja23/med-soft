@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { Database as DbIcon, Download, HardDrive, Timer, Upload, Users } from 'lucide-react'
 import { SCHEMA } from '../../core/schema.js'
-import { query, send, useData } from '../lib/client.js'
+import { EMBEDDED, query, send, useData } from '../lib/client.js'
 import { num, stamp } from '../lib/format.js'
-import { Button, Card, Loaded, PageHead, Stat, Table } from '../ui.jsx'
+import { Button, Card, Loaded, PageHead, Stat, Table, useConfirm } from '../ui.jsx'
 
 const uptime = (s) => (s === undefined ? 'Brauzerda' : s < 3600 ? `${Math.floor(s / 60)} daqiqa` : s < 86400 ? `${Math.floor(s / 3600)} soat` : `${Math.floor(s / 86400)} kun`)
 
 export function System() {
   const state = useData('admin.system')
   const [message, setMessage] = useState(null)
+  const [ask, dialog] = useConfirm()
   const backup = async () => {
     setMessage(null)
     try {
@@ -19,19 +20,19 @@ export function System() {
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (e) { setMessage(['form-error', e.message]) }
   }
-  const restore = async (event) => {
+  const restore = (event) => {
     const file = event.target.files[0]
     event.target.value = ''
-    if (!file || !confirm(`Hozirgi barcha ma'lumotlar "${file.name}" dagi bilan almashtiriladi. Davom etilsinmi?`)) return
-    try {
+    if (file) ask(`Hozirgi barcha ma'lumotlar "${file.name}" dagi bilan almashtiriladi. Davom etilsinmi?`, 'Ha, tiklansin', async () => {
       let data
       try { data = JSON.parse(await file.text()) } catch { throw new Error("Faylni o'qib bo'lmadi: JSON emas") }
       await send('admin.restore', { backup: data })
-    } catch (e) { setMessage(['form-error', e.message]) }
+    })
   }
   return (
     <>
-      <PageHead title="Tizim holati"><Button kind="light" icon={Download} onClick={backup}>Zaxira nusxa olish</Button><label className="btn light"><Upload size={17} aria-hidden />Zaxiradan tiklash<input type="file" accept="application/json,.json" hidden onChange={restore} /></label></PageHead>
+      {dialog}
+      <PageHead title="Tizim holati">{!EMBEDDED && <><Button kind="light" icon={Download} onClick={backup}>Zaxira nusxa olish</Button><label className="btn light"><Upload size={17} aria-hidden />Zaxiradan tiklash<input type="file" accept="application/json,.json" hidden onChange={restore} /></label></>}</PageHead>
       {message && <p className={message[0]} role="alert">{message[1]}</p>}
       <Loaded state={state}>{(s) => <>
         <div className="stats"><Stat icon={Timer} tone="green" label="Ishlayapti" value={uptime(s.uptime)} note={s.node && `Node ${s.node}`} /><Stat icon={Users} label="Ochiq seanslar" value={num(s.sessions)} /><Stat icon={DbIcon} tone="cyan" label="Baza hajmi" value={s.dbKb === undefined ? 'localStorage' : `${num(s.dbKb)} KB`} note={s.mode === 'server' ? 'SQLite' : 'Sinov rejimi'} /><Stat icon={HardDrive} tone="amber" label="Xotira" value={s.memoryMb === undefined ? '-' : `${s.memoryMb} MB`} /></div>

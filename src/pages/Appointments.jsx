@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { CalendarPlus, ChevronLeft, ChevronRight, Play } from 'lucide-react'
 import { addDays, today } from '../../core/time.js'
 import { send, useData } from '../lib/client.js'
 import { fullDay } from '../lib/format.js'
-import { Button, Card, Loaded, PageHead, Person, Table, useApp } from '../ui.jsx'
+import { Button, Card, Loaded, PageHead, Person, Table, useApp, useConfirm } from '../ui.jsx'
 import { ApptBadge, AppointmentForm, PaidBadge } from './shared.jsx'
 
 export const DayPicker = ({ value, onChange }) => (
@@ -15,6 +15,7 @@ export function Queue({ date, limit }) {
   const { user } = useApp()
   const list = useData('appointments.list', { date })
   const [error, setError] = useState('')
+  const [ask, dialog] = useConfirm()
   const go = useNavigate()
   const set = async (a, status) => {
     setError('')
@@ -25,14 +26,14 @@ export function Queue({ date, limit }) {
   }
   const act = ['doctor', 'reception', 'admin'].includes(user.role)
   return (
-    <>{error && <p className="form-error" role="alert">{error}</p>}
+    <>{dialog}{error && <p className="form-error" role="alert">{error}</p>}
       <Loaded state={list} empty="Bu kunga qabul yozilmagan">{(rows) => (
         <Table head={['Vaqt', 'Bemor', ...(user.role === 'doctor' ? [] : ['Doktor']), 'Sabab', "To'lov", 'Holat', ...(act ? [''] : [])]}>{rows.slice(0, limit).map((a) => (
-          <tr key={a.id}><td><b>{a.time}</b></td><td><a href={`#/patients/${a.patientId}`}><Person name={a.patient} sub={a.cardNo} /></a></td>{user.role !== 'doctor' && <td>{a.doctor}</td>}<td>{a.reason || '-'}</td><td><PaidBadge status={a.paid} /></td><td><ApptBadge status={a.status} /></td>
+          <tr key={a.id}><td><b>{a.time}</b></td><td><Link to={`/patients/${a.patientId}`}><Person name={a.patient} sub={a.cardNo} /></Link></td>{user.role !== 'doctor' && <td>{a.doctor}</td>}<td>{a.reason || '-'}</td><td><PaidBadge status={a.paid} /></td><td><ApptBadge status={a.status} /></td>
             {act && <td className="right"><div className="actions">
               {a.status === 'waiting' && user.role === 'doctor' && <Button small icon={Play} onClick={() => set(a, 'in_progress')}>Boshlash</Button>}
               {a.status === 'in_progress' && user.role === 'doctor' && <Button small onClick={() => go(`/patients/${a.patientId}/records?visit=${a.id}`)}>Varaqa yozish</Button>}
-              {a.status === 'waiting' && user.role !== 'doctor' && <Button small kind="light" onClick={() => confirm(`${a.patient}: ${a.time} dagi qabul bekor qilinsinmi?`) && set(a, 'cancelled')}>Bekor qilish</Button>}
+              {a.status === 'waiting' && user.role !== 'doctor' && <Button small kind="light" onClick={() => ask(`${a.patient}: soat ${a.time} dagi qabul bekor qilinsinmi?`, 'Ha, bekor qilinsin', () => set(a, 'cancelled'))}>Bekor qilish</Button>}
             </div></td>}</tr>))}</Table>)}</Loaded></>
   )
 }

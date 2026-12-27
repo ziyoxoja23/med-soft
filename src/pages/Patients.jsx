@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, UserPlus } from 'lucide-react'
 import { today } from '../../core/time.js'
 import { useData } from '../lib/client.js'
@@ -23,7 +23,7 @@ export default function Patients() {
         <Loaded state={list} empty={q ? "Bunday bemor topilmadi" : "Hali bemor qo'shilmagan"}>{(rows) => (
           <Table head={['Bemor', 'Telefon', ...(brief ? [] : ['Yoshi', 'Allergiya', "Ro'yxatga olingan"])]}>{rows.map((p) => (
             <tr key={p.id} className="click" onClick={() => go(`/patients/${p.id}`)}>
-              <td><a href={`#/patients/${p.id}`} onClick={(e) => e.stopPropagation()}><Person name={p.name} sub={p.cardNo} /></a></td><td className="nowrap">{p.phone}</td>
+              <td><Link to={`/patients/${p.id}`} onClick={(e) => e.stopPropagation()}><Person name={p.name} sub={p.cardNo} /></Link></td><td className="nowrap">{p.phone}</td>
               {!brief && <><td>{age(p.birth, today()) ?? '-'}</td><td>{p.allergies ? <Badge tone="red">{p.allergies}</Badge> : '-'}</td><td className="nowrap">{day(p.createdAt)}</td></>}
             </tr>))}</Table>)}</Loaded>
       </Card>

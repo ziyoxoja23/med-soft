@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export const DEMO = import.meta.env.MODE === 'demo'
+// claude.ai ichida ochilganda brauzer chop etish va fayl yuklab olishga ruxsat bermaydi, shu tugmalar yashiriladi.
+export const EMBEDDED = import.meta.env.VITE_EMBEDDED === '1'
 const demo = DEMO ? await import('./demo.js') : null
 const bus = new EventTarget()
 const changed = () => bus.dispatchEvent(new Event('change'))

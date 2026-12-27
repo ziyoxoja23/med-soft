@@ -102,6 +102,14 @@ export function PatientPicker({ value, onChange, id }) {
   )
 }
 
+// Tasdiqlash oynasi: ask(savol, tugma, amal)
+export function useConfirm() {
+  const [q, setQ] = useState(null)
+  const close = () => setQ(null)
+  const node = q && <Modal title="Tasdiqlang" onClose={close}><p className="question">{q.text}</p><Form fields={[]} submit={q.label} onCancel={close} onSubmit={async () => { await q.run(); close() }} /></Modal>
+  return [(text, label, run) => setQ({ text, label, run }), node]
+}
+
 // Berilgan varaqni bosmaga chiqaradi: ekranda ko'rinmaydi, faqat qog'ozda.
 export function usePrint() {
   const [sheet, setSheet] = useState(null)

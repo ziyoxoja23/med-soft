@@ -1,9 +1,9 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import '@fontsource-variable/inter'
 import './styles.css'
-import { query, useBus, useData } from './lib/client.js'
+import { EMBEDDED, query, useBus, useData } from './lib/client.js'
 import { App } from './ui.jsx'
 import Layout from './Layout.jsx'
 import Login from './pages/Login.jsx'
@@ -55,4 +55,5 @@ function Root() {
   return user ? <Main key={user.id} user={user} setUser={setUser} /> : <Login onLogin={setUser} />
 }
 
-createRoot(document.getElementById('root')).render(<StrictMode><HashRouter><Root /></HashRouter></StrictMode>)
+const Router = EMBEDDED ? MemoryRouter : HashRouter
+createRoot(document.getElementById('root')).render(<StrictMode><Router><Root /></Router></StrictMode>)

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { BellRing, Check, X } from 'lucide-react'
 import { ROUTES } from '../../core/schema.js'
 import { now, today } from '../../core/time.js'
@@ -13,7 +14,7 @@ const GROUPS = [['late', 'Kechikkan'], ['due', 'Hozir qilinadi'], ['later', 'Key
 const DoseCard = ({ d, state, onMark }) => (
   <article className={`dose-card ${DOSE[state][0]}`}>
     <div className="when"><strong>{hour(d.dueAt)}</strong>{d.dueAt.slice(0, 10) !== today() && <small>{day(d.dueAt)}</small>}<Badge tone={DOSE[state][0]}>{DOSE[state][1]}</Badge></div>
-    <div className="what"><a href={`#/patients/${d.patientId}/injections`}>{d.patient}</a><p><b>{d.drug}, {d.dose}</b> {ROUTES[d.route]}</p>
+    <div className="what"><Link to={`/patients/${d.patientId}/injections`}>{d.patient}</Link><p><b>{d.drug}, {d.dose}</b> {ROUTES[d.route]}</p>
       {d.courseNote && <p className="muted">{d.courseNote}</p>}{d.allergies && <p className="allergy">Allergiya: {d.allergies}</p>}
       <small>Doktor {d.doctor}{d.nurse && `, hamshira ${d.nurse}`}{d.doneAt && `. ${d.doneByName}, soat ${hour(d.doneAt)}${d.note ? `: ${d.note}` : ''}`}</small></div>
     {onMark && d.status === 'pending' && <div className="actions"><Button icon={Check} onClick={() => onMark(d, 'done')}>Qildim</Button><Button kind="light" icon={X} onClick={() => onMark(d, 'skipped')}>Qilinmadi</Button></div>}
@@ -50,7 +51,7 @@ export default function Injections() {
         const time = now()
         if (view === 'table') {
           const courses = Object.values(Object.groupBy(own, (d) => d.prescriptionId))
-          return <Card><Table head={['Bemor', 'Dori', 'Usuli', 'Shu kungi ukollar', 'Hamshira']}>{courses.map((c) => <tr key={c[0].prescriptionId}><td><a href={`#/patients/${c[0].patientId}/injections`}><Person name={c[0].patient} sub={c[0].cardNo} /></a></td><td><b>{c[0].drug}</b>, {c[0].dose}</td><td>{ROUTES[c[0].route]}</td>
+          return <Card><Table head={['Bemor', 'Dori', 'Usuli', 'Shu kungi ukollar', 'Hamshira']}>{courses.map((c) => <tr key={c[0].prescriptionId}><td><Link to={`/patients/${c[0].patientId}/injections`}><Person name={c[0].patient} sub={c[0].cardNo} /></Link></td><td><b>{c[0].drug}</b>, {c[0].dose}</td><td>{ROUTES[c[0].route]}</td>
             <td><div className="chips-row">{c.map((d) => { const [tone, label] = DOSE[doseState(d, time)]; return <Badge key={d.id} tone={tone}>{hour(d.dueAt)} {label}</Badge> })}</div></td><td>{c[0].nurse ?? 'Barchasi'}</td></tr>)}</Table></Card>
         }
         const groups = Object.groupBy(own, (d) => (d.status === 'pending' ? doseState(d, time) : 'closed'))

@@ -91,6 +91,7 @@ dialog { border: 0; border-radius: 12px; padding: 0; width: min(560px, calc(100v
 .times { display: grid; gap: 10px; } .time-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .picker ul { border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; } .picker li button { width: 100%; background: none; border: 0; padding: 8px 11px; } .picker li button:hover { background: var(--bg); } .picker .none { padding: 12px; color: var(--muted); } .picked { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
 .lines li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); } .lines span { flex: 1 1 150px; } .lines input { width: 72px; }
+.question { font-size: 15px; }
 .summary { border: 1px solid var(--line); border-radius: 8px; padding: 4px 14px; margin-bottom: 14px; } .summary div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; } .summary dt { color: var(--muted); } .summary dd { font-weight: 600; text-align: right; } .summary .total { border-top: 1px solid var(--line); font-size: 16px; }
 .paid-bar { position: fixed; left: 50%; translate: -50%; bottom: 20px; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: var(--card); border: 1px solid #9fdcc0; border-radius: 10px; padding: 11px 16px; box-shadow: 0 14px 40px rgb(22 26 55 / 20%); width: max-content; max-width: calc(100vw - 24px); }
 

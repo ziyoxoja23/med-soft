@@ -51,6 +51,6 @@ export async function request(action, params) {
 export function resetDemo() {
   try { localStorage.removeItem(KEY) } catch { /* yo'q */ }
   setToken(null)
-  location.hash = ''
+  if (location.hash) location.hash = ''
   location.reload()
 }

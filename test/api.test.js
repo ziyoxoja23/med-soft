@@ -51,7 +51,7 @@ for (const [label, make] of Object.entries(stores)) {
     store.update('injections', doses[0].id, { dueAt: addMinutes(now(), 5) })
     api.tick()
     const mine = () => nurse('notifications.list').items.filter((n) => n.body.includes('Feruza'))
-    assert.equal(mine()[0].title, 'Ukol vaqti keldi')
+    assert.equal(mine()[0].title, 'Ukol vaqti yaqinlashdi')
     const before = mine().length
     api.tick()
     assert.equal(mine().length, before, 'eslatma takrorlanmaydi')

@@ -1,10 +1,10 @@
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import '@fontsource-variable/inter'
 import './styles.css'
 import { EMBEDDED, query, useBus, useData } from './lib/client.js'
-import { lang, onLang } from './lib/i18n.js'
+import { lang, loadLang, onLang } from './lib/i18n.js'
 import { native } from './lib/native.js'
 import { App } from './ui.jsx'
 import Layout from './Layout.jsx'
@@ -12,20 +12,25 @@ import Login from './pages/Login.jsx'
 import Connect from './pages/Connect.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Patients from './pages/Patients.jsx'
-import Patient from './pages/Patient.jsx'
 import Appointments from './pages/Appointments.jsx'
 import Injections from './pages/Injections.jsx'
-import Invoices, { Invoice } from './pages/Invoices.jsx'
-import Doctors from './pages/Doctors.jsx'
-import Wards from './pages/Wards.jsx'
+import Tasks from './pages/Tasks.jsx'
+import Shifts from './pages/Shifts.jsx'
 import Lab from './pages/Lab.jsx'
-import Leads from './pages/Leads.jsx'
-import Clients from './pages/Clients.jsx'
-import Dmed from './pages/Dmed.jsx'
 import Pharmacy from './pages/Pharmacy.jsx'
-import Cash from './pages/Cash.jsx'
-import { Settings } from './pages/Manage.jsx'
-import { Audit, Database, System } from './pages/Developer.jsx'
+
+// Kerak bo'lgandagina yuklanadigan sahifalar: ilova telefonda tezroq ochiladi.
+const later = (load, name = 'default') => lazy(() => load().then((m) => ({ default: m[name] })))
+const Patient = later(() => import('./pages/Patient.jsx'))
+const Doctors = later(() => import('./pages/Doctors.jsx'))
+const Wards = later(() => import('./pages/Wards.jsx'))
+const Leads = later(() => import('./pages/Leads.jsx'))
+const Clients = later(() => import('./pages/Clients.jsx'))
+const Dmed = later(() => import('./pages/Dmed.jsx'))
+const Cash = later(() => import('./pages/Cash.jsx'))
+const Invoices = later(() => import('./pages/Invoices.jsx')), Invoice = later(() => import('./pages/Invoices.jsx'), 'Invoice')
+const Settings = later(() => import('./pages/Manage.jsx'), 'Settings')
+const Audit = later(() => import('./pages/Developer.jsx'), 'Audit'), Database = later(() => import('./pages/Developer.jsx'), 'Database'), System = later(() => import('./pages/Developer.jsx'), 'System')
 
 const PAGES = [
   ['/patients', Patients, ['reception', 'doctor', 'nurse', 'cashier', 'ceo', 'admin']],
@@ -41,6 +46,8 @@ const PAGES = [
   ['/lab', Lab, ['lab', 'doctor', 'nurse', 'admin']],
   ['/clients', Clients, ['reception', 'ceo', 'admin']],
   ['/leads', Leads, ['reception', 'ceo', 'admin']],
+  ['/tasks', Tasks, ['doctor', 'nurse', 'ceo', 'admin']],
+  ['/shifts', Shifts, ['ceo', 'admin']],
   ['/dmed', Dmed, ['admin']],
   ['/settings/:tab?', Settings, ['ceo', 'admin']],
   ['/system', System, ['admin']],
@@ -55,7 +62,7 @@ function Main({ user, setUser }) {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
-          {PAGES.filter(([, , roles]) => roles.includes(user.role)).map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}
+          {PAGES.filter(([, , roles]) => roles.includes(user.role)).map(([path, Page]) => <Route key={path} path={path} element={<Suspense fallback={<div className="skeleton" aria-label="Yuklanmoqda"><i /><i /><i /></div>}><Page /></Suspense>} />)}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
@@ -78,4 +85,5 @@ function Root() {
 }
 
 const Router = EMBEDDED ? MemoryRouter : HashRouter
+await loadLang()
 createRoot(document.getElementById('root')).render(<StrictMode><Router><Root /></Router></StrictMode>)

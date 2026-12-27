@@ -45,6 +45,8 @@ const ALL = Object.keys(ROLES)
 const CLINICAL = ['doctor', 'nurse', 'admin']
 export const HELLO = { uz: 'Ukol vaqti keldi. Bemor:', ru: 'Пора делать укол. Пациент:', en: 'Injection time. Patient:' }
 const UPLOADERS = ['doctor', 'nurse', 'lab', 'reception', 'admin'] // bemorga hujjat biriktira oladiganlar
+const TASKERS = ['doctor', 'nurse', 'ceo', 'admin'] // ishlar ro'yxati bilan ishlaydiganlar
+const isMine = (u, task) => task.userId === u.id || (!task.userId && u.role === 'nurse')
 const LIMITED = ['cashier', 'pharmacist', 'lab'] // tibbiy ma'lumotni ko'rmaydigan lavozimlar
 const DAY = 1440
 
@@ -67,6 +69,20 @@ export function createApi({ store, auth, info = () => ({}) }) {
     const all = byRole('nurse'), night = now().slice(11, 13) < '08'
     const here = all.filter((n) => onDuty(n, today()) || (night && onDuty(n, addDays(today(), -1))))
     return here.length ? here : all
+  }
+  // Kun bemorlari: palatada yotganlar, shu kuni ukoli borlar va CEO qo'shganlar.
+  const shiftPatients = (day) => {
+    const stays = store.all('stays', { status: 'active' }), wards = nameMap('wards')
+    const rows = new Map(store.all('shiftPatients', { date: day }).map((x) => [x.patientId, x]))
+    const doses = store.all('injections', { dueAt: { gte: day, lte: day + 'T23:59:59' } }).filter((d) => d.status !== 'cancelled')
+    return [...new Set([...stays.filter((s) => s.admittedAt.slice(0, 10) <= day).map((s) => s.patientId), ...doses.map((d) => d.patientId), ...rows.keys()])].map((id) => {
+      const p = store.get('patients', id), stay = stays.find((s) => s.patientId === id), row = rows.get(id)
+      return { id, name: p.name, cardNo: p.cardNo, allergies: p.allergies, place: stay ? `${wards.get(stay.wardId)}, ${stay.bed}-joy` : '', stayDoctorId: stay?.doctorId ?? null, doses: doses.filter((d) => d.patientId === id).length, nurseId: row?.nurseId ?? null, doctorId: row?.doctorId ?? null }
+    }).sort((a, b) => (a.place ? 0 : 1) - (b.place ? 0 : 1) || a.place.localeCompare(b.place) || a.name.localeCompare(b.name))
+  }
+  const putShift = (u, day, patientId, nurseId, doctorId) => {
+    store.remove('shiftPatients', { date: day, patientId })
+    return store.insert('shiftPatients', { date: day, patientId, nurseId, doctorId, createdBy: u.id, createdAt: now() })
   }
   const nursesFor = (prescription) => {
     const own = prescription.nurseId && store.get('users', prescription.nurseId)
@@ -340,15 +356,53 @@ export function createApi({ store, auth, info = () => ({}) }) {
         }
       })
     }],
-    'nurses.day': [['reception', 'admin', 'ceo', 'nurse'], (u, p) => {
-      const day = date(p.date, 'Sana')
-      return byRole('nurse').map((n) => ({ id: n.id, name: n.name, specialty: n.specialty, here: onDuty(n, day) }))
+    // Smenani CEO qo'yadi. Qabulxona faqat doktor kelgan yoki kelmaganini belgilaydi.
+    'shifts.week': [['ceo', 'admin'], (u, p) => {
+      const from = date(p.from, 'Sana'), days = Array.from({ length: 7 }, (_, i) => addDays(from, i))
+      return [...byRole('nurse'), ...byRole('doctor')].map((x) => ({ id: x.id, name: x.name, role: x.role, specialty: x.specialty, days: days.map((d) => onDuty(x, d)) }))
     }],
-    // Hamshira faqat o'z smenasini belgilaydi.
-    'attendance.set': [['reception', 'admin', 'nurse'], (u, p) => {
+    'shifts.day': [['ceo', 'admin'], (u, p) => {
+      const day = date(p.date, 'Sana')
+      const staff = (role) => byRole(role).map((x) => ({ id: x.id, name: x.name, specialty: x.specialty, here: onDuty(x, day) }))
+      return { nurses: staff('nurse'), doctors: staff('doctor'), patients: shiftPatients(day) }
+    }],
+    'shifts.assign': [['ceo', 'admin'], (u, p) => {
+      const day = date(p.date, 'Sana'), patient = need('patients', p.patientId, 'Bemor')
+      if (day < today()) fail("O'tgan kunni o'zgartirib bo'lmaydi")
+      const nurse = p.nurseId ? activeUser(p.nurseId, 'nurse', 'Hamshira') : null, doctor = p.doctorId ? activeUser(p.doctorId, 'doctor', 'Doktor') : null
+      const old = store.all('shiftPatients', { date: day, patientId: patient.id })[0]
+      for (const who of [nurse, doctor]) if (who && ![old?.nurseId, old?.doctorId].includes(who.id) && !onDuty(who, day)) fail(`${who.name} bu kuni ishda emas`)
+      if (day === today()) notify([nurse?.id !== old?.nurseId && nurse, doctor?.id !== old?.doctorId && doctor].filter(Boolean), 'task', 'Smenangizga bemor biriktirildi', patient.name, `/patients/${patient.id}`)
+      return putShift(u, day, patient.id, nurse?.id ?? null, doctor?.id ?? null)
+    }, true],
+    // Biriktirilmagan bemorlarni ishdagilarga teng bo'ladi. Palatadagi bemorga avval o'z doktori qo'yiladi.
+    'shifts.split': [['ceo', 'admin'], (u, p) => {
+      const day = date(p.date, 'Sana')
+      if (day < today()) fail("O'tgan kunni o'zgartirib bo'lmaydi")
+      const nurses = byRole('nurse').filter((x) => onDuty(x, day)), doctors = byRole('doctor').filter((x) => onDuty(x, day))
+      if (!nurses.length && !doctors.length) fail("Bu kuni ishda hech kim yo'q")
+      const rows = shiftPatients(day), load = new Map([...nurses, ...doctors].map((x) => [x.id, rows.filter((r) => r.nurseId === x.id || r.doctorId === x.id).length])), added = new Map()
+      const take = (x) => { if (!x) return null; load.set(x.id, load.get(x.id) + 1); added.set(x, (added.get(x) ?? 0) + 1); return x.id }
+      const least = (team) => team.toSorted((a, b) => load.get(a.id) - load.get(b.id))[0]
+      for (const r of rows) {
+        if (r.nurseId && r.doctorId) continue
+        const nurseId = r.nurseId ?? take(least(nurses)), doctorId = r.doctorId ?? take(doctors.find((d) => d.id === r.stayDoctorId) ?? least(doctors))
+        putShift(u, day, r.id, nurseId, doctorId)
+      }
+      if (day === today()) for (const [who, n] of added) notify([who], 'task', 'Smenangizga bemor biriktirildi', `${n} ta bemor`, '/')
+      return { count: rows.length }
+    }, true],
+    // Doktor va hamshira o'z smenasidagi bemorlarini ko'radi. Tunda, soat 8 gacha, kechagi smena davom etadi.
+    'shifts.mine': [['doctor', 'nurse'], (u) => {
+      const key = u.role === 'nurse' ? 'nurseId' : 'doctorId', other = u.role === 'nurse' ? 'doctorId' : 'nurseId', users = nameMap('users')
+      const of = (day) => shiftPatients(day).filter((r) => r[key] === u.id)
+      const own = of(today()), rows = own.length || now().slice(11, 13) >= '08' ? own : of(addDays(today(), -1))
+      return rows.map((r) => ({ id: r.id, name: r.name, place: r.place, allergies: r.allergies, doses: r.doses, partner: users.get(r[other]) ?? null }))
+    }],
+    'attendance.set': [['ceo', 'admin', 'reception'], (u, p) => {
       const user = store.get('users', p.userId), day = date(p.date, 'Sana')
       if (!user?.active || !['doctor', 'nurse'].includes(user.role)) fail('Xodim topilmadi')
-      if (u.role === 'nurse' && user.id !== u.id) fail("Bu amal uchun ruxsatingiz yo'q", 403)
+      if (u.role === 'reception' && user.role !== 'doctor') fail("Hamshiralar smenasini CEO qo'yadi", 403)
       if (day < today()) fail("O'tgan kunni o'zgartirib bo'lmaydi")
       store.remove('attendance', { userId: user.id, date: day })
       return store.insert('attendance', { userId: user.id, date: day, here: p.here === true, createdBy: u.id, createdAt: now() })
@@ -715,6 +769,41 @@ export function createApi({ store, auth, info = () => ({}) }) {
       })
     }, true],
 
+    // ---- Qilinadigan ishlar ----
+    'tasks.list': [TASKERS, (u) => {
+      const users = nameMap('users'), week = addDays(today(), -7), boss = ['ceo', 'admin'].includes(u.role)
+      return store.all('tasks')
+        .filter((x) => (boss || isMine(u, x) || x.createdBy === u.id) && (x.status === 'open' || x.doneAt >= week))
+        .map((x) => ({ ...x, mine: isMine(u, x), patient: x.patientId ? store.get('patients', x.patientId)?.name : null, assignee: users.get(x.userId) ?? null, author: users.get(x.createdBy), doneByName: users.get(x.doneBy) ?? null }))
+        .sort((a, b) => (a.status === 'done' ? a.doneAt.localeCompare(b.doneAt) : (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99'))))
+    }],
+    // Hamshira faqat o'ziga ish yozadi, doktor o'ziga va hamshiralarga, CEO va admin hammaga.
+    'tasks.add': [TASKERS, (u, p) => {
+      const title = str(p.title, 'Ish', { required: true, max: 300 }), day = date(p.date, 'Sana')
+      if (day < today()) fail("O'tgan kunga ish yozib bo'lmaydi")
+      const team = u.role !== 'nurse' && p.userId === 'nurses'
+      const who = u.role === 'nurse' ? u : team ? null : store.get('users', p.userId)
+      if (!team && (!who?.active || !['doctor', 'nurse'].includes(who.role))) fail('Xodim topilmadi')
+      if (u.role === 'doctor' && who?.role === 'doctor' && who.id !== u.id) fail("Bu amal uchun ruxsatingiz yo'q", 403)
+      const patient = p.patientId ? need('patients', p.patientId, 'Bemor') : null
+      const task = store.insert('tasks', { title, userId: who?.id ?? null, patientId: patient?.id ?? null, date: day, time: p.time ? time(p.time, 'Vaqt') : '', status: 'open', createdBy: u.id, createdAt: now() })
+      notify((who ? [who] : byRole('nurse')).filter((x) => x.id !== u.id), 'task', 'Yangi ish berildi', patient ? `${patient.name}: ${title}` : title, '/tasks')
+      return task
+    }, true],
+    'tasks.mark': [TASKERS, (u, p) => {
+      const task = need('tasks', p.id, 'Ish'), done = p.done === true
+      if (!isMine(u, task) && !['ceo', 'admin'].includes(u.role)) fail("Bu amal uchun ruxsatingiz yo'q", 403)
+      if ((task.status === 'done') === done) fail('Bu ish allaqachon belgilangan', 409)
+      if (done && task.createdBy !== u.id) notify([store.get('users', task.createdBy)], 'task', 'Ish bajarildi', `${u.name}: ${task.title}`, '/tasks')
+      return store.update('tasks', task.id, done ? { status: 'done', doneBy: u.id, doneAt: now() } : { status: 'open', doneBy: null, doneAt: null })
+    }, true],
+    'tasks.remove': [TASKERS, (u, p) => {
+      const task = need('tasks', p.id, 'Ish')
+      if (task.createdBy !== u.id && !['ceo', 'admin'].includes(u.role)) fail("Bu amal uchun ruxsatingiz yo'q", 403)
+      store.remove('tasks', { id: task.id })
+      return { ok: true }
+    }, true],
+
     // ---- Palatalar ----
     'wards.list': [['reception', 'doctor', 'nurse', 'ceo', 'admin'], () => {
       const users = nameMap('users')
@@ -736,19 +825,19 @@ export function createApi({ store, auth, info = () => ({}) }) {
       if (taken.some((s) => s.bed > fields.beds)) fail(`${Math.max(...taken.map((s) => s.bed))}-joyda bemor bor. Joylar sonini bundan kamaytirib bo'lmaydi`)
       return store.update('wards', ward.id, fields)
     }, true],
-    'stays.admit': [['reception', 'doctor', 'admin'], (u, p) => {
+    'stays.admit': [['reception', 'admin'], (u, p) => {
       const patient = need('patients', p.patientId, 'Bemor')
       if (store.all('stays', { patientId: patient.id, status: 'active' }).length) fail('Bu bemor allaqachon palatada yotibdi', 409)
       const { ward, bed } = freeBed(p.wardId, p.bed)
-      const doctor = u.role === 'doctor' ? u : p.doctorId ? activeUser(p.doctorId, 'doctor', 'Doktor') : null
+      const doctor = p.doctorId ? activeUser(p.doctorId, 'doctor', 'Doktor') : null
       const stay = store.insert('stays', {
         patientId: patient.id, wardId: ward.id, bed, doctorId: doctor?.id ?? null, reason: str(p.reason, 'Sabab'),
         status: 'active', admittedAt: now(), since: now(), charges: [], createdBy: u.id,
       })
-      notify([...byRole('nurse'), ...(doctor && doctor.id !== u.id ? [doctor] : [])], 'ward', 'Palataga bemor yotqizildi', `${patient.name}: ${ward.name}, ${bed}-joy`, '/wards')
+      notify([...byRole('nurse'), ...(doctor ? [doctor] : [])], 'ward', 'Palataga bemor yotqizildi', `${patient.name}: ${ward.name}, ${bed}-joy`, '/wards')
       return stay
     }, true],
-    'stays.move': [['reception', 'doctor', 'nurse', 'admin'], (u, p) => {
+    'stays.move': [['reception', 'admin'], (u, p) => {
       const stay = activeStay(p.id)
       const { ward, bed } = freeBed(p.wardId, p.bed)
       const patch = { wardId: ward.id, bed }

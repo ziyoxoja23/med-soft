@@ -9,6 +9,8 @@ import { currency, day, fullDay, hour, money, monthName, num, short, stamp } fro
 import { Avatar, Badge, Button, Card, Empty, Kebab, Loaded, PageHead, Person, Stat, Table, Tabs, TrendCard, useApp } from '../ui.jsx'
 import { TodayQueue, useVisitActions } from './Appointments.jsx'
 import { TodayDoctors } from './Doctors.jsx'
+import { MyShift } from './Shifts.jsx'
+import { TaskNote } from './Tasks.jsx'
 import Injections from './Injections.jsx'
 import { InvoiceTable } from './Invoices.jsx'
 import Lab from './Lab.jsx'
@@ -102,6 +104,8 @@ function Doctor() {
   return (
     <>
       <PageHead title="Bugungi ishim" sub={fullDay(today())} />{act.node}
+      <TaskNote />
+      <MyShift />
       {queue.data && <Card className="now">{next ? <><div><small>{next.status === 'waiting' ? 'Keyingi bemor' : 'Hozir qabulda'}</small><Person name={next.patient} sub={`${next.time}, ${next.reason || 'Umumiy qabul'}`} /></div>
         <div className="actions"><Link className="btn light" to={`/patients/${next.patientId}`}><UserRound size={16} aria-hidden />Bemor kartasi</Link><Button icon={Play} onClick={() => act.start(next)}>{next.status === 'waiting' ? 'Qabulni boshlash' : 'Qabulni davom ettirish'}</Button></div></> : <Empty>Bugun kutayotgan bemor yo'q</Empty>}</Card>}
       <TodayQueue />

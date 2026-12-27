@@ -8,6 +8,8 @@ import { day, fullDay, hour } from '../lib/format.js'
 import { ShiftBar } from '../Alarm.jsx'
 import { Badge, Button, Card, Empty, Loaded, PageHead, Person, Stat, Table, Tabs, useApp } from '../ui.jsx'
 import { DayPicker } from './Appointments.jsx'
+import { MyShift } from './Shifts.jsx'
+import { TaskNote } from './Tasks.jsx'
 import { DOSE, MarkDose, doseState } from './shared.jsx'
 
 const GROUPS = [['late', 'Kechikkan'], ['due', 'Hozir qilinadi'], ['later', 'Keyinroq'], ['closed', 'Bajarilgan']]
@@ -21,6 +23,10 @@ const DoseCard = ({ d, state, onMark }) => (
     {onMark && d.status === 'pending' && <div className="actions"><Button icon={Check} onClick={() => onMark(d, 'done')}>Qildim</Button><Button kind="light" icon={X} onClick={() => onMark(d, 'skipped')}>Qilinmadi</Button></div>}
   </article>
 )
+
+// Telefonda bajarilgan ukollar yig'ilgan holda turadi, ro'yxat qisqa bo'ladi.
+const phone = () => matchMedia('(max-width: 640px)').matches
+const Group = ({ title, count, closed, children }) => <details className="dose-group" open={!closed}><summary><h2>{title} <span>{count}</span></h2></summary>{children}</details>
 
 function Counts({ rows }) {
   const time = now(), count = (state) => rows.filter((d) => doseState(d, time) === state).length
@@ -47,7 +53,7 @@ export default function Injections() {
   return (
     <>
       <PageHead title={'Ukollar jadvali'} sub={`${fullDay(date)}, soat ${hour(now())}`}>{nurse && <AllowAlerts />}<DayPicker value={date} onChange={setDate} /></PageHead>
-      {nurse && <ShiftBar />}
+      {nurse && <><TaskNote /><ShiftBar /><MyShift /></>}
       {!nurse && list.data && <Counts rows={list.data.filter((d) => scope === 'all' || !d.nurseId || d.nurseId === user.id)} />}
       <div className="toolbar">
         {nurse && <Tabs value={scope} onChange={setScope} options={[['all', 'Hamma bemorlar'], ['mine', 'Menga biriktirilgan']]} />}
@@ -63,7 +69,7 @@ export default function Injections() {
             <td><div className="chips-row">{c.map((d) => { const [tone, label] = DOSE[doseState(d, time)]; return <Badge key={d.id} tone={tone}>{hour(d.dueAt)} {label}</Badge> })}</div></td><td>{c[0].nurse ?? 'Barchasi'}</td></tr>)}</Table></Card>
         }
         const groups = Object.groupBy(own, (d) => (d.status === 'pending' ? doseState(d, time) : 'closed'))
-        return GROUPS.map(([key, title]) => groups[key] && <section key={key} className="dose-group"><h2>{title} <span>{groups[key].length}</span></h2>{groups[key].map((d) => <DoseCard key={d.id} d={d} state={doseState(d, time)} onMark={onMark} />)}</section>)
+        return GROUPS.map(([key, title]) => groups[key] && <Group key={key} title={title} count={groups[key].length} closed={key === 'closed' && phone()}>{groups[key].map((d) => <DoseCard key={d.id} d={d} state={doseState(d, time)} onMark={onMark} />)}</Group>)
       }}</Loaded>
       {mark && <MarkDose {...mark} onClose={() => setMark(null)} />}
     </>

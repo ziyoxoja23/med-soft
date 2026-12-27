@@ -8,14 +8,16 @@
 set -eu
 : "${ANDROID_JAR:?}" "${R8_JAR:?}" "${KEYSTORE:?}" "${KEYSTORE_PASS:?}"
 export KEYSTORE_PASS
-VERSION_CODE=2
-VERSION_NAME=1.1
+VERSION_CODE=4
+VERSION_NAME=1.3
 cd "$(dirname "$0")"
 out=build
 rm -rf "$out"
 mkdir -p "$out/classes" "$out/dex" "$out/gen" "$out/assets"
 
 (cd .. && npx vite build --mode demo --outDir mobile/build/assets/www --emptyOutDir)
+# Ilovada ishlatilmaydigan harflar (yunon, vyetnam)
+find "$out/assets/www/assets" \( -name '*greek*' -o -name '*vietnamese*' \) -delete
 
 aapt2 compile --dir res -o "$out/res.zip"
 aapt2 link -o "$out/base.apk" -I "$ANDROID_JAR" --manifest AndroidManifest.xml --java "$out/gen" -A "$out/assets" \

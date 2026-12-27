@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlarmClock, BedDouble, BellRing, Check, Volume2 } from 'lucide-react'
 import { ROUTES } from '../core/schema.js'
-import { today } from '../core/time.js'
 import { SOUNDS, getSound, setSound, startAlarm, unlock } from './lib/alarm.js'
-import { send, useData } from './lib/client.js'
+import { useData } from './lib/client.js'
 import { native, useAlertsReady } from './lib/native.js'
 import { hour } from './lib/format.js'
 import { Badge, Button, useApp } from './ui.jsx'
@@ -76,20 +75,17 @@ export function ShiftBar() {
   const { user } = useApp()
   const { data } = useAlarm()
   const [kind, setKind] = useState(getSound)
-  const [error, setError] = useState('')
   const ready = useAlertsReady()
   const stop = useMemo(() => ({ run: () => {} }), [])
   useEffect(() => () => stop.run(), [])
   if (!data) return null
-  const shift = async () => { setError(''); try { await send('attendance.set', { userId: user.id, date: today(), here: !data.duty }) } catch (e) { setError(e.message) } }
   return (
     <div className="card shift">
-      <button type="button" role="switch" className="toggle" aria-checked={data.duty} onClick={shift}><i /><span>{data.duty ? 'Bugun smenadaman' : 'Bugun smenada emasman'}</span></button>
-      <p className="muted">{!data.rings ? 'Sizga ukol eslatmasi kelmaydi' : data.duty ? 'Hamma bemorlarning ukol vaqtida jiringlaydi' : "Smenada hech kim yo'q, shuning uchun eslatma hammaga boradi"}</p>
-      <label>Eslatma ovozi <select value={kind} onChange={(e) => { setSound(e.target.value); setKind(e.target.value) }}>{Object.entries(SOUNDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
-      <Button small kind="light" icon={Volume2} onClick={() => { if (native) return native.test(user.name); stop.run(); stop.run = startAlarm([{ name: user.name }], { once: true }) }}>Sinab ko'rish</Button>
+      <Badge tone={data.duty ? 'green' : 'gray'}>{data.duty ? 'Bugun smenadasiz' : 'Bugun smenada emassiz'}</Badge>
+      <p className="muted">{!data.rings ? "Sizga ukol eslatmasi kelmaydi. Smenani CEO qo'yadi" : data.duty ? 'Hamma bemorlarning ukol vaqtida jiringlaydi' : "Smenada hech kim yo'q, shuning uchun eslatma hammaga boradi"}</p>
+      <details><summary>Eslatma ovozi: {SOUNDS[kind]}</summary><div className="actions"><select aria-label="Eslatma ovozi" value={kind} onChange={(e) => { setSound(e.target.value); setKind(e.target.value) }}>{Object.entries(SOUNDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>
+      <Button small kind="light" icon={Volume2} onClick={() => { if (native) return native.test(user.name); stop.run(); stop.run = startAlarm([{ name: user.name }], { once: true }) }}>Sinab ko'rish</Button></div></details>
       {!ready && <Button small icon={BellRing} onClick={() => native.allowAlerts()}>Eslatmaga ruxsat berish</Button>}
-      {error && <p className="form-error" role="alert">{error}</p>}
     </div>
   )
 }

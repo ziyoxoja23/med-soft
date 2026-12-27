@@ -98,7 +98,7 @@ export default function Patient() {
               {user.role === 'doctor' && <><Button icon={FileText} onClick={() => setModal({ type: 'record' })}>Varaqa yozish</Button><Button kind="light" icon={Syringe} onClick={() => setModal({ type: 'course' })}>Ukol tayinlash</Button><Button kind="light" icon={FlaskConical} onClick={() => setModal({ type: 'order' })}>Tahlil buyurish</Button></>}
               {['reception', 'admin'].includes(user.role) && <Button icon={CalendarPlus} onClick={() => setModal({ type: 'appointment' })}>Qabulga yozish</Button>}
               {['reception', 'cashier', 'admin'].includes(user.role) && <Button kind="light" icon={Receipt} onClick={() => setModal({ type: 'invoice' })}>Hisob ochish</Button>}
-              {['reception', 'doctor', 'admin'].includes(user.role) && <Kebab text="Yana" items={[['Tahrirlash', () => setModal({ type: 'edit' })], stay !== undefined && (stay ? ['Palatadan chiqarish', () => setModal({ type: 'discharge' })] : ['Palataga yotqizish', () => setModal({ type: 'admit' })])]} />}
+              {['reception', 'doctor', 'admin'].includes(user.role) && <Kebab text="Yana" items={[['Tahrirlash', () => setModal({ type: 'edit' })], stay !== undefined && (stay ? ['Palatadan chiqarish', () => setModal({ type: 'discharge' })] : user.role !== 'doctor' && ['Palataga yotqizish', () => setModal({ type: 'admit' })])]} />}
             </div>
           </section>
           {user.role !== 'cashier' && <div className={records ? 'grid-about' : ''}>

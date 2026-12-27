@@ -5,7 +5,10 @@ export const DEMO = import.meta.env.MODE === 'demo'
 export const EMBEDDED = import.meta.env.VITE_EMBEDDED === '1'
 const demo = DEMO ? await import('./demo.js') : null
 const bus = new EventTarget()
-const changed = () => bus.dispatchEvent(new Event('change'))
+// Yaqinda o'qilgan ma'lumot: bo'limga qaytilganda sahifa kutmasdan ochiladi va orqa fonda yangilanadi.
+const recent = new Map()
+const changed = () => { recent.clear(); bus.dispatchEvent(new Event('change')) }
+bus.addEventListener('signedout', () => recent.clear())
 demo?.start(changed)
 export const resetDemo = () => demo?.resetDemo()
 
@@ -74,15 +77,20 @@ export function useBus(event, handler) {
 export function useData(action, params = {}, every = 10e3, background = false) {
   const key = JSON.stringify([action, params])
   const [state, setState] = useState({ key: null, data: undefined, error: null })
-  const latest = useRef(0)
+  const latest = useRef(0), saw = useRef('')
   const load = useCallback(async () => {
     const [name, args] = JSON.parse(key)
     if (!name) return
     const turn = ++latest.current
     try {
       const data = await query(name, args)
-      if (turn === latest.current) setState({ key, data, error: null })
+      if (turn !== latest.current) return
+      // Hech narsa o'zgarmagan bo'lsa, sahifa qayta chizilmaydi (telefon batareyasi tejaladi).
+      const text = JSON.stringify(data)
+      recent.set(key, { data, at: Date.now() })
+      if (saw.current !== key + text) { saw.current = key + text; setState({ key, data, error: null }) }
     } catch (error) {
+      saw.current = ''
       if (turn === latest.current) setState((s) => ({ key, data: s.key === key ? s.data : undefined, error }))
     }
   }, [key])
@@ -92,5 +100,7 @@ export function useData(action, params = {}, every = 10e3, background = false) {
     return () => { clearInterval(timer); latest.current++ }
   }, [load, every, background])
   useBus('change', load)
-  return state.key === key ? { ...state, reload: load } : { data: undefined, error: null, reload: load }
+  if (state.key === key) return { ...state, reload: load }
+  const known = recent.get(key)
+  return { data: known && Date.now() - known.at < 30e3 ? known.data : undefined, error: null, reload: load }
 }

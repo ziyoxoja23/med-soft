@@ -64,7 +64,7 @@ public final class AlarmTest {
     }
 
     private static JSONObject plan(JSONObject... doses) throws Exception {
-        return new JSONObject().put("role", "nurse").put("rings", true).put("doses", new JSONArray(Arrays.asList(doses))).put("sound", "both").put("lang", "uz").put("notices", new JSONArray());
+        return new JSONObject().put("role", "nurse").put("rings", true).put("doses", new JSONArray(Arrays.asList(doses))).put("sound", "vibrate").put("lang", "uz").put("notices", new JSONArray());
     }
 
     private long nextRing() {
@@ -102,7 +102,8 @@ public final class AlarmTest {
         Sync.accept(app, plan(dose(1, now() - 1000, "Anvar Qodirov"), dose(2, now() - 1000, "Zulfiya G'aniyeva")), false);
         fire();
         assertEquals(2, AlarmService.ringing().size());
-        assertEquals("eng baland ovoz", audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), audio.getStreamVolume(AudioManager.STREAM_ALARM));
+        assertEquals("past ovoz yarmigacha ko'tariladi", audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) / 2, audio.getStreamVolume(AudioManager.STREAM_ALARM));
+        assertTrue("titraydi", shadowOf(app.getSystemService(android.os.Vibrator.class)).isVibrating());
         Notification shown = shadowOf(app.getSystemService(NotificationManager.class)).getNotification(1);
         assertNotNull("qulflangan ekran ustidan chiqadi", shown.fullScreenIntent);
         assertTrue(shown.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Anvar Qodirov"));
@@ -118,6 +119,17 @@ public final class AlarmTest {
         assertFalse(AlarmService.active());
         assertEquals("ovoz balandligi joyiga qaytadi", 2, audio.getStreamVolume(AudioManager.STREAM_ALARM));
         assertEquals("belgilanmasa 5 daqiqadan keyin", 300_000, nextRing() - now(), 3000);
+    }
+
+    @Test public void faqat_vibratsiya() throws Exception {
+        Sync.accept(app, plan(dose(1, now() - 1000, "A B")).put("sound", "quiet"), false);
+        fire();
+        assertEquals("ovoz balandligiga tegilmaydi", 2, audio.getStreamVolume(AudioManager.STREAM_ALARM));
+        assertTrue(shadowOf(app.getSystemService(android.os.Vibrator.class)).isVibrating());
+        idle(Duration.ofSeconds(10));
+        assertTrue(AlarmService.active());
+        AlarmService.heard();
+        assertFalse(AlarmService.active());
     }
 
     @Test public void belgilangan_ukol_jiringlashni_toxtatadi() throws Exception {

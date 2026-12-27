@@ -20,7 +20,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-/** Qattiq jiringlaydi va bemorlar ismini o'qiydi. To'xtatilguncha takrorlanadi. Faqat asosiy oqimdan ishlatiladi. */
+/** Titraydi (tanlansa, yumshoq signal ham chaladi) va bemorlar ismini o'qiydi. To'xtatilguncha takrorlanadi. Faqat asosiy oqimdan ishlatiladi. */
 final class Ringer {
     private static final AudioAttributes AS_ALARM = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
     private static final int RATE = 22050, RING_MS = 2600;
@@ -53,14 +53,21 @@ final class Ringer {
     void start() {
         loud();
         // Ovoz tayyor bo'lguncha jiringlash boshlanib turadi.
-        if (!Store.sound(context).equals("ring")) tts = new TextToSpeech(context, status -> handler.post(() -> { if (status == TextToSpeech.SUCCESS && !stopped) pickVoice(); }));
+        if (speaks()) tts = new TextToSpeech(context, status -> handler.post(() -> { if (status == TextToSpeech.SUCCESS && !stopped) pickVoice(); }));
         cycle();
     }
 
+    private String sound() { return Store.sound(context); }
+    private boolean chimes() { return sound().equals("both") || sound().equals("ring"); }
+    private boolean speaks() { return !sound().equals("ring") && !sound().equals("quiet"); }
+
+    /** Telefondagi budilnik balandligi o'zgarmaydi. Faqat juda past bo'lsa, ism eshitilishi uchun yarmigacha ko'tariladi. */
     private void loud() {
         try {
-            volumeBefore = audio.getStreamVolume(AudioManager.STREAM_ALARM);
-            audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0);
+            int now = audio.getStreamVolume(AudioManager.STREAM_ALARM), half = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) / 2;
+            if (sound().equals("quiet") || now >= half) return;
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, half, 0);
+            volumeBefore = now;
         } catch (SecurityException silentMode) { volumeBefore = -1; }
     }
 
@@ -80,16 +87,16 @@ final class Ringer {
 
     private void cycle() {
         if (stopped) return;
-        String sound = Store.sound(context);
-        // Ovoz hali yuklanmagan yoki telefonda yo'q bo'lsa, "faqat ism" tanlangan bo'lsa ham jiringlaydi.
-        boolean ring = !sound.equals("voice") || (voice == null && clips.isEmpty());
-        if (ring) { play(); vibrate(); }
+        // "Faqat ism" tanlangan, lekin ovoz yo'q bo'lsa, eslatma yo'qolmasligi uchun yumshoq signal chalinadi.
+        boolean mute = sound().equals("voice") && voice == null && clips.isEmpty(), ring = !sound().equals("voice") || mute;
+        if (chimes() || mute) play();
+        if (ring) vibrate();
         handler.postDelayed(() -> {
             if (stopped) return;
             int mine = ++turn;
             if (spare != null) spare.stop();
-            if (!sound.equals("ring") && !clips.isEmpty()) { playClip(clips, 0, mine); return; }
-            if (sound.equals("ring") || voice == null) { next(mine); return; }
+            if (speaks() && !clips.isEmpty()) { playClip(clips, 0, mine); return; }
+            if (!speaks() || voice == null) { next(mine); return; }
             int result = tts.speak(Speech.text(names, voice, Store.plan(context).optString("lang", "uz")), TextToSpeech.QUEUE_FLUSH, null, String.valueOf(mine));
             if (result == TextToSpeech.ERROR) next(mine);
             else handler.postDelayed(() -> next(mine), 5000 + names.size() * 2500L); // ovoz javob bermasa ham davom etadi
@@ -145,20 +152,23 @@ final class Ringer {
     }
 
     private void vibrate() {
-        if (vibrator != null && vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createWaveform(new long[] {0, 500, 200, 500, 200, 500}, -1));
+        if (vibrator != null && vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createWaveform(new long[] {0, 600, 250, 600, 250, 600}, -1), AS_ALARM);
     }
 
-    /** Navbatma-navbat ikki xil baland tovush, 10 marta. */
+    /** Uch notali yumshoq qo'ng'iroq, ikki marta. */
     static synchronized short[] tone() {
         if (tone != null) return tone;
-        short[] pcm = new short[RATE * 5 / 2];
-        for (int i = 0; i < pcm.length; i++) {
-            double t = (double) i / RATE;
-            int beat = (int) (t / 0.25);
-            if (t % 0.25 > 0.19) continue;
-            double hz = beat % 2 == 0 ? 990 : 1320;
-            pcm[i] = (short) (Math.signum(Math.sin(2 * Math.PI * hz * t)) * 17000 + Math.sin(4 * Math.PI * hz * t) * 13000);
+        double[] mix = new double[RATE * 5 / 2];
+        double[] notes = {659.3, 784, 987.8};
+        for (int n = 0; n < 6; n++) {
+            int start = (int) (((n % 3) * 0.22 + (n > 2 ? 1.2 : 0)) * RATE);
+            for (int i = start; i < mix.length; i++) {
+                double t = (double) (i - start) / RATE;
+                mix[i] += Math.sin(2 * Math.PI * notes[n % 3] * t) * Math.min(1, t / 0.03) * Math.exp(-6 * t);
+            }
         }
+        short[] pcm = new short[mix.length];
+        for (int i = 0; i < pcm.length; i++) pcm[i] = (short) (mix[i] * 9000);
         return tone = pcm;
     }
 

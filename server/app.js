@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { FILE_LIMIT } from '../core/schema.js'
+import compression from 'compression'
 import express from 'express'
 
 const COOKIE = 'med_session'
@@ -32,6 +33,7 @@ export function createApp({ api, distDir, filesDir = resolve('data/files'), voic
   const throttle = createThrottle()
   app.disable('x-powered-by')
   app.set('trust proxy', process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : false)
+  app.use(compression()) // telefonda mobil internet tejaladi
   app.use((req, res, next) => {
     res.set({
       'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
@@ -116,6 +118,7 @@ export function createApp({ api, distDir, filesDir = resolve('data/files'), voic
   })
 
   if (existsSync(distDir)) {
+    app.use('/assets', express.static(join(distDir, 'assets'), { immutable: true, maxAge: '1y' })) // nomida xesh bor, shuning uchun qayta so'ralmaydi
     app.use(express.static(distDir))
     app.get('/{*path}', (req, res) => res.sendFile(join(distDir, 'index.html')))
   }

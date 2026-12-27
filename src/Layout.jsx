@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, ArrowLeft, BedDouble, Bell, CalendarDays, Contact, Database, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, X } from 'lucide-react'
+import { Activity, ArrowLeft, BedDouble, Bell, CalendarClock, CalendarDays, ClipboardList, Contact, Database, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, X } from 'lucide-react'
 import { ROLES } from '../core/schema.js'
 import { DEMO, query, send, useData } from './lib/client.js'
 import { stamp } from './lib/format.js'
@@ -18,6 +18,7 @@ const NAV = [
     ['/patients', UserRound, 'Bemorlar', ['reception', 'doctor', 'nurse', 'cashier', 'ceo', 'admin']],
     ['/appointments', CalendarDays, 'Qabullar', ['reception', 'doctor', 'ceo', 'admin']],
     ['/injections', Syringe, 'Ukollar', ['doctor', 'admin']],
+    ['/tasks', ClipboardList, "Ishlar ro'yxati", ['doctor', 'nurse', 'ceo', 'admin']],
     ['/lab', FlaskConical, 'Laboratoriya', ['doctor', 'nurse', 'admin']],
     ['/wards', BedDouble, 'Palatalar', ['reception', 'doctor', 'nurse', 'ceo', 'admin']],
     ['/pharmacy', Pill, 'Apteka', ['doctor', 'nurse', 'ceo', 'admin']],
@@ -31,6 +32,7 @@ const NAV = [
     ['/cash', Wallet, 'Kassa', ['cashier', 'ceo', 'admin']],
   ]],
   ['Boshqaruv', [
+    ['/shifts', CalendarClock, 'Smenalar', ['ceo', 'admin']],
     ['/settings/staff', UserCog, 'Xodimlar', ['ceo', 'admin']],
     ['/settings', Settings, 'Sozlamalar', ['ceo', 'admin']],
   ]],
@@ -44,8 +46,8 @@ const NAV = [
 
 // Telefonda pastda turadigan bo'limlar: hamshira va doktor bir qo'lda ishlaydi.
 const TABS = {
-  nurse: [['/', Syringe, 'Ukollar'], ['/patients', UserRound, 'Bemorlar'], ['/wards', BedDouble, 'Palatalar'], ['/lab', FlaskConical, 'Tahlillar']],
-  doctor: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/appointments', CalendarDays, 'Qabullar'], ['/injections', Syringe, 'Ukollar']],
+  nurse: [['/', Syringe, 'Ukollar'], ['/tasks', ClipboardList, 'Ishlar'], ['/patients', UserRound, 'Bemorlar'], ['/wards', BedDouble, 'Palatalar']],
+  doctor: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/tasks', ClipboardList, 'Ishlar'], ['/injections', Syringe, 'Ukollar']],
 }
 
 let audio
@@ -62,6 +64,8 @@ function beep() {
     }
   } catch { /* ovoz bo'lmasa ham eslatma ekranda ko'rinadi */ }
 }
+
+const ToastIcon = ({ type }) => { const Icon = type === 'injection' ? Syringe : type === 'task' ? ClipboardList : Bell; return <Icon size={20} aria-hidden /> }
 
 function Notifications() {
   const { user } = useApp()
@@ -112,7 +116,7 @@ function Notifications() {
         </div>
       )}
       <div className="toasts" aria-live="assertive">{toasts.map((n) => (
-        <div key={n.id} className={`toast ${n.type}`}><Syringe size={20} aria-hidden /><button type="button" onClick={() => visit(n)}><b>{n.title}</b><span>{n.body}</span></button>
+        <div key={n.id} className={`toast ${n.type}`}><ToastIcon type={n.type} /><button type="button" onClick={() => visit(n)}><b>{n.title}</b><span>{n.body}</span></button>
           <button type="button" className="icon-btn" aria-label="Yopish" onClick={() => setToasts((t) => t.filter((x) => x.id !== n.id))}><X size={16} /></button></div>
       ))}</div>
     </div>

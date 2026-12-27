@@ -17,16 +17,14 @@ const DoctorCard = ({ d, action, badge }) => (
 
 // Kim keldi, kim kelmadi: o'zgarish faqat bugungi kunga ta'sir qiladi.
 export function Attendance({ onClose }) {
-  const state = useToday(), nurses = useData('nurses.day', { date: today() })
+  const state = useToday()
   const [error, setError] = useState('')
   const set = async (d) => { setError(''); try { await send('attendance.set', { userId: d.id, date: today(), here: !d.here }) } catch (e) { setError(e.message) } }
   const toggle = (d) => <button type="button" role="switch" className="toggle" aria-checked={d.here} aria-label={d.name} onClick={() => set(d)}><i /><span>{d.here ? 'Ishda' : "Yo'q"}</span></button>
   return (
-    <Modal title="Bugun kim ishda?" onClose={onClose}>
-      <p className="question">Kelmaganlarni o'chiring. Doktor qabulxonada ko'rinmaydi, hamshiraga ukol eslatmasi bormaydi.</p>
-      <h3 className="group">Doktorlar</h3>
+    <Modal title="Bugun qaysi doktor ishda?" onClose={onClose}>
+      <p className="question">Kelmagan doktorlarni o'chiring. Ular qabulxonada ko'rinmaydi.</p>
       <Loaded state={state} empty="Hali doktor qo'shilmagan">{(rows) => <ul className="attendance">{rows.map((d) => <li key={d.id}><Person name={d.name} sub={d.specialty} />{!d.here && d.waiting > 0 && <Badge tone="red">{`${d.waiting} bemor yozilgan`}</Badge>}{toggle(d)}</li>)}</ul>}</Loaded>
-      {nurses.data?.length > 0 && <><h3 className="group">Hamshiralar</h3><ul className="attendance">{nurses.data.map((n) => <li key={n.id}><Person name={n.name} sub={n.specialty} />{toggle(n)}</li>)}</ul></>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <Form fields={[]} submit="Yopish" onSubmit={async () => onClose()} />
     </Modal>

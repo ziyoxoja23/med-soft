@@ -13,16 +13,15 @@ const bedOptions = (wards) => wards.filter((w) => w.active).flatMap((w) => free(
 const place = (value) => { const [wardId, bed] = value.split(':').map(Number); return { wardId, bed } }
 
 export function AdmitForm({ patientId = '', bed = '', onClose }) {
-  const { user } = useApp()
   const wards = useData('wards.list'), doctors = useData('staff.list', { role: 'doctor' })
   if (!wards.data || !doctors.data) return null
   const beds = bedOptions(wards.data)
   const fields = [
     { name: 'patientId', label: 'Bemor', required: true, type: 'custom', span: 'full', value: patientId, render: (v, set, all, id) => <PatientPicker id={id} value={v} onChange={set} /> },
     { name: 'place', label: 'Palata va joy', required: true, type: 'select', span: 'full', value: bed, options: [['', beds.length ? 'Tanlang' : "Bo'sh joy yo'q"], ...beds], hint: 'Narx bir kun uchun' },
-    user.role !== 'doctor' && { name: 'doctorId', label: 'Davolovchi doktor', type: 'select', span: 'full', options: [['', 'Tanlang'], ...doctors.data.map((d) => [d.id, `${d.name}, ${d.specialty}`])] },
+    { name: 'doctorId', label: 'Davolovchi doktor', type: 'select', span: 'full', options: [['', 'Tanlang'], ...doctors.data.map((d) => [d.id, `${d.name}, ${d.specialty}`])] },
     { name: 'reason', label: 'Yotqizish sababi', span: 'full' },
-  ].filter(Boolean)
+  ]
   return <Modal title="Palataga yotqizish" onClose={onClose}><Form fields={fields} submit="Yotqizish" onCancel={onClose} onSubmit={async (v) => { await send('stays.admit', { ...v, ...place(v.place) }); onClose() }} /></Modal>
 }
 
@@ -57,9 +56,9 @@ export default function Wards() {
   const [modal, setModal] = useState(null)
   const [only, setOnly] = useState('')
   const go = useNavigate()
-  const admit = ['reception', 'doctor', 'admin'].includes(user.role), manage = ['ceo', 'admin'].includes(user.role)
+  const admit = ['reception', 'admin'].includes(user.role), manage = ['ceo', 'admin'].includes(user.role)
   const close = () => setModal(null)
-  const menu = (w, s) => <Kebab items={[['Bemor kartasi', () => go(`/patients/${s.patientId}`)], (admit || user.role === 'nurse') && ["Boshqa joyga o'tkazish", () => setModal({ type: 'move', stay: s })], admit && ['Palatadan chiqarish', () => setModal({ type: 'out', stay: { ...s, ward: w.name } }), true]]} />
+  const menu = (w, s) => <Kebab items={[['Bemor kartasi', () => go(`/patients/${s.patientId}`)], admit && ["Boshqa joyga o'tkazish", () => setModal({ type: 'move', stay: s })], (admit || user.role === 'doctor') && ['Palatadan chiqarish', () => setModal({ type: 'out', stay: { ...s, ward: w.name } }), true]]} />
   return (
     <>
       <PageHead title="Palatalar" count={state.data && `Jami palatalar: ${state.data.length}`}>{manage && <Button kind={admit ? 'light' : 'primary'} icon={Plus} onClick={() => setModal({ type: 'ward' })}>Yangi palata</Button>}{admit && <Button icon={BedDouble} onClick={() => setModal({ type: 'in' })}>Bemorni yotqizish</Button>}</PageHead>

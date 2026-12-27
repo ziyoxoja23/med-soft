@@ -46,6 +46,13 @@ export const SCHEMA = {
     prescriptionId: 'int', patientId: 'int', dueAt: 'text', status: 'text',
     doneAt: 'text', doneBy: 'int', note: 'text', reminded: 'int',
   },
+  // Qilinadigan ishlar. userId bo'sh bo'lsa, ish barcha hamshiralarga berilgan.
+  tasks: {
+    title: 'text', userId: 'int', patientId: 'int', date: 'text', time: 'text', status: 'text',
+    createdBy: 'int', createdAt: 'text', doneBy: 'int', doneAt: 'text',
+  },
+  // Smenada qaysi bemorga kim qaraydi: bir kun va bir bemorga bitta yozuv.
+  shiftPatients: { date: 'text', patientId: 'int', nurseId: 'int', doctorId: 'int', createdBy: 'int', createdAt: 'text' },
   notifications: {
     userId: 'int', type: 'text', title: 'text', body: 'text', link: 'text', read: 'bool', createdAt: 'text',
   },
@@ -76,7 +83,7 @@ export const SCHEMA = {
 export const INDEXES = [
   ['users', 'login', true], ['sessions', 'tokenHash', true], ['settings', 'key', true],
   ['appointments', 'date'], ['appointments', 'patientId'], ['records', 'patientId'],
-  ['prescriptions', 'patientId'], ['injections', 'dueAt'], ['injections', 'prescriptionId'],
+  ['prescriptions', 'patientId'], ['shiftPatients', 'date'], ['injections', 'dueAt'], ['injections', 'prescriptionId'],
   ['injections', 'patientId'], ['notifications', 'userId'], ['invoices', 'patientId'],
   ['invoices', 'status'], ['payments', 'invoiceId'], ['payments', 'createdAt'],
   ['orders', 'patientId'], ['files', 'patientId'], ['files', 'orderId'], ['orders', 'status'], ['pastHistory', 'patientId'], ['leads', 'status'],

@@ -1,11 +1,13 @@
-// Ukol eslatmasining ovozi: qattiq jiringlash va bemor ismini o'qish.
+// Ukol eslatmasi: vibratsiya yoki yumshoq signal va bemor ismini o'qish.
 import { lang } from './i18n.js'
 import { native } from './native.js'
 import { voiceClip } from './client.js'
 
-export const SOUNDS = { both: 'Jiringlash va ism', ring: 'Faqat jiringlash', voice: 'Faqat ism' }
-const KEY = 'med-soft-alarm'
-let sound = 'both'
+// Telefonda vibratsiya yetadi. Kompyuterda vibratsiya yo'q, shuning uchun u yerda yumshoq signal chalinadi.
+const buzzes = !!native || (typeof navigator !== 'undefined' && !!navigator.vibrate && matchMedia('(pointer: coarse)').matches)
+export const SOUNDS = { ...(buzzes && { vibrate: 'Vibratsiya va ism', quiet: 'Faqat vibratsiya' }), both: 'Yumshoq signal va ism', ring: 'Faqat yumshoq signal', voice: 'Faqat ism' }
+const KEY = 'med-soft-alarm-2'
+let sound = buzzes ? 'vibrate' : 'both'
 try { const saved = localStorage.getItem(KEY); if (Object.hasOwn(SOUNDS, saved ?? '')) sound = saved } catch { /* odatdagisi qoladi */ }
 export const getSound = () => sound
 export function setSound(next) { sound = next; native?.setSound(next); try { localStorage.setItem(KEY, next) } catch { /* faqat shu safar */ } }
@@ -20,23 +22,22 @@ export async function unlock() {
   } catch { return false }
 }
 
+// Uch notali yumshoq qo'ng'iroq, ikki marta. Sekin so'nadi, qichqirmaydi.
 const RING = 2600
 function ring() {
   if (context?.state !== 'running') return () => {}
-  const out = context.createDynamicsCompressor(), gain = context.createGain(), start = context.currentTime + 0.05, all = []
-  gain.connect(out).connect(context.destination)
-  gain.gain.value = 0
-  for (let i = 0; i < 10; i++) {
-    const at = start + i * 0.25
-    gain.gain.setValueAtTime(0.9, at); gain.gain.setValueAtTime(0, at + 0.19)
-    for (const hz of i % 2 ? [1320, 2640] : [990, 1980]) {
-      const osc = context.createOscillator()
-      osc.type = 'square'; osc.frequency.value = hz
-      osc.connect(gain); osc.start(at); osc.stop(at + 0.2); all.push(osc)
-    }
+  const start = context.currentTime + 0.05, all = []
+  for (let i = 0; i < 6; i++) {
+    const at = start + (i % 3) * 0.22 + (i > 2 ? 1.3 : 0), osc = context.createOscillator(), gain = context.createGain()
+    osc.type = 'sine'; osc.frequency.value = [659.3, 784, 987.8][i % 3]
+    gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(0.22, at + 0.03); gain.gain.exponentialRampToValueAtTime(0.001, at + 0.75)
+    osc.connect(gain).connect(context.destination); osc.start(at); osc.stop(at + 0.8); all.push(osc)
   }
-  return () => { gain.disconnect(); for (const o of all) try { o.stop() } catch { /* tugagan */ } }
+  return () => { for (const o of all) try { o.stop() } catch { /* tugagan */ } }
 }
+const chimes = () => ['both', 'ring'].includes(sound)
+const speaks = () => ['vibrate', 'both', 'voice'].includes(sound)
+function buzz() { if (buzzes && sound !== 'voice') navigator.vibrate?.([500, 250, 500, 250, 500]) }
 
 // Ko'p qurilmada o'zbekcha ovoz yo'q. U holda ism turkcha yoki ruscha ovozga mos yozuvda o'qiladi.
 const swap = (text, pairs) => pairs.reduce((s, [from, to]) => s.replaceAll(from, to).replaceAll(from[0].toUpperCase() + from.slice(1), to[0].toUpperCase() + to.slice(1)), text.replace(/[ʻʼ’‘`]/g, "'"))
@@ -101,14 +102,15 @@ export function startAlarm(people, { once = false } = {}) {
   const cycle = async () => {
     await unlock()
     if (stopped) return
-    const ready = sound === 'ring' ? null : load(people)
-    if (sound !== 'voice') hush = ring()
+    const ready = speaks() ? load(people) : null
+    buzz()
+    if (chimes()) hush = ring()
     later(async () => {
       const buffers = await ready
       if (stopped) return
       let ended = false
       const next = () => { if (ended || stopped) return; ended = true; if (!once) later(cycle, 1800) }
-      if (sound === 'ring') return next()
+      if (!speaks()) return next()
       if (buffers && context.state === 'running') {
         const playing = play(buffers, next)
         hush = playing.stop
@@ -119,5 +121,5 @@ export function startAlarm(people, { once = false } = {}) {
     }, sound === 'voice' ? 0 : RING)
   }
   cycle()
-  return () => { stopped = true; clearTimeout(timer); hush(); globalThis.speechSynthesis?.cancel() }
+  return () => { stopped = true; clearTimeout(timer); hush(); globalThis.speechSynthesis?.cancel(); if (buzzes) navigator.vibrate?.(0) }
 }

@@ -176,6 +176,14 @@ export function seedDemo(store, auth) {
     }
     LEADS.forEach(([name, source, interest, status, next], i) => store.insert('leads', { name, source, interest, status, phone: `+998 00 111 00 ${String(i + 1).padStart(2, '0')}`, note: '', nextAt: next === null ? '' : addDays(day, next), createdBy: 1, createdAt: `${addDays(day, -i)}T12:00:00`, updatedAt: start }))
 
+    // Bugungi smenada kimga qaysi bemor biriktirilgani
+    for (const [patientId, nurseId, doctorId] of [[1, 7, 4], [4, 8, 5], [5, 7, 4]]) store.insert('shiftPatients', { date: day, patientId, nurseId, doctorId, createdBy: 2, createdAt: start })
+    // Qilinadigan ishlar
+    for (const [title, userId, patientId, date, time, createdBy] of [
+      ["Bosimini kuniga ikki marta o'lchab, kartaga yozish", null, 1, day, '18:00', 4], ['Bog\'lamni almashtirish', 7, 5, day, '', 4],
+      ['Muolaja xonasidagi dorilar qoldig\'ini sanash', null, null, addDays(day, 1), '10:00', 1], ["Tahlil natijasini ko'rib, davolashni yangilash", 4, 1, day, '', 4],
+    ]) store.insert('tasks', { title, userId, patientId, date, time, status: 'open', createdBy, createdAt: start })
+
     // Eslatmani darhol ko'rish uchun: bir ukol hozir, biri 12 daqiqadan keyin.
     const soon = store.insert('prescriptions', { patientId: 5, doctorId: 4, nurseId: 7, serviceId: 1, drug: 'Ketorolak', dose: '30 mg', route: 'im', times: [], days: 1, startDate: day, note: 'Og\'riq kuchli bo\'lsa', status: 'active', createdAt: start })
     for (const m of [2, 12]) {

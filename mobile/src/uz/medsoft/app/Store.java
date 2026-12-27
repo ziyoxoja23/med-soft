@@ -34,7 +34,7 @@ final class Store {
         prefs(c).edit().putString("plan", next.toString()).commit();
     }
 
-    static String sound(Context c) { return plan(c).optString("sound", "both"); }
+    static String sound(Context c) { return plan(c).optString("sound", "vibrate"); }
     static synchronized void setSound(Context c, String sound) {
         try { prefs(c).edit().putString("plan", plan(c).put("sound", sound).toString()).commit(); } catch (JSONException impossible) { throw new IllegalStateException(impossible); }
     }

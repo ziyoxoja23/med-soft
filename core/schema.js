@@ -4,10 +4,10 @@ export const SCHEMA = {
   users: {
     name: 'text', login: 'text', passHash: 'text', role: 'text', specialty: 'text', department: 'text',
     room: 'text', phone: 'text', price: 'int', active: 'bool', createdAt: 'text',
-    workDays: 'json', // doktorning ish kunlari: 1 dushanba ... 7 yakshanba, bo'sh bo'lsa har kuni
+    workDays: 'json', // doktor va hamshiraning ish kunlari: 1 dushanba ... 7 yakshanba, bo'sh bo'lsa har kuni
   },
-  // Ish jadvalidan farq qilgan kun: doktor kelmadi yoki dam olish kuni keldi.
-  attendance: { doctorId: 'int', date: 'text', here: 'bool', createdBy: 'int', createdAt: 'text' },
+  // Ish jadvalidan farq qilgan kun: xodim kelmadi yoki dam olish kuni keldi.
+  attendance: { userId: 'int', date: 'text', here: 'bool', createdBy: 'int', createdAt: 'text' },
   sessions: { tokenHash: 'text', userId: 'int', expiresAt: 'text' },
   patients: {
     cardNo: 'text', name: 'text', birth: 'text', gender: 'text', phone: 'text', address: 'text',

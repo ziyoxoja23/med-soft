@@ -31,7 +31,7 @@ function Staff() {
       render: (v, set, all, id) => <div className="with-button"><input id={id} type="text" minLength={6} required={!edit?.id} autoComplete="off" value={v} onChange={(e) => set(e.target.value)} /><Button kind="light" onClick={() => set(newPassword())}>Yaratish</Button></div> },
     { name: 'specialty', label: 'Mutaxassislik' }, { name: 'department', label: "Yo'nalish (ko'rik varaqasi)", type: 'select', options: [['', 'Umumiy varaqa'], ...Object.entries(DEPARTMENTS)], show: (v) => v.role === 'doctor' }, { name: 'room', label: 'Xona' },
     { name: 'price', label: "Qabul narxi, so'm", type: 'number', min: 0, value: 0, show: (v) => v.role === 'doctor' },
-    { name: 'workDays', label: 'Ish kunlari', type: 'custom', span: 'full', value: [1, 2, 3, 4, 5, 6, 7], show: (v) => v.role === 'doctor', hint: "Dam olish kuni doktor qabulxonada ko'rinmaydi",
+    { name: 'workDays', label: 'Ish kunlari', type: 'custom', span: 'full', value: [1, 2, 3, 4, 5, 6, 7], show: (v) => ['doctor', 'nurse'].includes(v.role), hint: "Dam olish kuni doktor qabulxonada ko'rinmaydi, hamshiraga ukol eslatmasi bormaydi",
       render: (v, set) => <div className="chips">{WEEK.map((name, i) => <button key={name} type="button" aria-pressed={v.includes(i + 1)} onClick={() => set(v.includes(i + 1) ? v.filter((d) => d !== i + 1) : [...v, i + 1])}>{name}</button>)}</div> }, ACTIVE,
   ]
   return (

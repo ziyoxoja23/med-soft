@@ -54,11 +54,18 @@ export function createApi({ store, auth, info = () => ({}) }) {
     const user = store.get('users', id)
     return user?.active && user.role === role ? user : fail(`${label} topilmadi`)
   }
-  const onDuty = (doctor, day) => store.all('attendance', { doctorId: doctor.id, date: day }).at(-1)?.here ?? (!doctor.workDays?.length || doctor.workDays.includes(weekday(day)))
+  const onDuty = (user, day) => store.all('attendance', { userId: user.id, date: day }).at(-1)?.here ?? (!user.workDays?.length || user.workDays.includes(weekday(day)))
   const notify = (users, type, title, body, link) => {
     for (const u of users) if (u?.active) store.insert('notifications', { userId: u.id, type, title, body, link, read: false, createdAt: now() })
   }
   const byRole = (role) => store.all('users', { role, active: true })
+  // Smenadagi hamshiralar. Tunda, soat 8 gacha, kechagi smena ham ishda hisoblanadi.
+  // Smenada hech kim belgilanmagan bo'lsa, ukol eslatmasiz qolmasligi uchun hammaga boradi.
+  const shiftNurses = () => {
+    const all = byRole('nurse'), night = now().slice(11, 13) < '08'
+    const here = all.filter((n) => onDuty(n, today()) || (night && onDuty(n, addDays(today(), -1))))
+    return here.length ? here : all
+  }
   const nursesFor = (prescription) => {
     const own = prescription.nurseId && store.get('users', prescription.nurseId)
     return own?.active ? [own] : byRole('nurse')
@@ -221,7 +228,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
       name: str(p.name, 'Ism', { required: true, max: 120 }), login, role,
       specialty: str(p.specialty, 'Mutaxassislik', { max: 80 }), department: p.department ? oneOf(p.department, DEPARTMENTS, "Yo'nalish") : '', room: str(p.room, 'Xona', { max: 20 }),
       phone: str(p.phone, 'Telefon', { max: 30 }), price: int(p.price || 0, 'Qabul narxi'), active: p.active !== false,
-      workDays: role !== 'doctor' ? null : p.workDays === undefined ? old?.workDays ?? null : workDays(p.workDays),
+      workDays: !['doctor', 'nurse'].includes(role) ? null : p.workDays === undefined ? old?.workDays ?? null : p.workDays === null ? null : workDays(p.workDays),
     }
   }
   const password = (value) => (String(value ?? '').length >= 6 && String(value).length <= 200
@@ -323,11 +330,18 @@ export function createApi({ store, auth, info = () => ({}) }) {
         }
       })
     }],
-    'attendance.set': [['reception', 'admin'], (u, p) => {
-      const doctor = activeUser(p.doctorId, 'doctor', 'Doktor'), day = date(p.date, 'Sana')
+    'nurses.day': [['reception', 'admin', 'ceo', 'nurse'], (u, p) => {
+      const day = date(p.date, 'Sana')
+      return byRole('nurse').map((n) => ({ id: n.id, name: n.name, specialty: n.specialty, here: onDuty(n, day) }))
+    }],
+    // Hamshira faqat o'z smenasini belgilaydi.
+    'attendance.set': [['reception', 'admin', 'nurse'], (u, p) => {
+      const user = store.get('users', p.userId), day = date(p.date, 'Sana')
+      if (!user?.active || !['doctor', 'nurse'].includes(user.role)) fail('Xodim topilmadi')
+      if (u.role === 'nurse' && user.id !== u.id) fail("Bu amal uchun ruxsatingiz yo'q", 403)
       if (day < today()) fail("O'tgan kunni o'zgartirib bo'lmaydi")
-      store.remove('attendance', { doctorId: doctor.id, date: day })
-      return store.insert('attendance', { doctorId: doctor.id, date: day, here: p.here === true, createdBy: u.id, createdAt: now() })
+      store.remove('attendance', { userId: user.id, date: day })
+      return store.insert('attendance', { userId: user.id, date: day, here: p.here === true, createdBy: u.id, createdAt: now() })
     }, true],
 
     // ---- Navbat va qabul ----
@@ -437,6 +451,14 @@ export function createApi({ store, auth, info = () => ({}) }) {
       // Bugungi ro'yxatda avvalgi kunlardan qolib ketgan ukollar ham ko'rinadi.
       if (day === today()) rows.push(...store.all('injections', { status: 'pending', dueAt: { lte: addDays(day, -1) + 'T23:59:59' } }))
       return injectionViews(rows.filter((r) => r.status !== 'cancelled'))
+    }],
+    // Vaqti kelgan, hali belgilanmagan ukollar: smenadagi hamshirada jiringlaydi.
+    'injections.alarm': [['nurse'], (u) => {
+      const time = now()
+      const duty = onDuty(u, today()), rings = shiftNurses().some((n) => n.id === u.id)
+      const rows = rings ? store.all('injections', { status: 'pending', dueAt: { gte: addMinutes(time, -12 * 60), lte: time } }) : []
+      const stays = new Map(store.all('stays', { status: 'active' }).map((x) => [x.patientId, x])), wards = nameMap('wards')
+      return { duty, rings, doses: injectionViews(rows).sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map((d) => { const x = stays.get(d.patientId); return { ...d, ward: x ? wards.get(x.wardId) : null, bed: x?.bed ?? null } }) }
     }],
     'injections.mark': [['nurse'], (u, p) => {
       const dose = need('injections', p.id, 'Ukol')
@@ -949,8 +971,8 @@ export function createApi({ store, auth, info = () => ({}) }) {
           const patient = store.get('patients', d.patientId)
           const late = addMinutes(d.dueAt, OVERDUE_AFTER) <= time
           const text = `${patient.name}: ${course.drug} ${course.dose}, soat ${d.dueAt.slice(11, 16)}`
-          if (late) notify([...nursesFor(course), store.get('users', course.doctorId)], 'warning', 'Ukol kechikmoqda', text, `/patients/${patient.id}/injections`)
-          else notify(nursesFor(course), 'injection', 'Ukol vaqti keldi', text, '/injections')
+          if (late) notify([...shiftNurses(), store.get('users', course.doctorId)], 'warning', 'Ukol kechikmoqda', text, `/patients/${patient.id}/injections`)
+          else notify(shiftNurses(), 'injection', 'Ukol vaqti yaqinlashdi', text, '/injections')
           store.update('injections', d.id, { reminded: late ? 2 : 1 })
         }
         return todo.length

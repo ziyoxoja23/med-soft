@@ -43,7 +43,8 @@ export function useBus(event, handler) {
 }
 
 // Ma'lumotni o'qiydi va u o'zgarganda (shu oynada, boshqa oynada yoki serverda) yangilab turadi.
-export function useData(action, params = {}, every = 10e3) {
+// background: oyna yig'ilgan bo'lsa ham so'rab turadi (ukol eslatmasi uchun).
+export function useData(action, params = {}, every = 10e3, background = false) {
   const key = JSON.stringify([action, params])
   const [state, setState] = useState({ key: null, data: undefined, error: null })
   const latest = useRef(0)
@@ -60,9 +61,9 @@ export function useData(action, params = {}, every = 10e3) {
   }, [key])
   useEffect(() => {
     load()
-    const timer = setInterval(() => { if (!document.hidden) load() }, every)
+    const timer = setInterval(() => { if (background || !document.hidden) load() }, every)
     return () => { clearInterval(timer); latest.current++ }
-  }, [load, every])
+  }, [load, every, background])
   useBus('change', load)
   return state.key === key ? { ...state, reload: load } : { data: undefined, error: null, reload: load }
 }

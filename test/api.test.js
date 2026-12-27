@@ -264,19 +264,44 @@ for (const [label, make] of Object.entries(stores)) {
     const person = { name: 'Sinov', phone: '1', gender: 'male' }
     assert.throws(() => reception('appointments.walkIn', { ...person, doctorId: 12 }), /ishlamaydi/)
     assert.equal(store.all('patients').some((p) => p.name === 'Sinov'), false)
-    reception('attendance.set', { doctorId: 12, date: day, here: true })
+    reception('attendance.set', { userId: 12, date: day, here: true })
     const visit = reception('appointments.walkIn', { ...person, allergies: 'Analgin', doctorId: 12 })
-    reception('attendance.set', { doctorId: 12, date: day, here: false })
+    reception('attendance.set', { userId: 12, date: day, here: false })
     assert.equal(here(12), false)
     assert.equal(reception('appointments.list', { date: day }).find((a) => a.id === visit.id).doctorHere, false)
-    assert.throws(() => reception('attendance.set', { doctorId: 12, date: addDays(day, -1), here: true }))
-    assert.throws(() => as('hamshira')('attendance.set', { doctorId: 4, date: day, here: false }), { status: 403 })
+    assert.throws(() => reception('attendance.set', { userId: 12, date: addDays(day, -1), here: true }))
+    assert.throws(() => as('hamshira')('attendance.set', { userId: 4, date: day, here: false }), { status: 403 })
     assert.equal(store.get('patients', visit.patientId).allergies, 'Analgin')
     as('hamshira')('patients.allergies', { id: visit.patientId, allergies: 'Analgin, Yod' })
     assert.equal(store.get('patients', visit.patientId).allergies, 'Analgin, Yod')
     const admin = as('admin'), doctor = store.get('users', 4)
     assert.throws(() => admin('users.update', { ...doctor, workDays: [] }), /ish kunini/)
     assert.deepEqual(admin('users.update', { ...doctor, workDays: [3, 1, 3] }).workDays, [1, 3])
+  })
+
+  test(`${label}: ukol eslatmasi smenadagi hamshiralarga boradi`, () => {
+    const { store, api, as } = setup()
+    const one = as('hamshira'), two = as('hamshira2'), day = today()
+    const course = store.get('prescriptions', 1)
+    assert.equal(course.nurseId, 7)
+    const add = () => store.insert('injections', { prescriptionId: 1, patientId: course.patientId, dueAt: addMinutes(now(), -1), status: 'pending', note: '', reminded: 0 })
+    const dose = add()
+    // Ukol birinchi hamshiraga biriktirilgan, lekin smenadagi hammada jiringlaydi.
+    assert.ok(two('injections.alarm').doses.some((d) => d.id === dose.id && d.patient && d.ward))
+    one('attendance.set', { userId: 7, date: day, here: false }); one('attendance.set', { userId: 7, date: addDays(day, 0), here: false })
+    store.insert('attendance', { userId: 7, date: addDays(day, -1), here: false, createdBy: 7, createdAt: now() })
+    assert.deepEqual([one('injections.alarm').rings, one('injections.alarm').doses.length], [false, 0])
+    const before = store.all('notifications', { userId: 7 }).length
+    api.tick()
+    assert.equal(store.all('notifications', { userId: 7 }).length, before)
+    assert.ok(store.all('notifications', { userId: 8 }).some((n) => n.title === 'Ukol vaqti yaqinlashdi'))
+    assert.throws(() => one('attendance.set', { userId: 8, date: day, here: false }), { status: 403 })
+    // Smenada hech kim qolmasa, ukol e'tiborsiz qolmaydi.
+    two('attendance.set', { userId: 8, date: day, here: false })
+    store.insert('attendance', { userId: 8, date: addDays(day, -1), here: false, createdBy: 8, createdAt: now() })
+    assert.equal(one('injections.alarm').rings, true)
+    two('injections.mark', { id: dose.id, status: 'done' })
+    assert.equal(one('injections.alarm').doses.some((d) => d.id === dose.id), false)
   })
 
   test(`${label}: mijozlar bazasi`, () => {

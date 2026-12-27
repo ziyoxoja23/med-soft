@@ -5,6 +5,7 @@ import { ROUTES } from '../../core/schema.js'
 import { now, today } from '../../core/time.js'
 import { useData } from '../lib/client.js'
 import { day, fullDay, hour } from '../lib/format.js'
+import { ShiftBar } from '../Alarm.jsx'
 import { Badge, Button, Card, Empty, Loaded, PageHead, Person, Stat, Table, Tabs, useApp } from '../ui.jsx'
 import { DayPicker } from './Appointments.jsx'
 import { DOSE, MarkDose, doseState } from './shared.jsx'
@@ -36,7 +37,7 @@ export default function Injections() {
   const { user } = useApp()
   const nurse = user.role === 'nurse'
   const [date, setDate] = useState(today())
-  const [scope, setScope] = useState(nurse ? 'mine' : 'all')
+  const [scope, setScope] = useState('all')
   const [view, setView] = useState('list')
   const [mark, setMark] = useState(null)
   const [, tick] = useState(0)
@@ -45,10 +46,11 @@ export default function Injections() {
   const onMark = nurse && date <= today() ? (dose, status) => setMark({ dose, status }) : null
   return (
     <>
-      <PageHead title={nurse ? 'Mening ukollarim' : 'Ukollar jadvali'} sub={`${fullDay(date)}, soat ${hour(now())}`}>{nurse && <AllowAlerts />}<DayPicker value={date} onChange={setDate} /></PageHead>
+      <PageHead title={'Ukollar jadvali'} sub={`${fullDay(date)}, soat ${hour(now())}`}>{nurse && <AllowAlerts />}<DayPicker value={date} onChange={setDate} /></PageHead>
+      {nurse && <ShiftBar />}
       {!nurse && list.data && <Counts rows={list.data.filter((d) => scope === 'all' || !d.nurseId || d.nurseId === user.id)} />}
       <div className="toolbar">
-        {nurse && <Tabs value={scope} onChange={setScope} options={[['mine', 'Menga biriktirilgan'], ['all', 'Barcha ukollar']]} />}
+        {nurse && <Tabs value={scope} onChange={setScope} options={[['all', 'Hamma bemorlar'], ['mine', 'Menga biriktirilgan']]} />}
         <Tabs value={view} onChange={setView} options={[['list', "Navbat bo'yicha"], ['table', "Bemorlar bo'yicha"]]} />
       </div>
       <Loaded state={list}>{(rows) => {

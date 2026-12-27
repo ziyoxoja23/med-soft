@@ -5,6 +5,7 @@ import { ROLES } from '../core/schema.js'
 import { DEMO, query, send, useData } from './lib/client.js'
 import { stamp } from './lib/format.js'
 import { t } from './lib/i18n.js'
+import { Alarm } from './Alarm.jsx'
 import { Avatar, Form, LanguageSelect, Modal, useApp } from './ui.jsx'
 
 const NAV = [
@@ -56,7 +57,8 @@ function beep() {
 }
 
 function Notifications() {
-  const { data } = useData('notifications.list', {}, 8e3)
+  const { user } = useApp()
+  const { data } = useData('notifications.list', {}, 8e3, true)
   const [open, setOpen] = useState(false)
   const [toasts, setToasts] = useState([])
   const last = useRef(null)
@@ -70,8 +72,9 @@ function Notifications() {
     const fresh = data.items.filter((n) => !n.read && (last.current === null ? ['injection', 'warning'].includes(n.type) : n.id > last.current)).slice(0, 3)
     last.current = top
     if (!fresh.length) return
+    const loud = user.role === 'nurse' // hamshirada ukol eslatmasini Alarm chiqaradi
     setToasts((t) => [...fresh.filter((f) => !t.some((x) => x.id === f.id)), ...t].slice(0, 4))
-    if (fresh.some((n) => ['injection', 'warning'].includes(n.type))) beep()
+    if (!loud && fresh.some((n) => ['injection', 'warning'].includes(n.type))) beep()
     if (document.hidden && globalThis.Notification?.permission === 'granted') {
       for (const n of fresh) try { new Notification(t(n.title), { body: t(n.body), tag: `med-${n.id}` }) } catch { /* mobil brauzer */ }
     }
@@ -152,6 +155,7 @@ export default function Layout() {
             {profile && <div className="menu"><p><b>{user.name}</b><small>{ROLES[user.role]}</small></p>{!DEMO && <button type="button" onClick={() => { setProfile(false); setPasswords(true) }}>Parolni almashtirish</button>}{DEMO && <button type="button" onClick={logout}>Boshqa lavozimga o'tish</button>}<button type="button" className="danger" onClick={logout}>Chiqish</button></div>}</div>
         </header>
         {DEMO && <p className="demo-bar">Sinov rejimi: ma'lumotlar faqat shu brauzerda turadi. Haqiqiy bemor ma'lumotini kiritmang. <button type="button" className="link" onClick={logout}>Boshqa lavozimga o'tish</button></p>}
+        {user.role === 'nurse' && <Alarm />}
         <main><Outlet /></main>
         <footer>{new Date().getFullYear()} © <b>Med Soft</b>, barcha huquqlar himoyalangan</footer>
       </div>

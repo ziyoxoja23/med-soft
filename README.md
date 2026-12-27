@@ -9,7 +9,7 @@ React (Vite), Node.js (Express), SQLite.
 | --- | --- |
 | Reception | Bugun ishdagi doktorlar, navbat, bemor va allergiyasini kiritish, lidlar, mijozlar bazasi, hisob ochish |
 | Doktor | Navbatini ko'radi, kasallik varaqasi yozadi, ukol tayinlaydi |
-| Hamshira | Ukol eslatmalarini oladi, har bir ukolni "Qildim" yoki "Qilinmadi" deb belgilaydi |
+| Hamshira | Smenadagi hamshirada hamma bemorlarning ukol vaqtida jiringlaydi va ism o'qiladi; ukolni belgilaydi |
 | Kassa | To'lov qabul qiladi, pul qaytaradi, chek chiqaradi, chiqim yozadi |
 | CEO | Kirim, chiqim, foyda, doktor va hamshiralar natijasi, xodimlar, narxlar |
 | Admin | Yuqoridagilarni ko'rish, tizim holati, baza jadvallari, amallar tarixi, zaxira nusxa |

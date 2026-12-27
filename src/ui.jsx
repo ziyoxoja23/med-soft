@@ -80,13 +80,29 @@ export function Loaded({ state, children, empty }) {
   return children(state.data)
 }
 
-// Telefonda har bir qator alohida kartochka bo'lib chiqadi, ustun nomi data-th dan olinadi.
+// Jadval joyiga sig'masa, har bir qator alohida kartochka bo'lib chiqadi, ustun nomi data-th dan olinadi.
+// Tahlil natijalari (.results) telefonda ham ixcham jadval bo'lib qoladi.
+function fit(table) {
+  const wrap = table.parentElement
+  if (!wrap.clientWidth || wrap.closest('.results')) return
+  wrap.classList.remove('cards', 'wide')
+  if (!matchMedia('(max-width: 640px)').matches && table.scrollWidth <= wrap.clientWidth + 1) return
+  wrap.classList.add('cards')
+  wrap.classList.toggle('wide', wrap.clientWidth >= 560)
+}
 export const Table = ({ head, children }) => {
   const ref = useRef(null)
   useLayoutEffect(() => {
     const names = [...ref.current.tHead.rows[0].cells].map((c) => c.textContent)
     for (const row of ref.current.tBodies[0].rows) if (row.cells.length === names.length) [...row.cells].forEach((c, i) => { if (c.dataset.th !== names[i]) c.dataset.th = names[i] })
+    fit(ref.current)
   })
+  useEffect(() => {
+    let width = 0
+    const watch = new ResizeObserver(([entry]) => { const next = Math.round(entry.contentRect.width); if (next !== width && ref.current) { width = next; fit(ref.current) } })
+    watch.observe(ref.current.parentElement)
+    return () => watch.disconnect()
+  }, [])
   return <div className="table-wrap"><table ref={ref}><thead><tr>{head.map((h, i) => <th key={i} className={h?.right ? 'right' : undefined}>{h?.right ?? h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>
 }
 export const Tabs = ({ value, onChange, options }) => (

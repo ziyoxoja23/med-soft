@@ -57,6 +57,39 @@ export async function voiceClip(params) {
     return response.status === 200 ? await response.arrayBuffer() : null
   } catch { return null }
 }
+// Serverdagi har bir o'zgarish shu oynaga darhol yetib keladi (server/live.js). Aloqa uzilsa, o'zi qayta ulanadi va shu vaqt ichida odatdagidek so'rab turadi.
+export const live = { on: false, start: () => {}, stop: () => {} }
+if (!DEMO) {
+  let socket = null, timer = null, tries = 0, wanted = false
+  const mark = (on) => { if (live.on !== on) { live.on = on; bus.dispatchEvent(new Event('live')) } }
+  const open = () => {
+    clearTimeout(timer)
+    if (!wanted || socket) return
+    const ws = socket = new WebSocket(new URL('api/live', location.href).href.replace(/^http/, 'ws'))
+    ws.onopen = () => { tries = 0; mark(true); changed() }
+    ws.onmessage = () => changed()
+    ws.onclose = () => {
+      if (socket !== ws) return
+      socket = null
+      mark(false)
+      if (wanted) timer = setTimeout(open, Math.min(30e3, 1000 * 2 ** tries++) * (0.7 + Math.random() * 0.6))
+    }
+  }
+  const close = () => { clearTimeout(timer); const ws = socket; socket = null; ws?.close(); mark(false) }
+  live.start = () => { wanted = true; open() }
+  live.stop = () => { wanted = false; close() }
+  // Mobil ilovada oyna yopilganda aloqa ham yopiladi: fonda eslatmani telefonning o'zi bajaradi, batareya tejaladi.
+  document.addEventListener('visibilitychange', () => {
+    if (!wanted) return
+    if (!document.hidden) { tries = 0; open() } else if (globalThis.MedApp) close()
+  })
+  addEventListener('online', () => { tries = 0; open() })
+}
+export function useLive() {
+  const [on, setOn] = useState(live.on)
+  useBus('live', () => setOn(live.on))
+  return on
+}
 export async function send(action, params) {
   const result = await query(action, params)
   changed()
@@ -96,7 +129,9 @@ export function useData(action, params = {}, every = 10e3, background = false) {
   }, [key])
   useEffect(() => {
     load()
-    const timer = setInterval(() => { if (background || !document.hidden) load() }, every)
+    // Jonli aloqa bor paytda vaqtga bog'liq ro'yxatlar uchun daqiqada bir marta so'rash yetadi.
+    let last = Date.now()
+    const timer = setInterval(() => { if ((background || !document.hidden) && (background || !live.on || Date.now() - last >= 60e3)) { last = Date.now(); load() } }, every)
     return () => { clearInterval(timer); latest.current++ }
   }, [load, every, background])
   useBus('change', load)

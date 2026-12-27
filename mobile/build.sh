@@ -8,8 +8,8 @@
 set -eu
 : "${ANDROID_JAR:?}" "${R8_JAR:?}" "${KEYSTORE:?}" "${KEYSTORE_PASS:?}"
 export KEYSTORE_PASS
-VERSION_CODE=4
-VERSION_NAME=1.3
+VERSION_CODE=5
+VERSION_NAME=1.4
 cd "$(dirname "$0")"
 out=build
 rm -rf "$out"

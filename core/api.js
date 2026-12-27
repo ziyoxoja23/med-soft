@@ -50,7 +50,7 @@ const isMine = (u, task) => task.userId === u.id || (!task.userId && u.role === 
 const LIMITED = ['cashier', 'pharmacist', 'lab'] // tibbiy ma'lumotni ko'rmaydigan lavozimlar
 const DAY = 1440
 
-export function createApi({ store, auth, info = () => ({}) }) {
+export function createApi({ store, auth, info = () => ({}), changed = () => {} }) {
   const publicUser = (u) => u && { id: u.id, name: u.name, login: u.login, role: u.role, specialty: u.specialty, department: u.department, room: u.room, phone: u.phone, price: u.price, active: u.active, workDays: u.workDays }
   const need = (table, id, label) => store.get(table, id) ?? fail(`${label} topilmadi`, 404)
   const nameMap = (table) => new Map(store.all(table).map((r) => [r.id, r.name]))
@@ -1091,7 +1091,11 @@ export function createApi({ store, auth, info = () => ({}) }) {
       })
     },
     // Faqat server DHP javobini olgandan keyin chaqiradi, brauzerdan chaqirib bo'lmaydi.
-    synced(id, ok, note) { return store.transaction(() => store.update('records', id, { sync: ok ? 'sent' : 'error', syncAt: now(), syncNote: String(note ?? '').slice(0, 500) })) },
+    synced(id, ok, note) {
+      store.transaction(() => store.update('records', id, { sync: ok ? 'sent' : 'error', syncAt: now(), syncNote: String(note ?? '').slice(0, 500) }))
+      changed()
+    },
+    allowed: (token) => !!sessionOf(token),
     logout(token) { if (token) store.transaction(() => store.remove('sessions', { tokenHash: auth.tokenHash(token) })) },
     call(token, action, params = {}) {
       const found = sessionOf(token) ?? fail('Tizimga kiring', 401)
@@ -1099,11 +1103,13 @@ export function createApi({ store, auth, info = () => ({}) }) {
       if (!roles.includes(found.user.role)) fail("Bu amal uchun ruxsatingiz yo'q", 403)
       if (!params || typeof params !== 'object' || Array.isArray(params)) fail("So'rov noto'g'ri")
       if (!writes && action !== 'notifications.read') return run(found.user, params, found.session)
-      return store.transaction(() => {
+      const done = store.transaction(() => {
         const result = run(found.user, params, found.session)
         if (writes) log(found.user.id, action, auditDetail(params))
         return result ?? null
       })
+      if (writes) changed()
+      return done
     },
     // Yaqin bir soatda ukoli bor bemorlar: ovozi jiringlashdan oldin tayyorlab qo'yiladi.
     soonNames() {
@@ -1116,7 +1122,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
       const due = store.all('injections', { status: 'pending', dueAt: { lte: addMinutes(time, REMIND_BEFORE) } }).filter((d) => d.reminded < 2)
       const todo = due.filter((d) => d.reminded < 1 || addMinutes(d.dueAt, OVERDUE_AFTER) <= time)
       if (!todo.length) return 0
-      return store.transaction(() => {
+      const sent = store.transaction(() => {
         for (const d of todo) {
           const course = store.get('prescriptions', d.prescriptionId)
           const patient = store.get('patients', d.patientId)
@@ -1128,6 +1134,8 @@ export function createApi({ store, auth, info = () => ({}) }) {
         }
         return todo.length
       })
+      changed()
+      return sent
     },
   }
 }

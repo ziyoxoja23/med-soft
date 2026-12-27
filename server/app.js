@@ -7,7 +7,7 @@ import compression from 'compression'
 import express from 'express'
 
 const COOKIE = 'med_session'
-const readCookie = (req) => (req.headers.cookie ?? '').split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1)
+export const readCookie = (req) => (req.headers.cookie ?? '').split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1)
 
 // 15 daqiqada 10 tadan ortiq noto'g'ri urinish bo'lsa, kirish vaqtincha to'xtatiladi.
 function createThrottle(limit = 10, windowMs = 15 * 60e3) {

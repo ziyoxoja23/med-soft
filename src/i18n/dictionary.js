@@ -1261,8 +1261,8 @@ export const DICTIONARY = {
   "Ish bemorga tegishli bo'lmasa, bo'sh qoldiring": ["Оставьте пустым, если дело не связано с пациентом", "Leave empty if the task is not about a patient"],
   "Kuni": ["День", "Day"],
   "Soati": ["Время", "Time"],
-  "Qilinadigan ishlar: {0n}": ["Нужно сделать: {0n}", "Tasks to do: {0n}"],
-  "Kechikkan: {0n}": ["Просрочено: {0n}", "Overdue: {0n}"],
+  "Qilinadigan ishlar: {0n}": ["Нужно сделать: {0}", "Tasks to do: {0}"],
+  "Kechikkan: {0n}": ["Просрочено: {0}", "Overdue: {0}"],
   "Qilinadigan": ["Нужно сделать", "To do"],
   "Men bergan": ["Поручено мной", "Given by me"],
   "Oxirgi 7 kunda bajarilgan ish yo'q": ["За последние 7 дней нет сделанных дел", "No tasks done in the last 7 days"],
@@ -1297,4 +1297,6 @@ export const DICTIONARY = {
   "Doktor va bemorlar": ["Врачи и пациенты", "Doctors and patients"],
   "Smenangizga bemor biriktirildi": ["В вашу смену добавлен пациент", "A patient was added to your shift"],
   "Eslatma ovozi:": ["Звук напоминания:", "Reminder sound:"],
+  "Jonli aloqa uzildi, qayta ulanmoqda. Ma'lumotlar sekinroq yangilanadi": ["Живая связь прервана, подключаемся снова. Данные обновляются медленнее", "Live connection lost, reconnecting. Data updates more slowly"],
+  "Ochiq ekranlar: {0n}": ["Открытые экраны: {0}", "Open screens: {0}"],
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Activity, ArrowLeft, BedDouble, Bell, CalendarClock, CalendarDays, ClipboardList, Contact, Database, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, X } from 'lucide-react'
 import { ROLES } from '../core/schema.js'
-import { DEMO, query, send, useData } from './lib/client.js'
+import { DEMO, live, query, send, useData, useLive } from './lib/client.js'
 import { stamp } from './lib/format.js'
 import { NativeSync, native } from './lib/native.js'
 import { t } from './lib/i18n.js'
@@ -128,7 +128,11 @@ export default function Layout() {
   const [menu, setMenu] = useState(false)
   const [q, setQ] = useState('')
   const [passwords, setPasswords] = useState(false)
-  const [narrow, setNarrow] = useState(() => { try { return localStorage.getItem('med-narrow') === '1' } catch { return false } })
+  // Xodim o'zi tanlamagan bo'lsa, tor oynada (planshet, yarim ekran) yon menyu faqat belgilar ko'rinishida turadi.
+  const [picked, setPicked] = useState(() => { try { return localStorage.getItem('med-narrow') } catch { return null } })
+  const [tight, setTight] = useState(() => matchMedia('(max-width: 1100px)').matches)
+  useEffect(() => { const media = matchMedia('(max-width: 1100px)'), run = () => setTight(media.matches); media.addEventListener('change', run); return () => media.removeEventListener('change', run) }, [])
+  const narrow = picked === null ? tight : picked === '1'
   const [profile, setProfile] = useState(false)
   const search = useRef(null), me = useRef(null)
   const go = useNavigate()
@@ -138,9 +142,13 @@ export default function Layout() {
     addEventListener('keydown', keys); addEventListener('pointerdown', outside)
     return () => { removeEventListener('keydown', keys); removeEventListener('pointerdown', outside) }
   }, [])
-  const collapse = () => { setNarrow(!narrow); try { localStorage.setItem('med-narrow', narrow ? '0' : '1') } catch { /* saqlanmaydi */ } }
+  const collapse = () => { const next = narrow ? '0' : '1'; setPicked(next); try { localStorage.setItem('med-narrow', next) } catch { /* saqlanmaydi */ } }
   const allowed = (to) => NAV.some(([, items]) => items.some(([path, , , roles]) => path === to && (!roles || roles.includes(user.role))))
   const tabs = TABS[user.role]
+  const online = useLive() || DEMO
+  const [lost, setLost] = useState(false)
+  useEffect(() => { live.start(); return live.stop }, [])
+  useEffect(() => { if (online) return setLost(false); const wait = setTimeout(() => setLost(true), 5000); return () => clearTimeout(wait) }, [online])
   const { pathname } = useLocation()
   useEffect(() => { setMenu(false); scrollTo(0, 0) }, [pathname])
   const logout = async () => { await query('logout').catch(() => {}); native?.signOut(); go('/'); setUser(null) }
@@ -166,10 +174,11 @@ export default function Layout() {
           {allowed('/patients') ? <form className="search" onSubmit={(e) => { e.preventDefault(); go(`/patients?q=${encodeURIComponent(q)}`) }}><Search size={15} aria-hidden /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Bemorni qidirish" aria-label="Bemorni qidirish" /></form> : <span className="push" />}
           <LanguageSelect />
           <Notifications />
-          <div className="me" ref={me}><button type="button" onClick={() => setProfile(!profile)} aria-expanded={profile} aria-label={`${user.name}, profil`}><Avatar name={user.name} size={32} /><i /></button>
+          <div className="me" ref={me}><button type="button" onClick={() => setProfile(!profile)} aria-expanded={profile} aria-label={`${user.name}, profil`}><Avatar name={user.name} size={32} /><i className={online ? '' : 'off'} /></button>
             {profile && <div className="menu"><p><b>{user.name}</b><small>{ROLES[user.role]}</small></p>{!DEMO && <button type="button" onClick={() => { setProfile(false); setPasswords(true) }}>Parolni almashtirish</button>}{DEMO && <button type="button" onClick={logout}>Boshqa lavozimga o'tish</button>}<button type="button" className="danger" onClick={logout}>Chiqish</button></div>}</div>
         </header>
         {DEMO && <p className="demo-bar">Sinov rejimi: ma'lumotlar faqat shu brauzerda turadi. Haqiqiy bemor ma'lumotini kiritmang. <button type="button" className="link" onClick={logout}>Boshqa lavozimga o'tish</button></p>}
+        {lost && <p className="offline" role="status">Jonli aloqa uzildi, qayta ulanmoqda. Ma'lumotlar sekinroq yangilanadi</p>}
         {native ? <NativeSync /> : user.role === 'nurse' && <Alarm />}
         <main><Outlet /></main>
         {tabs && <nav className="tabbar" aria-label="Asosiy bo'limlar">{tabs.map(([to, Icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon size={21} aria-hidden /><span>{label}</span></NavLink>)}<button type="button" onClick={() => setMenu(true)}><Menu size={21} aria-hidden /><span>Menyu</span></button></nav>}

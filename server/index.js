@@ -3,7 +3,8 @@ import { statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { HELLO, createApi } from '../core/api.js'
 import { seedBase, seedDemo } from '../core/seed.js'
-import { createApp } from './app.js'
+import { createLive } from './live.js'
+import { createApp, readCookie } from './app.js'
 import { dhpHost } from './dhp.js'
 import { auth } from './auth.js'
 import { createSqliteStore } from './sqlite-store.js'
@@ -27,10 +28,11 @@ if (!store.count('users')) {
   }
 }
 
+const live = createLive({ allowed: (cookie) => api.allowed(readCookie({ headers: { cookie } })) })
 const api = createApi({
-  store, auth,
+  store, auth, changed: live.changed,
   info: () => ({
-    mode: 'server', dhp: dhpHost, voice: voice.status(), node: process.version, uptime: Math.round((Date.now() - startedAt) / 1000),
+    mode: 'server', screens: live.count(), dhp: dhpHost, voice: voice.status(), node: process.version, uptime: Math.round((Date.now() - startedAt) / 1000),
     memoryMb: Math.round(process.memoryUsage().rss / 1048576), dbKb: Math.round(statSync(dbFile).size / 1024),
   }),
 })
@@ -46,7 +48,8 @@ async function prepareVoices() {
 }
 const timer = setInterval(() => { try { api.tick() } catch (error) { console.error(error) } prepareVoices() }, 20e3)
 const server = createApp({ api, distDir: resolve(root, 'dist'), filesDir: resolve(dirname(dbFile), 'files'), voice }).listen(port, () => console.log(`med-soft: http://localhost:${port}`))
+live.attach(server)
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => { clearInterval(timer); server.close(() => { store.close(); process.exit(0) }); server.closeIdleConnections() })
+  process.on(signal, () => { clearInterval(timer); live.close(); server.close(() => { store.close(); process.exit(0) }); server.closeIdleConnections() })
 }

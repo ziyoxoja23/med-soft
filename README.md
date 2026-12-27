@@ -52,7 +52,7 @@ O'zgaruvchilarni `.env` fayliga yozish mumkin, u gitga tushmaydi.
 
 Docker: `docker build -t med-soft . && docker run -p 3000:3000 -v med-data:/data -e ADMIN_PASSWORD=... med-soft`
 
-Internetga faqat HTTPS orqali chiqaring. nginx ortida bo'lsa, hujjat yuklash uchun `client_max_body_size 32m;` yozing.
+Internetga faqat HTTPS orqali chiqaring. Jonli yangilanish `/api/live` manzilida WebSocket orqali ishlaydi: nginx uchun shu manzilga `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host $host;` yozing. nginx ortida bo'lsa, hujjat yuklash uchun `client_max_body_size 32m;` yozing.
 
 Bemor hujjatlari (rentgen, tahlil) baza yonidagi `files/` papkada turadi (odatda `data/files/`). Admin panelidagi zaxira nusxaga
 fayllarning o'zi kirmaydi, shuning uchun `data/` papkasidan ham nusxa oling.

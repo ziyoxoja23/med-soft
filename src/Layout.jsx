@@ -6,6 +6,7 @@ import { DEMO, live, query, send, useData, useLive } from './lib/client.js'
 import { stamp } from './lib/format.js'
 import { NativeSync, native, webapp } from './lib/native.js'
 import { t } from './lib/i18n.js'
+import { dropPush } from './lib/install.js'
 import { Alarm } from './Alarm.jsx'
 import { AppRail } from './AppRail.jsx'
 import { Guard } from './Guard.jsx'
@@ -176,7 +177,7 @@ function Undo() {
 export function useLogout() {
   const { setUser } = useApp()
   const go = useNavigate()
-  return async () => { await query('logout').catch(() => {}); native?.signOut(); go('/'); setUser(null) }
+  return async () => { await dropPush().catch(() => {}); await query('logout').catch(() => {}); native?.signOut(); go('/'); setUser(null) }
 }
 export const PasswordModal = ({ onClose }) => <Modal title="Parolni almashtirish" onClose={onClose}><Form fields={[{ name: 'current', label: 'Joriy parol', type: 'password', required: true, span: 'full' }, { name: 'next', label: 'Yangi parol', type: 'password', required: true, span: 'full', hint: 'Kamida 6 belgi' }]}
   onCancel={onClose} onSubmit={async (v) => { await send('auth.changePassword', v); onClose() }} /></Modal>

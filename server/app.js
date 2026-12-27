@@ -28,7 +28,7 @@ function createThrottle(limit = 10, windowMs = 15 * 60e3) {
   }
 }
 
-export function createApp({ api, distDir, filesDir = resolve('data/files'), voice, live }) {
+export function createApp({ api, distDir, filesDir = resolve('data/files'), voice, live, push }) {
   const app = express()
   const throttle = createThrottle()
   app.disable('x-powered-by')
@@ -117,6 +117,7 @@ export function createApp({ api, distDir, filesDir = resolve('data/files'), voic
     rmSync(join(filesDir, file.key), { force: true })
     res.json({ data: null })
   })
+  app.post('/api/push.key', (req, res) => { api.call(readCookie(req), 'auth.me'); res.json({ data: push?.publicKey ?? null }) })
   app.post('/api/:action', (req, res) => {
     res.json({ data: api.call(readCookie(req), req.params.action, req.body) ?? null })
   })

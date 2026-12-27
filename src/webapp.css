@@ -1,5 +1,5 @@
 /* Ilovaning veb-sayti (ilova.html). Telefonda phone.css ko'rinishi, kengroq oynada shu yerdagi: yonda ko'k menyu, o'rtada eslatmalar, o'ngda kunlik natija. */
-.rail { display: none; }
+.rail { display: none; } .webapp body { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 @media screen and (min-width: 641px) {
   .webapp { --primary: #2e6ff3; --primary-dark: #1f5bd8; --primary-soft: #e9f0ff; --bg: #eef3fc; --fill: #f0f4fc; --gray: #f0f4fc; --line: #e8edf6; --ink: #2b3145; --muted: #5f6b7a; --shadow: 0 2px 4px rgb(38 62 120 / 3%), 0 8px 26px rgb(38 62 120 / 6%); --soft: var(--shadow); font-family: 'Open Sans Variable', system-ui, sans-serif; font-size: 15px; }
 
@@ -33,9 +33,14 @@
 }
 .login-card { display: flex; align-items: center; gap: 14px; width: min(340px, 100%); padding: 18px 20px; border-radius: 22px; background: #fff; color: #2b3145; box-shadow: 0 24px 60px rgb(10 40 120 / 30%); text-align: left; } .login-card + .login-card { margin-top: 12px; } .login-art p + .login-card { margin-top: 40px; } .login-card span { flex: 1; } .login-card :is(b, small) { display: block; } .login-card b { font-size: 17px; } .login-card small { color: #5f6b7a; } .login-card svg { color: #2e6ff3; }
 /* Sinov saytida lavozim tugmalari birinchi turadi */
-.webapp .login-form > section { order: 1; } .webapp .login-form > form { order: 2; } .webapp .login-form > .copy { order: 3; }
+.webapp .login-form > section { order: 1; } .webapp .login-form > form { order: 2; } .webapp .login-form > .install { order: 3; margin: 0; } .webapp .login-form > .copy { order: 4; }
 .webapp .roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 860px) { .login-card { display: none; } }
+
+/* Telefonga o'rnatish */
+.install { display: grid; gap: 10px; } .install h2, .login-form > .install h2 { text-align: left; font-size: 19px; font-weight: 700; } .install code { padding: 10px 14px; border-radius: 12px; background: var(--fill); font: inherit; font-weight: 600; overflow-wrap: anywhere; }
+.steps { display: grid; gap: 10px; margin: 4px 0 0; padding: 0; list-style: none; } .steps li { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: var(--fill); line-height: 1.4; } .steps svg { flex: none; color: var(--primary); } dialog > .steps { padding-bottom: 22px; }
+.permit.offer { padding: 0 6px 0 0; background: var(--primary-soft); } .permit.offer > button:first-child { flex: 1; display: flex; align-items: center; gap: 14px; padding: 14px 0 14px 16px; border: 0; background: none; text-align: left; } .permit.offer svg { flex: none; color: var(--primary); } .permit.offer .icon-btn { width: 44px; height: 44px; border: 0; background: none; }
 
 /* Kompyuter: ko'k yon menyu */
 @media screen and (min-width: 861px) {

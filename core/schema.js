@@ -60,6 +60,8 @@ export const SCHEMA = {
   notifications: {
     userId: 'int', type: 'text', title: 'text', body: 'text', link: 'text', read: 'bool', createdAt: 'text',
   },
+  // Ilova yopiq turganda eslatma yuboriladigan telefonlar (server/push.js). endpoint: brauzerning o'zi bergan manzil.
+  pushes: { userId: 'int', endpoint: 'text', origin: 'text', createdAt: 'text' },
   services: { name: 'text', category: 'text', panel: 'text', price: 'int', active: 'bool' },
   invoices: {
     patientId: 'int', items: 'json', total: 'int', paid: 'int', status: 'text',
@@ -97,7 +99,7 @@ export const INDEXES = [
   ['users', 'login', true], ['sessions', 'tokenHash', true], ['settings', 'key', true],
   ['appointments', 'date'], ['appointments', 'patientId'], ['records', 'patientId'],
   ['prescriptions', 'patientId'], ['shiftPatients', 'date'], ['injections', 'dueAt'], ['injections', 'prescriptionId'],
-  ['injections', 'patientId'], ['notifications', 'userId'], ['invoices', 'patientId'],
+  ['injections', 'patientId'], ['notifications', 'userId'], ['pushes', 'userId'], ['invoices', 'patientId'],
   ['invoices', 'status'], ['payments', 'invoiceId'], ['payments', 'createdAt'],
   ['orders', 'patientId'], ['files', 'patientId'], ['files', 'orderId'], ['orders', 'status'], ['pastHistory', 'patientId'], ['leads', 'status'],
   ['stays', 'status'], ['stays', 'patientId'], ['stockMoves', 'createdAt'], ['stockMoves', 'invoiceId'], ['lots', 'productId'],

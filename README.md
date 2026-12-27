@@ -86,6 +86,17 @@ Yig'ish: `mobile/build.sh` (kerakli dasturlar fayl boshida yozilgan). Imzo kalit
 Doktor va hamshira ilovani brauzerda ham ochadi: serverda `/ilova` manzili, sinov versiyasida `ilova.html`. Bu o'sha kodning o'zi, faqat `<html class="webapp">` bilan ochiladi.
 Telefonda ko'rinishi Android ilovasi bilan bir xil. Kengroq oynada ko'k yon menyu (`src/AppRail.jsx`) va keng eslatma sahifasi chiqadi, uslubi `src/webapp.css` da. Boshqa lavozimlar bu manzildan kira olmaydi.
 
+### Telefonga o'rnatish (iPhone va Android)
+
+Veb-ilovani bosh ekranga qo'yish mumkin: o'z belgisi bilan, to'liq ekranda va internet uzilganda ham ochiladi (`public/ilova.webmanifest`, `public/sw.js`). Sayt HTTPS manzilda turishi shart.
+
+- iPhone, Chrome yoki Safari (iOS 16.4 va undan yangi): manzilni oching, "Ulashish" belgisi, "На экран Домой" (Add to Home Screen), "Добавить" (Add).
+- Android va kompyuterdagi Chrome: ilova ichidagi "O'rnatish" tugmasi.
+
+O'rnatilgan ilovada "Eslatma hali yoqilmagan" qatori bosilsa, ilova yopiq turganda ham ukol vaqtida xabar keladi (belgilanmasa 5, 10 va 15 daqiqadan keyin yana). Bu faqat o'z serveringizda ishlaydi, sinov versiyasida emas. iPhone'da xabar telefonning odatdagi ovozi bilan chiqadi, ism esa ilova ochiq turganda o'qiladi. Xabar matni Apple yoki Google orqali o'tmaydi: ular faqat bo'sh turtki yetkazadi, matnni telefon klinika serveridan o'zi oladi (`server/push.js`).
+
+Server internetga chiqa olishi kerak: `*.push.apple.com`, `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`. Kalit birinchi ishga tushganda `data/push-key.json` faylida yaratiladi. U o'chsa, telefonlar ilova keyingi ochilganda qayta ulanadi.
+
 ## Tuzilishi
 
 - `core/` qoidalar: ruxsatlar, ukol jadvali, eslatma, hisob-kitob, baza sxemasi. Server ham, demo ham shuni ishlatadi

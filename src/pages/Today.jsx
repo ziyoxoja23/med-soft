@@ -8,6 +8,7 @@ import { fullDay, hour } from '../lib/format.js'
 import { markDone, markTask } from '../lib/mark.js'
 import { native, useAlertsReady, webapp } from '../lib/native.js'
 import { Avatar, Badge, Button, Kebab, Loaded, Modal, PageHead, Tile, useApp, usePhone } from '../ui.jsx'
+import { AppPermits } from '../Install.jsx'
 import { Sections, sectionsOf } from './Sections.jsx'
 import { useVisitActions } from './Appointments.jsx'
 import { TaskForm } from './Tasks.jsx'
@@ -85,7 +86,7 @@ function Screen({ all, done, sub, extra, quiet }) {
   return (
     <>
       <PageHead title="Eslatma" />
-      <Permission />{visits.node}
+      <Permission /><AppPermits />{visits.node}
       {board ? <div className="board">
         <div>{parts.now}{parts.next}</div>
         <aside><DayRing total={total} done={done.length} sub={sub} />{extra}<div className="board-adds">{nurse && <Button kind="light" icon={Syringe} onClick={() => setSheet('walkin')}>Ukolga keldi</Button>}<Button kind="light" icon={Plus} onClick={() => setSheet('task')}>Eslatma qo'shish</Button></div>{parts.done}</aside>

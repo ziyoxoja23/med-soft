@@ -18,6 +18,10 @@ const fail = (message, status, code) => { throw new ApiError(message, status, co
 const REMIND_BEFORE = 10 // daqiqa oldin hamshiraga eslatiladi
 const OVERDUE_AFTER = 30 // daqiqa kechiksa doktorga ham xabar boradi
 const SESSION_DAYS = 7
+const DEVICE = ['sessions', 'pushes'] // qurilmaga bog'liq, zaxira nusxaga tushmaydi
+// Brauzerlarning rasmiy xabar xizmatlari. Boshqa manzilga server so'rov yubormaydi.
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|([\w-]+\.)*push\.apple\.com|([\w-]+\.)*push\.services\.mozilla\.com|([\w-]+\.)*notify\.windows\.com)$/
+const NUDGE = [0, 5, 10, 15] // ukol belgilanmasa, vaqti kelgach shu daqiqalarda telefonga eslatiladi
 
 // ---- Tekshiruvlar ----
 const str = (value, label, { required = false, max = 500 } = {}) => {
@@ -629,6 +633,17 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
         notices: store.all('notifications', { userId: u.id, read: false }).filter((n) => !nurse || !(n.type === 'injection' || n.title === 'Ukol kechikmoqda')).slice(-10).map((n) => ({ id: n.id, title: n.title, body: n.body })),
       }
     }],
+    // Bosh ekranga o'rnatilgan veb-ilova: shu telefonga yopiq turganda ham eslatma boradi. Bitta telefon faqat oxirgi kirgan xodimniki.
+    'push.save': [['nurse', 'doctor'], (u, p) => {
+      let url, site
+      try { url = new URL(p.endpoint); site = new URL(p.origin) } catch { fail("So'rov noto'g'ri") }
+      if (url.protocol !== 'https:' || url.port || !PUSH_HOSTS.test(url.hostname) || url.href.length > 1000) fail('Bu brauzer eslatmasi qo\'llanmaydi')
+      store.remove('pushes', { endpoint: url.href })
+      for (const old of store.all('pushes', { userId: u.id }).slice(0, -9)) store.remove('pushes', { id: old.id })
+      store.insert('pushes', { userId: u.id, endpoint: url.href, origin: site.origin.slice(0, 200), createdAt: now() })
+      return true
+    }, true],
+    'push.remove': [ALL, (u, p) => { store.remove('pushes', { userId: u.id, endpoint: str(p.endpoint, 'Manzil', { required: true, max: 1000 }) }); return true }, true],
     // Ovozda o'qiladigan matn. Faqat bazadagi ism yoki tayyor ibora: istalgan matnni o'qitib bo'lmaydi.
     'voice.text': [['nurse'], (u, p) => {
       if (p.hello) return { text: HELLO[oneOf(p.hello, HELLO, 'Til')], lang: p.hello }
@@ -1204,7 +1219,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     'admin.rows': [['admin'], (u, p) => {
       const table = oneOf(p.table, SCHEMA, 'Jadval')
       const page = int(p.page ?? 0, 'Sahifa'), size = 25
-      const hide = ['passHash', 'tokenHash', 'photo']
+      const hide = ['passHash', 'tokenHash', 'photo', 'endpoint']
       const rows = store.all(table).reverse()
       return {
         total: rows.length, size, columns: ['id', ...Object.keys(SCHEMA[table]).filter((c) => !hide.includes(c))],
@@ -1217,7 +1232,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     }],
     'admin.backup': [['admin'], () => ({
       app: 'med-soft', version: 1, createdAt: now(),
-      tables: Object.fromEntries(Object.keys(SCHEMA).filter((t) => t !== 'sessions').map((t) => [t, store.all(t)])),
+      tables: Object.fromEntries(Object.keys(SCHEMA).filter((t) => !DEVICE.includes(t)).map((t) => [t, store.all(t)])),
     }), true],
     'admin.restore': [['admin'], (u, p) => {
       const tables = p.backup?.app === 'med-soft' && p.backup.tables
@@ -1225,7 +1240,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       if (!tables.users.some((x) => x.role === 'admin' && x.active && x.passHash)) fail("Zaxirada faol admin yo'q")
       for (const name of Object.keys(SCHEMA)) {
         store.remove(name, {})
-        if (name !== 'sessions') for (const row of tables[name] ?? []) store.insert(name, row)
+        if (!DEVICE.includes(name)) for (const row of tables[name] ?? []) store.insert(name, row)
       }
     }, true],
   }
@@ -1281,6 +1296,27 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       const time = now(), rows = store.all('injections', { status: 'pending', dueAt: { gte: addMinutes(time, -60), lte: addMinutes(time, 60) } })
       return [...new Set(rows.map((d) => d.patientId))].map((id) => store.get('patients', id).name)
     },
+    // Hozir telefoniga turtki yuboriladigan xodimlar: ukol vaqti kelgan hamshiralar va yangi xabar olganlar.
+    // memory: { last, sent } oldingi chaqiruvdan qoladi, shunda bitta eslatma ikki marta ketmaydi.
+    pushTargets(memory) {
+      const devices = store.all('pushes')
+      if (!devices.length) { memory.last = undefined; return [] }
+      const time = now(), users = new Set()
+      const fresh = memory.last === undefined ? [] : store.all('notifications', { id: { gte: memory.last + 1 } })
+      memory.last = memory.last === undefined ? store.all('notifications').at(-1)?.id ?? 0 : fresh.at(-1)?.id ?? memory.last
+      memory.sent ??= new Map()
+      for (const n of fresh) if (!(n.type === 'injection' || n.title === 'Ukol kechikmoqda') || store.get('users', n.userId)?.role !== 'nurse') users.add(n.userId)
+      const due = store.all('injections', { status: 'pending', dueAt: { gte: addMinutes(time, -NUDGE.at(-1) - 5), lte: time } })
+      for (const d of due) {
+        const step = NUDGE.filter((m) => addMinutes(d.dueAt, m) <= time).length
+        if ((memory.sent.get(d.id) ?? 0) >= step) continue
+        memory.sent.set(d.id, step)
+        for (const nurse of shiftNurses()) users.add(nurse.id)
+      }
+      if (memory.sent.size > 500) for (const id of memory.sent.keys()) if (!due.some((d) => d.id === id)) memory.sent.delete(id)
+      return devices.filter((x) => users.has(x.userId) && store.get('users', x.userId)?.active)
+    },
+    forgetPush(endpoint) { store.transaction(() => store.remove('pushes', { endpoint })) },
     // Vaqti yaqinlashgan va kechikkan ukollar bo'yicha eslatma yuboradi. Doimiy ravishda chaqirib turiladi.
     tick() {
       const time = now()

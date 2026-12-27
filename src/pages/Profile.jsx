@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Globe, LockKeyhole, LogOut, Users } from 'lucide-react'
 import { AlarmSettings } from '../Alarm.jsx'
+import { InstallCard } from '../Install.jsx'
 import { ROLES } from '../../core/schema.js'
 import { DEMO } from '../lib/client.js'
 import { MOBILE, PasswordModal, TABS, useLogout } from '../Layout.jsx'
@@ -27,6 +28,7 @@ export default function Profile() {
         {DEMO && <button type="button" onClick={logout}><Tile icon={Users} tone="indigo" /><span>Boshqa lavozimga o'tish</span></button>}
         <button type="button" className="danger" onClick={logout}><Tile icon={LogOut} tone="red" /><span>Chiqish</span></button>
       </section>
+      <InstallCard />
       {settings.phone && <section className="card help"><b>Yordam kerakmi?</b><small>{settings.clinicName}</small><a href={`tel:${settings.phone.replace(/[^+\d]/g, '')}`}>{settings.phone}</a></section>}
       {passwords && <PasswordModal onClose={() => setPasswords(false)} />}
     </>

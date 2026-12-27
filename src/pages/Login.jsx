@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Banknote, BriefcaseBusiness, ChartPie, Check, ClipboardCheck, ClipboardList, Code2, FlaskConical, Pill, Eye, EyeOff, LockKeyhole, RotateCcw, Server, Stethoscope, Syringe, UserRound, Warehouse } from 'lucide-react'
 import { DEMO, query, resetDemo } from '../lib/client.js'
+import { InstallCard } from '../Install.jsx'
 import { native, webapp } from '../lib/native.js'
 import { LanguageSelect } from '../ui.jsx'
 import art from '../login.jpg'
@@ -46,6 +47,7 @@ export default function Login({ onLogin }) {
           <p className="hint">{app ? "Avval doktor bo'lib kirib ukol tayinlang, keyin hamshira bo'lib kiring: ukol vaqtida eslatma jiringlaydi." : "Ikki oynada ikki xil lavozim bilan kirsangiz, doktor tayinlagan ukol hamshiraga qanday borishini ko'rasiz."}</p>
           <button type="button" className="link" onClick={resetDemo}><RotateCcw size={14} aria-hidden /> Sinov ma'lumotlarini boshidan yaratish</button></section>}
         {native && <button type="button" className="link" onClick={() => native.disconnect()}><Server size={14} aria-hidden /> {DEMO ? 'Klinika serveriga ulanish' : 'Boshqa serverga ulanish'}</button>}
+        <InstallCard />
         <small className="copy">{new Date().getFullYear()} © Med Soft</small>
       </div>
     </div>

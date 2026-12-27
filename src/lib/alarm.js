@@ -1,7 +1,7 @@
 // Ukol eslatmasi: vibratsiya yoki yumshoq signal va bemor ismini o'qish.
 import { lang } from './i18n.js'
 import { native } from './native.js'
-import { voiceClip } from './client.js'
+import { EMBEDDED, voiceClip } from './client.js'
 
 // Telefonda vibratsiya yetadi. Kompyuterda vibratsiya yo'q, shuning uchun u yerda yumshoq signal chalinadi.
 const buzzes = !!native || (typeof navigator !== 'undefined' && !!navigator.vibrate && matchMedia('(pointer: coarse)').matches)
@@ -104,14 +104,35 @@ function play(buffers, done) {
   return { stop: () => { last.onended = null; for (const s of all) try { s.stop() } catch { /* tugagan */ } }, ms: (at - context.currentTime) * 1000 }
 }
 
+// Tizim ikki oynada ochiq bo'lsa, eslatma ikkalasida ko'rinadi, lekin ovoz faqat bittasidan chiqadi.
+const TURN = 'med-soft-ringing', ME = Math.random().toString(36).slice(2), ALIVE = 4000
+const turn = () => { try { return JSON.parse(localStorage.getItem(TURN)) } catch { return null } }
+const hold = () => { try { localStorage.setItem(TURN, JSON.stringify({ id: ME, at: Date.now() })) } catch { /* bitta oyna deb olinadi */ } }
+const taken = () => { const now = turn(); return !!now && now.id !== ME && Date.now() - now.at < ALIVE }
+async function myTurn() {
+  // claude.ai dagi sinov sahifalari bir-birini ko'rmaydi, shuning uchun faqat ekranda turgani gapiradi.
+  if (EMBEDDED && (document.hidden || !innerWidth)) return false
+  if (taken()) return false
+  hold()
+  await new Promise((r) => setTimeout(r, 80)) // ikki oyna bir paytda boshlasa, oxirgi yozgani qoladi
+  return !taken()
+}
+
 // people: [{ name, patientId }]. To'xtatilguncha takrorlanadi: jiringlash, ism, qisqa jimlik. Qaytgan funksiya ovozni to'xtatadi.
 export function startAlarm(people, { once = false } = {}) {
-  let stopped = false, timer, hush = () => {}
+  let stopped = false, timer, hush = () => {}, clipsReady = null, beat = 0
   const later = (run, ms) => { clearTimeout(timer); timer = setTimeout(run, ms) }
   const cycle = async () => {
     await unlock()
     if (stopped) return
-    const ready = speaks() ? load(people) : null
+    if (!once && context?.state === 'running') {
+      const mine = await myTurn()
+      if (stopped) return
+      if (!mine) { clearInterval(beat); beat = 0; return later(cycle, 1500) }
+      beat ||= setInterval(hold, 1000)
+    }
+    // Ovoz bir marta tanlanadi: eslatma boshida qurilma ovozi o'qisa, keyin boshqa ovozga almashmaydi.
+    const ready = speaks() ? (clipsReady ??= load(people)) : null
     buzz()
     if (chimes()) hush = ring()
     later(async () => {
@@ -125,10 +146,11 @@ export function startAlarm(people, { once = false } = {}) {
         hush = playing.stop
         return later(next, playing.ms + 2000)
       }
+      if (context && context.state !== 'running') return next() // ovozga hali ruxsat yo'q: boshqa ovoz bilan ham gapirilmaydi
       speak(people.map((p) => p.name), next)
       later(next, 5000 + people.length * 2500) // ovoz javob bermasa ham jiringlash davom etadi
     }, sound === 'voice' ? 0 : RING)
   }
   cycle()
-  return () => { stopped = true; clearTimeout(timer); hush(); globalThis.speechSynthesis?.cancel(); if (buzzes) navigator.vibrate?.(0) }
+  return () => { stopped = true; clearTimeout(timer); if (beat) { clearInterval(beat); try { if (turn()?.id === ME) localStorage.removeItem(TURN) } catch { /* yo'q */ } } hush(); globalThis.speechSynthesis?.cancel(); if (buzzes) navigator.vibrate?.(0) }
 }

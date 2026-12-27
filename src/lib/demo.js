@@ -93,7 +93,7 @@ export async function readFile(id) {
 }
 export function resetDemo() {
   try { indexedDB.deleteDatabase('med-soft-files') } catch { /* yo'q */ }
-  try { localStorage.removeItem(KEY) } catch { /* yo'q */ }
+  try { localStorage.removeItem(KEY); for (const key of Object.keys(localStorage)) if (key.startsWith('med-soft-heard')) localStorage.removeItem(key) } catch { /* yo'q */ }
   setToken(null)
   if (location.hash) location.hash = ''
   location.reload()

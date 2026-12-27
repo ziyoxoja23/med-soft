@@ -10,8 +10,9 @@ import { Badge, Button, useApp } from './ui.jsx'
 import { markDone } from './lib/mark.js'
 
 const AGAIN = 5 * 60e3 // "Eshitdim" bosilgach ukol belgilanmasa, shuncha vaqtdan keyin yana jiringlaydi
-const KEY = 'med-soft-heard'
-const read = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) ?? {} } catch { return {} } }
+// "Eshitdim" hamma ochiq oynada birdan ishlaydi. Har bir hamshiraniki alohida saqlanadi.
+const keyOf = (user) => `med-soft-heard-${user.id}`
+const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) ?? {} } catch { return {} } }
 
 const useAlarm = () => useData('injections.alarm', {}, 5e3, true)
 
@@ -32,8 +33,9 @@ function AlarmWindow({ doses, silent, onHeard, onDone }) {
 
 // Smenadagi hamshiraning har qanday sahifasida ishlaydi.
 export function Alarm() {
-  const { data } = useAlarm()
-  const [heard, setHeard] = useState(read)
+  const { data } = useAlarm(), key = keyOf(useApp().user)
+  const [heard, setHeard] = useState(() => read(key))
+  useEffect(() => { const other = (e) => { if (e.key === key) setHeard(read(key)) }; addEventListener('storage', other); return () => removeEventListener('storage', other) }, [key])
   const [silent, setSilent] = useState(false)
   const [, tick] = useState(0)
   const doses = (data?.doses ?? []).filter((d) => !(heard[d.id] > Date.now()))
@@ -59,7 +61,7 @@ export function Alarm() {
     return () => { off = true; document.removeEventListener('visibilitychange', hold); lock?.release().catch(() => {}) }
   }, [rings])
 
-  const hush = (list) => { const next = { ...heard, ...Object.fromEntries(list.map((d) => [d.id, Date.now() + AGAIN])) }; setHeard(next); try { sessionStorage.setItem(KEY, JSON.stringify(next)) } catch { /* faqat shu sahifada */ } }
+  const hush = (list) => { const next = { ...Object.fromEntries(Object.entries(heard).filter(([, until]) => until > Date.now())), ...Object.fromEntries(list.map((d) => [d.id, Date.now() + AGAIN])) }; setHeard(next); try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* faqat shu sahifada */ } }
   return (
     <>
       {silent && <button type="button" className="sound-off"><Volume2 size={17} aria-hidden /> Eslatma ovozi o'chiq. Yoqish uchun shu yerni bosing</button>}

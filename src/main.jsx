@@ -12,7 +12,8 @@ import Patients from './pages/Patients.jsx'
 import Patient from './pages/Patient.jsx'
 import Appointments from './pages/Appointments.jsx'
 import Injections from './pages/Injections.jsx'
-import Invoices from './pages/Invoices.jsx'
+import Invoices, { Invoice } from './pages/Invoices.jsx'
+import Doctors from './pages/Doctors.jsx'
 import Cash from './pages/Cash.jsx'
 import { Services, Settings, Staff } from './pages/Manage.jsx'
 import { Audit, Database, System } from './pages/Developer.jsx'
@@ -23,6 +24,8 @@ const PAGES = [
   ['/appointments', Appointments, ['reception', 'doctor', 'ceo', 'admin']],
   ['/injections', Injections, ['nurse', 'doctor', 'admin']],
   ['/invoices', Invoices, ['cashier', 'reception', 'ceo', 'admin']],
+  ['/invoices/:id', Invoice, ['cashier', 'reception', 'ceo', 'admin']],
+  ['/doctors', Doctors, ['reception', 'ceo', 'admin']],
   ['/cash', Cash, ['cashier', 'ceo', 'admin']],
   ['/staff', Staff, ['ceo', 'admin']],
   ['/services', Services, ['ceo', 'admin']],

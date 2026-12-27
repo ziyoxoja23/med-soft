@@ -23,7 +23,7 @@ export function Staff() {
   return (
     <>
       <PageHead title="Xodimlar"><Button icon={Plus} onClick={() => setEdit({})}>Yangi xodim</Button></PageHead>
-      <Card><Loaded state={list}>{(rows) => <Table head={['Xodim', 'Lavozim', 'Login', 'Xona', { right: 'Qabul narxi' }, 'Holati', '']}>{rows.map((u) => <tr key={u.id}><td><Person name={u.name} sub={u.specialty} /></td><td>{ROLES[u.role]}</td><td>{u.login}</td><td>{u.room || '-'}</td><td className="right nowrap">{u.price ? money(u.price) : '-'}</td><td><Badge tone={u.active ? 'green' : 'gray'}>{u.active ? 'Faol' : 'Bloklangan'}</Badge></td>
+      <Card><Loaded state={list}>{(rows) => <Table head={['Xodim', 'Lavozim', 'Login', 'Xona', { right: 'Qabul narxi' }, 'Holati', '']}>{rows.map((u) => <tr key={u.id}><td><Person name={u.name} sub={u.specialty} /></td><td>{ROLES[u.role]}</td><td>{u.login}</td><td>{u.room || '-'}</td><td className="right nowrap">{u.price ? money(u.price) : '-'}</td><td><Badge outline tone={u.active ? 'green' : 'gray'}>{u.active ? 'Faol' : 'Bloklangan'}</Badge></td>
         <td className="right">{(user.role === 'admin' || u.role !== 'admin') && <Button small kind="light" onClick={() => setEdit(u)}>Tahrirlash</Button>}</td></tr>)}</Table>}</Loaded></Card>
       {edit && <Modal title={edit.id ? "Xodim ma'lumotlari" : 'Yangi xodim'} onClose={() => setEdit(null)}><Form fields={fields} initial={withActive(edit.id ? edit : null) ?? {}} onCancel={() => setEdit(null)}
         onSubmit={async (v) => { await send(edit.id ? 'users.update' : 'users.create', { ...v, id: edit.id, active: v.active === 'yes' }); setEdit(null) }} /></Modal>}
@@ -39,7 +39,7 @@ export function Services() {
   return (
     <>
       <PageHead title="Xizmatlar va narxlar" sub="Yangi narx faqat keyin ochiladigan hisoblarga ta'sir qiladi"><Button icon={Plus} onClick={() => setEdit({})}>Yangi xizmat</Button></PageHead>
-      <Card><Loaded state={list} empty="Hali xizmat qo'shilmagan">{(rows) => <Table head={['Nomi', 'Turi', { right: 'Narxi' }, 'Holati', '']}>{rows.map((s) => <tr key={s.id}><td><b>{s.name}</b></td><td>{CATEGORY[s.category]}</td><td className="right nowrap">{money(s.price)}</td><td><Badge tone={s.active ? 'green' : 'gray'}>{s.active ? 'Faol' : 'Yashirilgan'}</Badge></td><td className="right"><Button small kind="light" onClick={() => setEdit(s)}>Tahrirlash</Button></td></tr>)}</Table>}</Loaded></Card>
+      <Card><Loaded state={list} empty="Hali xizmat qo'shilmagan">{(rows) => <Table head={['Nomi', 'Turi', { right: 'Narxi' }, 'Holati', '']}>{rows.map((s) => <tr key={s.id}><td><b>{s.name}</b></td><td>{CATEGORY[s.category]}</td><td className="right nowrap">{money(s.price)}</td><td><Badge outline tone={s.active ? 'green' : 'gray'}>{s.active ? 'Faol' : 'Yashirilgan'}</Badge></td><td className="right"><Button small kind="light" onClick={() => setEdit(s)}>Tahrirlash</Button></td></tr>)}</Table>}</Loaded></Card>
       {edit && <Modal title={edit.id ? 'Xizmatni tahrirlash' : 'Yangi xizmat'} onClose={() => setEdit(null)}><Form fields={fields} initial={withActive(edit.id ? edit : null) ?? {}} onCancel={() => setEdit(null)} onSubmit={async (v) => { await send('services.save', { ...v, id: edit.id, active: v.active === 'yes' }); setEdit(null) }} /></Modal>}
     </>
   )

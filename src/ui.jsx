@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { AlertTriangle, Inbox, Search, X } from 'lucide-react'
-import { initials } from './lib/format.js'
+import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, Inbox, MoreVertical, Search, X } from 'lucide-react'
+import { initials, num } from './lib/format.js'
+import { Spark } from './charts.jsx'
 import { query, useData } from './lib/client.js'
 
 export const App = createContext(null)
@@ -10,18 +11,65 @@ export const useApp = () => useContext(App)
 export const Button = ({ kind = 'primary', small, icon: Icon, children, ...rest }) => (
   <button type="button" className={`btn ${kind}${small ? ' small' : ''}`} {...rest}>{Icon && <Icon size={small ? 15 : 17} aria-hidden />}{children}</button>
 )
-export const Badge = ({ tone = 'gray', children }) => <span className={`badge ${tone}`}>{children}</span>
-export const Avatar = ({ name, size = 36 }) => <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.37 }} aria-hidden>{initials(name)}</span>
+export const Badge = ({ tone = 'gray', outline, children }) => <span className={`badge ${tone}${outline ? ' outline' : ''}`}>{children}</span>
+const TINTS = ['blue', 'cyan', 'orange', 'teal', 'purple', 'rose']
+const tint = (name = '') => TINTS[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % TINTS.length]
+export const Avatar = ({ name, size = 36, square }) => <span className={`avatar ${tint(name)}${square ? ' square' : ''}`} style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden>{initials(name)}</span>
 export const Person = ({ name, sub }) => <span className="person"><Avatar name={name} /><span><b>{name}</b>{sub && <small>{sub}</small>}</span></span>
-export const PageHead = ({ title, sub, children }) => (
-  <header className="page-head"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div><div className="actions">{children}</div></header>
+export const PageHead = ({ title, sub, count, children }) => (
+  <header className="page-head"><div><h1>{title}{count && <span className="count">{count}</span>}</h1>{sub && <p>{sub}</p>}</div><div className="actions">{children}</div></header>
 )
 export const Card = ({ title, action, children, className = '' }) => (
   <section className={`card ${className}`}>{(title || action) && <div className="card-head"><h2>{title}</h2>{action}</div>}{children}</section>
 )
 export const Stat = ({ icon: Icon, label, value, note, tone = 'blue' }) => (
-  <div className="card stat"><span className={`stat-icon ${tone}`}><Icon size={21} aria-hidden /></span><div><p>{label}</p><strong>{value}</strong>{note && <small>{note}</small>}</div></div>
+  <div className="card stat"><span className={`stat-icon ${tone}`}><Icon size={19} aria-hidden /></span><p>{label}</p><strong>{value}</strong>{note && <small>{note}</small>}</div>
 )
+const COLORS = { blue: '#2E37A4', orange: '#E04F16', cyan: '#06AED4', teal: '#0E9384' }
+export const TrendCard = ({ icon: Icon, label, value, change, series, tone = 'blue', good = 1 }) => (
+  <div className={`card trend ${tone}`}>
+    <svg className="deco" viewBox="0 0 120 124" aria-hidden><path d="M0 0H62L108 124H0z" opacity=".5" /><path d="M0 0H40L62 70 0 96z" opacity=".5" /></svg>
+    <div className="trend-top"><span className={`stat-icon round ${tone}`}><Icon size={20} aria-hidden /></span>
+      <div>{change !== null && <span className={`pill ${change * good >= 0 ? 'up' : 'down'}`}>{change > 0 ? '+' : ''}{change}%</span>}<small>oxirgi 7 kunda</small></div></div>
+    <p>{label}</p><div className="trend-value"><strong>{value}</strong><Spark series={series} color={COLORS[tone]} kind={{ blue: 'accent', orange: 'area', cyan: 'bars', teal: 'area' }[tone]} /></div>
+  </div>
+)
+
+// Uch nuqtali menyu. items: [nomi, amal, xavfli]
+export function Kebab({ items, label = 'Amallar' }) {
+  const [at, setAt] = useState(null)
+  const box = useRef(null)
+  const list = items.filter(Boolean)
+  useEffect(() => {
+    if (!at) return
+    const close = (e) => { if (e.type !== 'keydown' ? !box.current?.contains(e.target) : e.key === 'Escape') setAt(null) }
+    const events = ['pointerdown', 'keydown', 'scroll']
+    events.forEach((n) => addEventListener(n, close, true))
+    return () => events.forEach((n) => removeEventListener(n, close, true))
+  }, [at])
+  if (!list.length) return null
+  const open = (e) => { const r = e.currentTarget.getBoundingClientRect(); setAt(at ? null : { right: innerWidth - r.right, ...(r.bottom + 44 * list.length + 20 > innerHeight ? { bottom: innerHeight - r.top + 4 } : { top: r.bottom + 4 }) }) }
+  return <span className="kebab" ref={box} onClick={(e) => e.stopPropagation()}><button type="button" className="icon-btn small" aria-label={label} aria-expanded={!!at} onClick={open}><MoreVertical size={15} /></button>
+    {at && <span className="menu" style={at}>{list.map(([name, run, danger]) => <button key={name} type="button" className={danger ? 'danger' : ''} onClick={() => { setAt(null); run() }}>{name}</button>)}</span>}</span>
+}
+
+// Ro'yxatni sahifalarga bo'ladi: [shu sahifadagi qatorlar, pastki panel]
+export function usePages(rows, reset) {
+  const [size, setSize] = useState(10)
+  const [page, setPage] = useState(0)
+  useEffect(() => setPage(0), [size, reset])
+  const pages = Math.max(1, Math.ceil(rows.length / size)), at = Math.min(page, pages - 1)
+  return [rows.slice(at * size, (at + 1) * size), rows.length > 10 && <Pager key="pager" page={at} pages={pages} onPage={setPage} size={size} onSize={setSize} />]
+}
+export function Pager({ page, pages, onPage, size, onSize, total }) {
+  const numbers = [...new Set([0, page - 1, page, page + 1, pages - 1])].filter((n) => n >= 0 && n < pages)
+  return (
+    <div className="pager">{onSize ? <label>Ko'rsatish <span className="select"><select value={size} onChange={(e) => onSize(Number(e.target.value))}>{[10, 25, 50].map((n) => <option key={n}>{n}</option>)}</select><ChevronDown size={14} aria-hidden /></span> ta natija</label> : <label>{num(total)} ta yozuv</label>}
+      <nav aria-label="Sahifalar"><button type="button" aria-label="Oldingi" disabled={!page} onClick={() => onPage(page - 1)}><ArrowLeft size={15} /></button>
+        {numbers.map((n, i) => <span key={n}>{i > 0 && n - numbers[i - 1] > 1 && <i>...</i>}<button type="button" aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>{n + 1}</button></span>)}
+        <button type="button" aria-label="Keyingi" disabled={page >= pages - 1} onClick={() => onPage(page + 1)}><ArrowRight size={15} /></button></nav></div>
+  )
+}
 export const Empty = ({ children }) => <div className="empty"><Inbox size={28} aria-hidden /><p>{children}</p></div>
 
 export function Loaded({ state, children, empty }) {

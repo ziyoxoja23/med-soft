@@ -116,11 +116,11 @@ export function createApi({ store, auth, info = () => ({}) }) {
       .sort((a, b) => b.id - a.id)
   }
   const appointmentViews = (rows) => {
-    const users = nameMap('users')
+    const users = new Map(store.all('users').map((u) => [u.id, u]))
     return rows.map((a) => {
       const p = store.get('patients', a.patientId)
       const invoice = a.invoiceId && store.get('invoices', a.invoiceId)
-      return { ...a, patient: p.name, cardNo: p.cardNo, phone: p.phone, doctor: users.get(a.doctorId), paid: invoice ? invoice.status : null }
+      return { ...a, patient: p.name, cardNo: p.cardNo, phone: p.phone, doctor: users.get(a.doctorId)?.name, specialty: users.get(a.doctorId)?.specialty, fee: invoice?.total ?? null, paid: invoice ? invoice.status : null }
     }).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
   }
   const range = (p) => {
@@ -129,6 +129,27 @@ export function createApi({ store, auth, info = () => ({}) }) {
     if (addDays(from, 366) < to) fail("Oraliq bir yildan oshmasin")
     return { from, to, where: { createdAt: { gte: from, lte: to + 'T23:59:59' } } }
   }
+  // Dashboard kartochkasi: oxirgi 7 kun, kunma-kun qator va undan oldingi 7 kunga nisbatan o'zgarish.
+  const trend = (key, entries, money = false) => {
+    const start = addDays(today(), -13)
+    const days = Array.from({ length: 14 }, (_, i) => addDays(start, i))
+    const totals = new Map(days.map((d) => [d, 0]))
+    for (const [day, amount] of entries) if (totals.has(day)) totals.set(day, totals.get(day) + amount)
+    const values = [...totals.values()]
+    const add = (list) => list.reduce((a, b) => a + b, 0)
+    const before = add(values.slice(0, 7)), value = add(values.slice(7))
+    return { key, money, value, series: values.slice(7), change: before > 0 ? Math.round(((value - before) / before) * 100) : null }
+  }
+  const ones = (rows, key) => rows.map((r) => [r[key].slice(0, 10), 1])
+  const topPatients = (appointments) => {
+    const counts = new Map()
+    for (const a of appointments) if (a.status !== 'cancelled') counts.set(a.patientId, (counts.get(a.patientId) ?? 0) + 1)
+    return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, visits]) => {
+      const p = store.get('patients', id)
+      return { id, name: p.name, phone: p.phone, visits }
+    })
+  }
+  const byStatus = (appointments) => Object.fromEntries(Object.keys(APPT).map((s) => [s, appointments.filter((a) => a.status === s).length]))
   const sum = (rows, key = 'amount') => rows.reduce((s, r) => s + r[key], 0)
 
   const userFields = (actor, p, old) => {
@@ -174,10 +195,12 @@ export function createApi({ store, auth, info = () => ({}) }) {
     'patients.list': [ALL, (u, p) => {
       const q = str(p.q, 'Qidiruv', { max: 100 }).toLowerCase()
       const digits = q.replace(/\D/g, '')
+      const lastVisit = new Map()
+      if (u.role !== 'cashier') for (const a of store.all('appointments', { status: 'done' })) if (a.date > (lastVisit.get(a.patientId) ?? '')) lastVisit.set(a.patientId, a.date)
       return store.all('patients')
         .filter((x) => !q || x.name.toLowerCase().includes(q) || x.cardNo.toLowerCase().includes(q)
           || (digits.length > 2 && x.phone.replace(/\D/g, '').includes(digits)))
-        .reverse().slice(0, 200).map((x) => patientView(u, x))
+        .reverse().slice(0, 200).map((x) => ({ ...patientView(u, x), ...(u.role !== 'cashier' && { lastVisit: lastVisit.get(x.id) ?? null }) }))
     }],
     'patients.get': [ALL, (u, p) => {
       const patient = need('patients', p.id, 'Bemor')
@@ -339,6 +362,15 @@ export function createApi({ store, auth, info = () => ({}) }) {
         : store.all('invoices', range(p).where)
       return invoiceViews(rows)
     }],
+    'invoices.get': [['cashier', 'reception', 'ceo', 'admin'], (u, p) => {
+      const invoice = need('invoices', p.id, 'Hisob')
+      const users = nameMap('users'), patient = store.get('patients', invoice.patientId)
+      return {
+        ...invoiceViews([invoice])[0], phone: patient.phone, address: patient.address,
+        author: users.get(invoice.createdBy), doctor: users.get(invoice.doctorId) ?? null,
+        payments: store.all('payments', { invoiceId: invoice.id }).map((x) => ({ ...x, cashier: users.get(x.cashierId) })),
+      }
+    }],
     'invoices.create': [['cashier', 'reception', 'admin'], (u, p) => {
       const patient = need('patients', p.patientId, 'Bemor')
       if (!Array.isArray(p.items) || !p.items.length || p.items.length > 50) fail('Xizmat tanlanmagan')
@@ -386,7 +418,56 @@ export function createApi({ store, auth, info = () => ({}) }) {
       note: str(p.note, 'Izoh'), createdBy: u.id, createdAt: now(),
     }), true],
 
-    // ---- Rahbariyat hisoboti ----
+    // ---- Dashboardlar ----
+    'stats.cards': [ALL, (u) => {
+      const from = addDays(today(), -13), to = today()
+      const stamp = { gte: from, lte: to + 'T23:59:59' }
+      const visits = store.all('appointments', { date: { gte: from, lte: to }, ...(u.role === 'doctor' && { doctorId: u.id }) })
+      const done = visits.filter((a) => a.status === 'done')
+      const given = () => store.all('injections', { status: 'done', doneAt: stamp })
+      const amounts = (rows) => rows.map((r) => [r.createdAt.slice(0, 10), r.amount])
+      const payments = () => store.all('payments', { createdAt: stamp })
+      const cards = {
+        patients: () => trend('patients', ones(store.all('patients', { createdAt: stamp }), 'createdAt')),
+        visits: () => trend('visits', ones(visits.filter((a) => a.status !== 'cancelled'), 'date')),
+        done: () => trend('done', ones(done, 'date')),
+        cancelled: () => trend('cancelled', ones(visits.filter((a) => a.status === 'cancelled'), 'date')),
+        injections: () => trend('injections', ones(given(), 'doneAt')),
+        mine: () => trend('mine', ones(given().filter((d) => d.doneBy === u.id), 'doneAt')),
+        courses: () => trend('courses', ones(store.all('prescriptions', { doctorId: u.id, createdAt: stamp }), 'createdAt')),
+        records: () => trend('records', ones(store.all('records', { doctorId: u.id, createdAt: stamp }), 'createdAt')),
+        income: () => trend('income', amounts(payments()), true),
+        cash: () => trend('cash', amounts(payments().filter((p) => p.method === 'cash')), true),
+        payments: () => trend('payments', ones(payments(), 'createdAt')),
+        expense: () => trend('expense', amounts(store.all('expenses', { createdAt: stamp })), true),
+      }
+      const keys = {
+        admin: ['patients', 'visits', 'injections', 'income'], ceo: ['patients', 'visits', 'injections', 'income'],
+        reception: ['patients', 'visits', 'done', 'cancelled'], doctor: ['visits', 'records', 'courses', 'done'],
+        nurse: ['mine', 'injections'], cashier: ['income', 'cash', 'payments', 'expense'],
+      }[u.role]
+      return keys.map((k) => cards[k]())
+    }],
+    'stats.doctor': [['doctor'], (u) => {
+      const from = addDays(today(), -13), to = today()
+      const all = store.all('appointments', { doctorId: u.id })
+      const recent = all.filter((a) => a.date >= from && a.date <= to)
+      const courses = store.all('prescriptions', { doctorId: u.id })
+      const daily = []
+      for (let d = from; d <= to; d = addDays(d, 1)) {
+        const on = recent.filter((a) => a.date === d)
+        daily.push({ date: d, all: on.length, done: on.filter((a) => a.status === 'done').length })
+      }
+      return {
+        daily, status: byStatus(recent), top: topPatients(all),
+        totals: {
+          patients: new Set(all.map((a) => a.patientId)).size, visits: all.filter((a) => a.status === 'done').length,
+          upcoming: all.filter((a) => a.date > to && a.status === 'waiting').length,
+          records: store.all('records', { doctorId: u.id }).length, activeCourses: courses.filter((c) => c.status === 'active').length,
+          finishedCourses: courses.filter((c) => c.status === 'done').length,
+        },
+      }
+    }],
     'stats.summary': [['ceo', 'admin'], (u, p) => {
       const { from, to, where } = range(p)
       const payments = store.all('payments', where), expenses = store.all('expenses', where)
@@ -396,11 +477,15 @@ export function createApi({ store, auth, info = () => ({}) }) {
       const daily = []
       for (let d = from; d <= to; d = addDays(d, 1)) {
         const on = (r) => r.createdAt.slice(0, 10) === d
-        daily.push({ date: d, income: sum(payments.filter(on)), expense: sum(expenses.filter(on)) })
+        const visits = byStatus(appointments.filter((a) => a.date === d))
+        daily.push({
+          date: d, income: sum(payments.filter(on)), expense: sum(expenses.filter(on)),
+          done: visits.done, waiting: visits.waiting + visits.in_progress, cancelled: visits.cancelled,
+        })
       }
       const methods = Object.keys(METHODS).map((m) => ({ key: m, amount: sum(payments.filter((x) => x.method === m)) }))
       const doctors = store.all('users', { role: 'doctor' }).map((d) => ({
-        id: d.id, name: d.name, specialty: d.specialty,
+        id: d.id, name: d.name, specialty: d.specialty || 'Boshqa', active: d.active,
         visits: appointments.filter((a) => a.doctorId === d.id && a.status === 'done').length,
         income: sum(payments.filter((x) => invoices.get(x.invoiceId)?.doctorId === d.id)),
       })).sort((a, b) => b.income - a.income)
@@ -412,8 +497,18 @@ export function createApi({ store, auth, info = () => ({}) }) {
         }
       })
       const income = sum(payments), expense = sum(expenses)
+      const departments = Object.entries(Object.groupBy(doctors, (d) => d.specialty)).map(([name, list]) => ({ name, visits: sum(list, 'visits') }))
+        .sort((a, b) => b.visits - a.visits)
+      const sources = { appointment: 'Doktor qabuli', injection: 'Ukollar', service: 'Tahlil va xizmatlar' }
+      const treatments = Object.entries(sources).map(([key, name]) => {
+        const own = payments.filter((x) => invoices.get(x.invoiceId)?.source === key)
+        return { key, name, count: new Set(own.map((x) => x.invoiceId)).size, amount: sum(own) }
+      })
+      const names = nameMap('patients')
+      const latest = payments.slice(-5).reverse().map((x) => ({ id: x.id, invoiceId: x.invoiceId, patient: names.get(x.patientId), method: x.method, amount: x.amount, createdAt: x.createdAt }))
       return {
-        income, expense, profit: income - expense, daily, methods, doctors, nurses,
+        income, expense, profit: income - expense, daily, methods, doctors, nurses, departments, treatments, latest,
+        status: byStatus(appointments), top: topPatients(appointments),
         debt: [...invoices.values()].filter((i) => ['unpaid', 'partial'].includes(i.status)).reduce((s, i) => s + i.total - i.paid, 0),
         newPatients: store.all('patients', where).length,
         visits: appointments.filter((a) => a.status !== 'cancelled').length,

@@ -144,6 +144,11 @@ for (const [label, make] of Object.entries(stores)) {
     assert.throws(() => again('admin.restore', { backup: { app: 'boshqa' } }), /zaxira/)
     const s = as('ceo')('stats.summary', { from: addDays(today(), -14), to: today() })
     assert.equal(s.daily.length, 15)
+    assert.equal(s.income, s.treatments.reduce((t, m) => t + m.amount, 0))
+    for (const login of ['admin', 'reception', 'doktor', 'hamshira2', 'kassa']) assert.ok(as(login)('stats.cards').every((c) => c.series.length === 7))
+    assert.throws(() => as('kassa')('stats.doctor'), { status: 403 })
+    assert.throws(() => as('hamshira2')('invoices.get', { id: 1 }), { status: 403 })
+    assert.equal(as('kassa')('invoices.get', { id: 1 }).payments.length, 1)
     assert.equal(s.income, s.methods.reduce((t, m) => t + m.amount, 0))
   })
 }

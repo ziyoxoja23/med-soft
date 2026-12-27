@@ -92,6 +92,7 @@ export function seedDemo(store, auth) {
         const a = store.insert('appointments', { patientId, doctorId: doctor.id, date: d, time: at.slice(11, 16), reason: CASES[n % 5][0], status: 'done', invoiceId: invoice.id, createdBy: 3, createdAt: at })
         const [complaint, diagnosis, icd, treatment] = CASES[n % 5]
         store.insert('records', { patientId, doctorId: doctor.id, appointmentId: a.id, createdAt: at, complaint, diagnosis, icd, treatment, pressure: `${115 + (n % 4) * 10}/${75 + (n % 3) * 5}`, temperature: (36.5 + (n % 5) / 5).toFixed(1), pulse: String(68 + (n % 6) * 3), weight: '', notes: '' })
+        if (n % 6 === 4) store.insert('appointments', { patientId: (patientId % 10) + 1, doctorId: doctor.id, date: d, time: `${String(10 + v * 2).padStart(2, '0')}:00`, reason: 'Nazorat', status: 'cancelled', invoiceId: null, createdBy: 3, createdAt: at })
         if (n % 3 === 0) bill(patientId, [{ name: SERVICES[3 + (n % 6)][0], price: SERVICES[3 + (n % 6)][2], qty: 1 }], 'service', null, at, true, methods[(n + 2) % 6])
       }
       if (back % 3 === 0) store.insert('expenses', { category: ['Dori-darmon', 'Kommunal', 'Xo\'jalik'][(back / 3) % 3], amount: 90000 + back * 9000, note: '', createdBy: 9, createdAt: `${d}T17:00:00` })

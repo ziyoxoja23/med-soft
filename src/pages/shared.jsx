@@ -3,13 +3,14 @@ import { APPT, METHODS, ROUTES } from '../../core/schema.js'
 import { addDays, addMinutes, now, today } from '../../core/time.js'
 import { send, useData } from '../lib/client.js'
 import { hour, money, num } from '../lib/format.js'
+import { CalendarRange, ChevronDown } from 'lucide-react'
 import { Badge, Form, Modal, PatientPicker } from '../ui.jsx'
 
-const APPT_TONE = { waiting: 'amber', in_progress: 'blue', done: 'green', cancelled: 'gray' }
-export const ApptBadge = ({ status }) => <Badge tone={APPT_TONE[status]}>{APPT[status]}</Badge>
-export const InvoiceBadge = ({ invoice: i }) => (i.paid > i.total ? <Badge tone="red">Pul qaytarilsin</Badge>
-  : <Badge tone={{ unpaid: 'red', partial: 'amber', paid: 'green', void: 'gray' }[i.status]}>{{ unpaid: "To'lanmagan", partial: "Qisman to'langan", paid: "To'langan", void: 'Bekor qilingan' }[i.status]}</Badge>)
-export const PaidBadge = ({ status }) => (status === 'paid' ? <Badge tone="green">To'langan</Badge> : status === 'void' || !status ? <Badge>-</Badge> : <Badge tone="red">To'lanmagan</Badge>)
+const APPT_TONE = { waiting: 'amber', in_progress: 'blue', done: 'green', cancelled: 'red' }
+export const ApptBadge = ({ status }) => <Badge outline tone={APPT_TONE[status]}>{APPT[status]}</Badge>
+export const InvoiceBadge = ({ invoice: i }) => (i.paid > i.total ? <Badge outline tone="red">Pul qaytarilsin</Badge>
+  : <Badge outline tone={{ unpaid: 'red', partial: 'amber', paid: 'green', void: 'gray' }[i.status]}>{{ unpaid: "To'lanmagan", partial: "Qisman to'langan", paid: "To'langan", void: 'Bekor qilingan' }[i.status]}</Badge>)
+export const PaidBadge = ({ status }) => (status === 'paid' ? <Badge outline tone="green">To'langan</Badge> : status === 'void' || !status ? <Badge>-</Badge> : <Badge outline tone="red">To'lanmagan</Badge>)
 
 export const doseState = (d, time = now()) => (d.status !== 'pending' ? d.status : addMinutes(d.dueAt, 15) < time ? 'late' : d.dueAt <= addMinutes(time, 30) ? 'due' : 'later')
 export const DOSE = { late: ['red', 'Kechikdi'], due: ['amber', 'Hozir'], later: ['blue', 'Kutilmoqda'], done: ['green', 'Qilindi'], skipped: ['gray', 'Qilinmadi'], cancelled: ['gray', "To'xtatilgan"] }
@@ -29,13 +30,13 @@ export function PatientForm({ patient, onClose, onSaved }) {
     onSubmit={async (v) => { const row = await send(patient ? 'patients.update' : 'patients.create', { ...v, id: patient?.id }); onClose(); onSaved?.(row) }} /></Modal>
 }
 
-export function AppointmentForm({ patientId = '', onClose }) {
+export function AppointmentForm({ patientId = '', doctorId = '', onClose }) {
   const doctors = useData('staff.list', { role: 'doctor' })
   if (!doctors.data) return null
   const [h, m] = hour(addMinutes(now(), 30)).split(':')
   const fields = [
     { name: 'patientId', label: 'Bemor', required: true, type: 'custom', span: 'full', value: patientId, render: (v, set, all, id) => <PatientPicker id={id} value={v} onChange={set} /> },
-    { name: 'doctorId', label: 'Doktor', type: 'select', required: true, span: 'full', options: [['', 'Tanlang'], ...doctors.data.map((d) => [d.id, `${d.name}, ${d.specialty}${d.room ? `, ${d.room}-xona` : ''}${d.price ? ` (${money(d.price)})` : ''}`])] },
+    { name: 'doctorId', label: 'Doktor', value: doctorId, type: 'select', required: true, span: 'full', options: [['', 'Tanlang'], ...doctors.data.map((d) => [d.id, `${d.name}, ${d.specialty}${d.room ? `, ${d.room}-xona` : ''}${d.price ? ` (${money(d.price)})` : ''}`])] },
     { name: 'date', label: 'Sana', type: 'date', required: true, min: today(), value: today() },
     { name: 'time', label: 'Vaqt', type: 'time', required: true, value: `${h}:${m < 30 ? '00' : '30'}` },
     { name: 'reason', label: 'Sabab yoki shikoyat', span: 'full' },
@@ -135,9 +136,11 @@ export function MarkDose({ dose, status, onClose }) {
 
 export function DateRange({ value, onChange }) {
   const t = today()
-  const presets = [['Bugun', t, t], ['7 kun', addDays(t, -6), t], ['30 kun', addDays(t, -29), t], ['Shu oy', t.slice(0, 8) + '01', t]]
+  const presets = [['Bugun', t, t], ['Oxirgi 7 kun', addDays(t, -6), t], ['Oxirgi 14 kun', addDays(t, -13), t], ['Oxirgi 30 kun', addDays(t, -29), t], ['Shu oy', t.slice(0, 8) + '01', t]]
+  const [custom, setCustom] = useState(false)
+  const current = custom ? -1 : presets.findIndex(([, from, to]) => value.from === from && value.to === to)
   return (
-    <div className="range"><div className="chips">{presets.map(([label, from, to]) => <button key={label} type="button" aria-pressed={value.from === from && value.to === to} onClick={() => onChange({ from, to })}>{label}</button>)}</div>
-      <input type="date" aria-label="Boshlanish sanasi" value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })} /><input type="date" aria-label="Tugash sanasi" value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} /></div>
+    <div className="range"><span className="select"><CalendarRange size={15} aria-hidden /><select aria-label="Davr" value={current} onChange={(e) => { const p = presets[e.target.value]; setCustom(!p); if (p) onChange({ from: p[1], to: p[2] }) }}>{presets.map(([label], i) => <option key={label} value={i}>{label}</option>)}<option value={-1}>Boshqa davr</option></select><ChevronDown size={14} aria-hidden /></span>
+      {current < 0 && <><input type="date" aria-label="Boshlanish sanasi" value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })} /><input type="date" aria-label="Tugash sanasi" value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} /></>}</div>
   )
 }

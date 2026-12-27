@@ -2,7 +2,7 @@ import { createApi } from '../../core/api.js'
 import { createMemoryStore } from '../../core/memory-store.js'
 import { seedDemo } from '../../core/seed.js'
 
-const KEY = 'med-soft-demo-v1'
+const KEY = 'med-soft-demo-v2'
 const TOKEN = 'med-soft-demo-token'
 let fallback = null // localStorage yopiq bo'lsa, baza sahifa xotirasida turadi
 

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CalendarPlus, Check, FileText, Pencil, Printer, Receipt, Syringe, X } from 'lucide-react'
+import { BookOpen, CalendarCheck, CalendarPlus, Cake, Check, ChevronLeft, Droplet, FileText, HeartPulse, Pencil, Phone, Printer, Receipt, Syringe, Thermometer, UserRound, VenusAndMars, Weight, X } from 'lucide-react'
 import { ROUTES } from '../../core/schema.js'
 import { today } from '../../core/time.js'
 import { EMBEDDED, send, useData } from '../lib/client.js'
-import { age, day, fullDay, hour, money, stamp } from '../lib/format.js'
-import { Avatar, Badge, Button, Card, Empty, Form, Loaded, Modal, Table, Tabs, useApp, usePrint } from '../ui.jsx'
-import { AppointmentForm, ApptBadge, DOSE, InvoiceBadge, InvoiceForm, MarkDose, PatientForm, PrescriptionForm, RecordForm, doseState } from './shared.jsx'
+import { age, day, fullDay, hour, stamp } from '../lib/format.js'
+import { Avatar, Badge, Button, Card, Empty, Form, Loaded, Modal, Person, Table, Tabs, useApp, usePrint } from '../ui.jsx'
+import { InvoiceRows } from './Invoices.jsx'
+import { AppointmentForm, ApptBadge, DOSE, InvoiceForm, MarkDose, PatientForm, PrescriptionForm, RecordForm, doseState } from './shared.jsx'
 
 // Kurs jadvali: har bir qator kun, har bir katak bitta ukol.
 function CourseGrid({ doses, onMark }) {
@@ -22,6 +23,20 @@ function CourseGrid({ doses, onMark }) {
           : <span key={d.id} className={`dose ${tone}`} title={title}>{body}</span>
       })}</div></div>))}</div>
   )
+}
+
+const Facts = ({ items, square }) => <dl className={`facts${square ? ' square' : ''}`}>{items.map(([Icon, label, value, ok]) => <div key={label}><span aria-hidden><Icon size={16} /></span><div><dt>{label}</dt><dd>{ok !== undefined && value !== '-' && <i className={ok ? 'ok' : 'bad'} title={ok ? "Me'yorda" : "Me'yordan tashqarida"} />}{value}</dd></div></div>)}</dl>
+const within = (text, min, max) => { const n = parseFloat(String(text).replace(',', '.')); return Number.isNaN(n) ? undefined : n >= min && n <= max }
+// Har bir ko'rsatkichning oxirgi yozilgan qiymati. Me'yor: kattalar uchun tinch holatdagi oraliq.
+function vitals(records) {
+  const last = (key) => records.find((r) => r[key])?.[key] ?? ''
+  const pressure = last('pressure'), [high, low] = pressure.split('/')
+  return [
+    [Droplet, 'Qon bosimi', pressure ? `${pressure} mmHg` : '-', low ? within(high, 90, 139) && within(low, 60, 89) : undefined],
+    [HeartPulse, 'Puls', last('pulse') ? `${last('pulse')} zarba/daq` : '-', within(last('pulse'), 60, 100)],
+    [Thermometer, 'Harorat', last('temperature') ? `${last('temperature')} °C` : '-', within(last('temperature'), 36, 37.2)],
+    [Weight, 'Vazn', last('weight') ? `${last('weight')} kg` : '-'],
+  ]
 }
 
 const RecordBody = ({ r }) => (
@@ -62,17 +77,23 @@ export default function Patient() {
       const printRecord = (r) => print(<><h1>Kasallik varaqasi</h1>{who}<p>{stamp(r.createdAt)}, doktor {r.doctor}</p><h2>{r.diagnosis}{r.icd && ` (${r.icd})`}</h2><RecordBody r={r} /><p className="sign">Imzo: ____________________</p></>)
       return (
         <>
-          <Card className="profile">
-            <Avatar name={p.name} size={72} />
-            <div className="who"><h1>{p.name}</h1><p>{[p.cardNo, p.phone, p.birth && `${age(p.birth, today())} yosh`, p.gender && (p.gender === 'male' ? 'Erkak' : 'Ayol')].filter(Boolean).join(' · ')}</p>
-              <div className="tags">{p.allergies && <Badge tone="red">Allergiya: {p.allergies}</Badge>}{p.chronic && <Badge tone="amber">{p.chronic}</Badge>}{p.blood && <Badge tone="blue">{p.blood}</Badge>}{p.address && <Badge>{p.address}</Badge>}</div></div>
+          <button type="button" className="back" onClick={() => go('/patients')}><ChevronLeft size={16} aria-hidden /> Bemorlar</button>
+          <section className="card profile">
+            <svg className="banner" viewBox="0 0 330 160" preserveAspectRatio="xMidYMid slice" aria-hidden><defs><linearGradient id="b1" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#2E37A4" /><stop offset="1" stopColor="#2E37A4" stopOpacity=".08" /></linearGradient><linearGradient id="b2" x1="1" y1="0" x2="0" y2="1"><stop stopColor="#00D3C7" /><stop offset="1" stopColor="#00D3C7" stopOpacity=".08" /></linearGradient></defs><path d="M0 0H110L190 105 160 130z" fill="url(#b1)" /><path d="M215 0H300L210 160H120z" fill="url(#b2)" /></svg>
+            <Avatar name={p.name} size={118} square />
+            <div className="who"><span className="ref">#{p.cardNo}</span><h1>{p.name}</h1>{p.address && <p>{p.address}</p>}
+              <div className="tags">{p.allergies && <Badge outline tone="red">Allergiya: {p.allergies}</Badge>}{p.chronic && <Badge outline tone="amber">{p.chronic}</Badge>}</div>
+              <p className="contact"><Phone size={14} aria-hidden /> Telefon: <b>{p.phone}</b>{appointments && <><CalendarCheck size={14} aria-hidden /> Oxirgi qabul: <b>{fullDay(appointments.find((a) => a.status === 'done')?.date)}</b></>}</p></div>
             <div className="actions">
               {['reception', 'doctor', 'admin'].includes(user.role) && <Button kind="light" icon={Pencil} onClick={() => setModal({ type: 'edit' })}>Tahrirlash</Button>}
-              {['reception', 'admin'].includes(user.role) && <Button icon={CalendarPlus} onClick={() => setModal({ type: 'appointment' })}>Qabulga yozish</Button>}
               {['reception', 'cashier', 'admin'].includes(user.role) && <Button kind="light" icon={Receipt} onClick={() => setModal({ type: 'invoice' })}>Hisob ochish</Button>}
+              {['reception', 'admin'].includes(user.role) && <Button icon={CalendarPlus} onClick={() => setModal({ type: 'appointment' })}>Qabulga yozish</Button>}
               {user.role === 'doctor' && <><Button kind="light" icon={FileText} onClick={() => setModal({ type: 'record' })}>Varaqa yozish</Button><Button icon={Syringe} onClick={() => setModal({ type: 'course' })}>Ukol tayinlash</Button></>}
             </div>
-          </Card>
+          </section>
+          {user.role !== 'cashier' && <div className={records ? 'grid-about' : ''}>
+            <Card title={<><UserRound size={16} aria-hidden /> Bemor haqida</>}><Facts items={[[Cake, "Tug'ilgan sana", p.birth ? `${fullDay(p.birth)} (${age(p.birth, today())} yosh)` : '-'], [Droplet, 'Qon guruhi', p.blood || '-'], [VenusAndMars, 'Jinsi', p.gender === 'male' ? 'Erkak' : 'Ayol'], [CalendarCheck, "Ro'yxatga olingan", fullDay(p.createdAt)]]} /></Card>
+            {records && <Card title={<><BookOpen size={16} aria-hidden /> Oxirgi ko'rsatkichlar</>}><Facts square items={vitals(records)} /></Card>}</div>}
           <Tabs value={current} onChange={(k) => go(`/patients/${id}/${k}`, { replace: true })} options={tabs} />
 
           {current === 'injections' && (prescriptions.length ? <>
@@ -91,8 +112,8 @@ export default function Patient() {
               <p className="muted">{stamp(r.createdAt)}, doktor {r.doctor}{r.updatedAt && `. Tahrirlangan: ${stamp(r.updatedAt)}`}</p><RecordBody r={r} />
             </Card>)) : <Card><Empty>Kasallik varaqasi hali yozilmagan</Empty></Card>)}
 
-          {current === 'visits' && <Card>{appointments.length ? <Table head={['Sana', 'Doktor', 'Sabab', 'Holat']}>{appointments.map((a) => <tr key={a.id}><td className="nowrap">{day(a.date)}, {a.time}</td><td>{a.doctor}</td><td>{a.reason || '-'}</td><td><ApptBadge status={a.status} /></td></tr>)}</Table> : <Empty>Qabullar yo'q</Empty>}</Card>}
-          {current === 'invoices' && <Card>{invoices.length ? <Table head={['Sana', 'Xizmat', { right: 'Summa' }, { right: "To'langan" }, 'Holat']}>{invoices.map((i) => <tr key={i.id}><td className="nowrap">{day(i.createdAt)}</td><td>{i.items.map((x) => `${x.name} × ${x.qty}`).join(', ')}</td><td className="right nowrap">{money(i.total)}</td><td className="right nowrap">{money(i.paid)}</td><td><InvoiceBadge invoice={i} /></td></tr>)}</Table> : <Empty>Hisoblar yo'q</Empty>}</Card>}
+          {current === 'visits' && <Card>{appointments.length ? <Table head={['Sana va vaqt', 'Doktor', 'Sabab', 'Holat']}>{appointments.map((a) => <tr key={a.id}><td className="nowrap">{fullDay(a.date)} - {a.time}</td><td><Person name={a.doctor} sub={a.specialty} /></td><td>{a.reason || '-'}</td><td><ApptBadge status={a.status} /></td></tr>)}</Table> : <Empty>Qabullar yo'q</Empty>}</Card>}
+          {current === 'invoices' && (invoices.length ? <InvoiceRows rows={invoices} /> : <Card><Empty>Hisoblar yo'q</Empty></Card>)}
 
           {modal?.type === 'edit' && <PatientForm patient={p} onClose={close} />}
           {modal?.type === 'appointment' && <AppointmentForm patientId={p.id} onClose={close} />}

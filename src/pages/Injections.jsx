@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BellRing, Check, X } from 'lucide-react'
+import { BellRing, Check, CircleAlert, Clock, Syringe, Timer, X } from 'lucide-react'
 import { ROUTES } from '../../core/schema.js'
 import { now, today } from '../../core/time.js'
 import { useData } from '../lib/client.js'
 import { day, fullDay, hour } from '../lib/format.js'
-import { Badge, Button, Card, Empty, Loaded, PageHead, Person, Table, Tabs, useApp } from '../ui.jsx'
+import { Badge, Button, Card, Empty, Loaded, PageHead, Person, Stat, Table, Tabs, useApp } from '../ui.jsx'
 import { DayPicker } from './Appointments.jsx'
 import { DOSE, MarkDose, doseState } from './shared.jsx'
 
@@ -20,6 +20,11 @@ const DoseCard = ({ d, state, onMark }) => (
     {onMark && d.status === 'pending' && <div className="actions"><Button icon={Check} onClick={() => onMark(d, 'done')}>Qildim</Button><Button kind="light" icon={X} onClick={() => onMark(d, 'skipped')}>Qilinmadi</Button></div>}
   </article>
 )
+
+function Counts({ rows }) {
+  const time = now(), count = (state) => rows.filter((d) => doseState(d, time) === state).length
+  return <div className="stats"><Stat icon={Syringe} tone="blue" label="Jami ukollar" value={rows.length} /><Stat icon={CircleAlert} tone="red" label="Kechikkan" value={count('late')} /><Stat icon={Clock} tone="orange" label="Hozir qilinadi" value={count('due')} /><Stat icon={Timer} tone="teal" label="Bajarilgan" value={count('done')} /></div>
+}
 
 function AllowAlerts() {
   const [permission, setPermission] = useState(globalThis.Notification?.permission)
@@ -41,6 +46,7 @@ export default function Injections() {
   return (
     <>
       <PageHead title={nurse ? 'Mening ukollarim' : 'Ukollar jadvali'} sub={`${fullDay(date)}, soat ${hour(now())}`}>{nurse && <AllowAlerts />}<DayPicker value={date} onChange={setDate} /></PageHead>
+      {list.data && <Counts rows={list.data.filter((d) => scope === 'all' || !d.nurseId || d.nurseId === user.id)} />}
       <div className="toolbar">
         {nurse && <Tabs value={scope} onChange={setScope} options={[['mine', 'Menga biriktirilgan'], ['all', 'Barcha ukollar']]} />}
         <Tabs value={view} onChange={setView} options={[['list', "Navbat bo'yicha"], ['table', "Bemorlar bo'yicha"]]} />

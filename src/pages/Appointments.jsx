@@ -1,51 +1,64 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CalendarPlus, ChevronLeft, ChevronRight, Play } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Play, Plus, Search } from 'lucide-react'
+import { APPT } from '../../core/schema.js'
 import { addDays, today } from '../../core/time.js'
 import { send, useData } from '../lib/client.js'
-import { fullDay } from '../lib/format.js'
-import { Button, Card, Loaded, PageHead, Person, Table, useApp, useConfirm } from '../ui.jsx'
+import { fullDay, money } from '../lib/format.js'
+import { Button, Card, Empty, Kebab, Loaded, PageHead, Person, Table, useApp, useConfirm, usePages } from '../ui.jsx'
 import { ApptBadge, AppointmentForm, PaidBadge } from './shared.jsx'
 
 export const DayPicker = ({ value, onChange }) => (
-  <div className="day-picker"><button type="button" className="icon-btn" aria-label="Oldingi kun" onClick={() => onChange(addDays(value, -1))}><ChevronLeft size={18} /></button><input type="date" aria-label="Sana" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} /><button type="button" className="icon-btn" aria-label="Keyingi kun" onClick={() => onChange(addDays(value, 1))}><ChevronRight size={18} /></button>{value !== today() && <button type="button" className="link" onClick={() => onChange(today())}>Bugun</button>}</div>
+  <div className="day-picker"><button type="button" className="icon-btn" aria-label="Oldingi kun" onClick={() => onChange(addDays(value, -1))}><ChevronLeft size={16} /></button><input type="date" aria-label="Sana" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} /><button type="button" className="icon-btn" aria-label="Keyingi kun" onClick={() => onChange(addDays(value, 1))}><ChevronRight size={16} /></button>{value !== today() && <button type="button" className="link" onClick={() => onChange(today())}>Bugun</button>}</div>
 )
 
-export function Queue({ date, limit }) {
+export function useVisitActions() {
   const { user } = useApp()
-  const list = useData('appointments.list', { date })
   const [error, setError] = useState('')
   const [ask, dialog] = useConfirm()
   const go = useNavigate()
-  const set = async (a, status) => {
+  const open = (a) => go(`/patients/${a.patientId}/records?visit=${a.id}`)
+  const start = async (a) => {
     setError('')
-    try {
-      await send('appointments.setStatus', { id: a.id, status })
-      if (status === 'in_progress' && user.role === 'doctor') go(`/patients/${a.patientId}/records?visit=${a.id}`)
-    } catch (e) { setError(e.message) }
+    try { if (a.status === 'waiting') await send('appointments.setStatus', { id: a.id, status: 'in_progress' }); open(a) } catch (e) { setError(e.message) }
   }
-  const act = ['doctor', 'reception', 'admin'].includes(user.role)
+  const cancel = (a) => ask(`${a.patient}: soat ${a.time} dagi qabul bekor qilinsinmi?`, 'Ha, bekor qilinsin', () => send('appointments.setStatus', { id: a.id, status: 'cancelled' }))
+  const active = (a) => ['waiting', 'in_progress'].includes(a.status)
+  const menu = (a) => [['Bemor kartasi', () => go(`/patients/${a.patientId}`)], active(a) && ['doctor', 'reception', 'admin'].includes(user.role) && ['Bekor qilish', () => cancel(a), true]]
+  return { start, active, menu, node: <>{dialog}{error && <p className="form-error" role="alert">{error}</p>}</> }
+}
+
+function Rows({ rows, reset, compact }) {
+  const { user } = useApp()
+  const [shown, pager] = usePages(rows, reset)
+  const act = useVisitActions()
+  const doctor = user.role === 'doctor'
+  if (!rows.length) return <Card><Empty>Qabul topilmadi</Empty></Card>
   return (
-    <>{dialog}{error && <p className="form-error" role="alert">{error}</p>}
-      <Loaded state={list} empty="Bu kunga qabul yozilmagan">{(rows) => (
-        <Table head={['Vaqt', 'Bemor', ...(user.role === 'doctor' ? [] : ['Doktor']), 'Sabab', "To'lov", 'Holat', ...(act ? [''] : [])]}>{rows.slice(0, limit).map((a) => (
-          <tr key={a.id}><td><b>{a.time}</b></td><td><Link to={`/patients/${a.patientId}`}><Person name={a.patient} sub={a.cardNo} /></Link></td>{user.role !== 'doctor' && <td>{a.doctor}</td>}<td>{a.reason || '-'}</td><td><PaidBadge status={a.paid} /></td><td><ApptBadge status={a.status} /></td>
-            {act && <td className="right"><div className="actions">
-              {a.status === 'waiting' && user.role === 'doctor' && <Button small icon={Play} onClick={() => set(a, 'in_progress')}>Boshlash</Button>}
-              {a.status === 'in_progress' && user.role === 'doctor' && <Button small onClick={() => go(`/patients/${a.patientId}/records?visit=${a.id}`)}>Varaqa yozish</Button>}
-              {a.status === 'waiting' && user.role !== 'doctor' && <Button small kind="light" onClick={() => ask(`${a.patient}: soat ${a.time} dagi qabul bekor qilinsinmi?`, 'Ha, bekor qilinsin', () => set(a, 'cancelled'))}>Bekor qilish</Button>}
-            </div></td>}</tr>))}</Table>)}</Loaded></>
+    <>{act.node}<Card><Table head={[compact ? 'Vaqt' : 'Sana va vaqt', 'Bemor', ...(doctor ? [] : ['Doktor']), ...(compact ? [] : ['Sabab']), "To'lov", 'Holat', '']}>{shown.map((a) => (
+      <tr key={a.id}><td className="nowrap">{compact ? <b>{a.time}</b> : `${fullDay(a.date)} - ${a.time}`}</td><td><Link to={`/patients/${a.patientId}`}><Person name={a.patient} sub={a.phone} /></Link></td>{!doctor && <td><Person name={a.doctor} sub={a.specialty} /></td>}
+        {!compact && <td>{a.reason || '-'}</td>}<td><PaidBadge status={a.paid} />{doctor && a.fee > 0 && <small className="muted block">{money(a.fee)}</small>}</td><td><ApptBadge status={a.status} /></td>
+        <td className="right"><div className="actions">{doctor && act.active(a) && <Button small icon={Play} onClick={() => act.start(a)}>{a.status === 'waiting' ? 'Boshlash' : 'Davom etish'}</Button>}<Kebab items={act.menu(a)} /></div></td></tr>))}</Table></Card>{pager}</>
   )
+}
+
+export function Queue({ date, q = '', status = '', compact }) {
+  const list = useData('appointments.list', { date })
+  return <Loaded state={list} empty="Bu kunga qabul yozilmagan">{(rows) => <Rows rows={rows.filter((a) => (!status || a.status === status) && (!q || `${a.patient} ${a.phone} ${a.doctor}`.toLowerCase().includes(q.toLowerCase())))} reset={date + q + status} compact={compact} />}</Loaded>
 }
 
 export default function Appointments() {
   const { user } = useApp()
   const [date, setDate] = useState(today())
+  const [q, setQ] = useState('')
+  const [status, setStatus] = useState('')
   const [adding, setAdding] = useState(false)
   return (
     <>
-      <PageHead title="Qabullar" sub={fullDay(date)}><DayPicker value={date} onChange={setDate} />{['reception', 'admin'].includes(user.role) && <Button icon={CalendarPlus} onClick={() => setAdding(true)}>Qabulga yozish</Button>}</PageHead>
-      <Card><Queue date={date} /></Card>
+      <PageHead title="Qabullar">{['reception', 'admin'].includes(user.role) && <Button icon={Plus} onClick={() => setAdding(true)}>Yangi qabul</Button>}</PageHead>
+      <div className="toolbar line"><div className="search"><Search size={15} aria-hidden /><input aria-label="Qidirish" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Qidirish" /></div><DayPicker value={date} onChange={setDate} />
+        <select className="push" aria-label="Holat" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Barcha holatlar</option>{Object.entries(APPT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+      <Queue date={date} q={q} status={status} />
       {adding && <AppointmentForm onClose={() => setAdding(false)} />}
     </>
   )

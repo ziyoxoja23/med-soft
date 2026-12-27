@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Banknote, BriefcaseBusiness, ClipboardList, Code2, FlaskConical, Pill, Eye, EyeOff, LockKeyhole, RotateCcw, Server, Stethoscope, Syringe, UserRound } from 'lucide-react'
+import { Banknote, BriefcaseBusiness, ClipboardList, Code2, FlaskConical, Pill, Eye, EyeOff, LockKeyhole, RotateCcw, Server, Stethoscope, Syringe, UserRound, Warehouse } from 'lucide-react'
 import { DEMO, query, resetDemo } from '../lib/client.js'
 import { native } from '../lib/native.js'
 import { LanguageSelect } from '../ui.jsx'
@@ -7,7 +7,7 @@ import art from '../login.jpg'
 
 const DEMO_ROLES = [
   ['reception', 'Qabulxona', ClipboardList], ['doktor', 'Doktor', Stethoscope], ['hamshira', 'Hamshira', Syringe],
-  ['kassa', 'Kassa', Banknote], ['apteka', 'Apteka', Pill], ['laborant', 'Laboratoriya', FlaskConical], ['ceo', 'CEO', BriefcaseBusiness], ['admin', 'Admin', Code2],
+  ['kassa', 'Kassa', Banknote], ['apteka', 'Apteka', Pill], ['ombor', 'Ombor', Warehouse], ['laborant', 'Laboratoriya', FlaskConical], ['ceo', 'CEO', BriefcaseBusiness], ['admin', 'Admin', Code2],
 ]
 
 const roles = native ? DEMO_ROLES.filter(([login]) => ['doktor', 'hamshira'].includes(login)) : DEMO_ROLES

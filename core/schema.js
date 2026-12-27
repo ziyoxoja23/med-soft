@@ -73,8 +73,11 @@ export const SCHEMA = {
     patientId: 'int', wardId: 'int', bed: 'int', doctorId: 'int', reason: 'text', status: 'text',
     admittedAt: 'text', since: 'text', charges: 'json', dischargedAt: 'text', invoiceId: 'int', createdBy: 'int',
   },
-  products: { name: 'text', kind: 'text', unit: 'text', price: 'int', qty: 'int', minQty: 'int', expires: 'text', active: 'bool' },
-  stockMoves: {
+  // qty, minQty, expires: aptekadagi qoldiq. Ombordagi qoldiq lots jadvalida, har bir kirim alohida partiya.
+  products: { name: 'text', kind: 'text', unit: 'text', price: 'int', qty: 'int', minQty: 'int', expires: 'text', active: 'bool', cost: 'int', minStock: 'int' },
+  lots: { productId: 'int', qty: 'int', expires: 'text', cost: 'int', supplier: 'text', createdAt: 'text' },
+  stockMoves: { // place: store (ombor) yoki bo'sh (apteka). party: kimdan keldi yoki qaysi bo'limga ketdi
+    place: 'text', party: 'text', cost: 'int',
     productId: 'int', type: 'text', qty: 'int', left: 'int', patientId: 'int', invoiceId: 'int',
     note: 'text', createdBy: 'int', createdAt: 'text',
   },
@@ -89,19 +92,19 @@ export const INDEXES = [
   ['injections', 'patientId'], ['notifications', 'userId'], ['invoices', 'patientId'],
   ['invoices', 'status'], ['payments', 'invoiceId'], ['payments', 'createdAt'],
   ['orders', 'patientId'], ['files', 'patientId'], ['files', 'orderId'], ['orders', 'status'], ['pastHistory', 'patientId'], ['leads', 'status'],
-  ['stays', 'status'], ['stays', 'patientId'], ['stockMoves', 'createdAt'], ['stockMoves', 'invoiceId'],
+  ['stays', 'status'], ['stays', 'patientId'], ['stockMoves', 'createdAt'], ['stockMoves', 'invoiceId'], ['lots', 'productId'],
 ]
 
 export const ROLES = {
   admin: 'Admin (dasturchi)', ceo: 'CEO', reception: 'Qabulxona',
-  doctor: 'Doktor', nurse: 'Hamshira', cashier: 'Kassir', pharmacist: 'Aptekachi', lab: 'Laborant',
+  doctor: 'Doktor', nurse: 'Hamshira', cashier: 'Kassir', pharmacist: 'Aptekachi', storekeeper: 'Omborchi', lab: 'Laborant',
 }
 export const ROUTES = { im: 'Mushak ichiga', iv: 'Vena ichiga', sc: 'Teri ostiga', drip: 'Tomchilab' }
 export const METHODS = { cash: 'Naqd', card: 'Karta', click: 'Click', payme: 'Payme', transfer: "O'tkazma" }
 export const ROOMS = { doctor: 'Doktor xonasi', ward: 'Palata', other: 'Oddiy xona' }
 export const WARDS = { common: 'Umumiy', lux: 'Lyuks', intensive: 'Reanimatsiya', child: 'Bolalar', day: 'Kunduzgi' }
 export const KINDS = { drug: 'Dori', item: 'Mahsulot' }
-export const MOVES = { in: 'Kirim', out: 'Chiqim', sale: 'Bemorga berildi', return: 'Qaytdi' }
+export const MOVES = { in: 'Kirim', out: 'Chiqim', sale: 'Bemorga berildi', return: 'Qaytdi', shop: "Aptekaga o'tkazildi", place: "Bo'limga berildi", off: 'Hisobdan chiqarildi', count: 'Sanab tuzatildi' }
 export const FILES = { xray: 'Rentgen', lab: 'Tahlil natijasi', ultrasound: 'UZI', ct: 'MRT yoki KT', ecg: 'EKG', other: 'Boshqa hujjat' }
 // Yuklash mumkin bo'lgan fayllar. Brauzer faylni faqat shu tur bilan ochadi, shuning uchun ichida kod bo'lgan sahifa ishga tushmaydi.
 export const FILE_TYPES = {

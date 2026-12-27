@@ -16,6 +16,7 @@ import Injections from './Injections.jsx'
 import { InvoiceTable } from './Invoices.jsx'
 import Lab from './Lab.jsx'
 import Pharmacy from './Pharmacy.jsx'
+import Store from './Store.jsx'
 import { AppointmentForm, ApptBadge, DOSE, DateRange, InjectionWalkInForm, InvoiceForm, WalkInForm, doseState } from './shared.jsx'
 
 const CARDS = {
@@ -148,6 +149,6 @@ function Cashier() {
 
 export default function Dashboard() {
   const { user } = useApp()
-  const Page = { reception: Reception, doctor: Doctor, nurse: Injections, cashier: Cashier, pharmacist: Pharmacy, lab: Lab, ceo: Management, admin: Management }[user.role]
+  const Page = { reception: Reception, doctor: Doctor, nurse: Injections, cashier: Cashier, pharmacist: Pharmacy, storekeeper: Store, lab: Lab, ceo: Management, admin: Management }[user.role]
   return <Page />
 }

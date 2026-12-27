@@ -23,6 +23,7 @@ import Shifts from './pages/Shifts.jsx'
 import Lab from './pages/Lab.jsx'
 import Profile from './pages/Profile.jsx'
 import Pharmacy from './pages/Pharmacy.jsx'
+import Store from './pages/Store.jsx'
 
 // Kerak bo'lgandagina yuklanadigan sahifalar: ilova telefonda tezroq ochiladi.
 const later = (load, name = 'default') => lazy(() => load().then((m) => ({ default: m[name] })))
@@ -48,6 +49,7 @@ const PAGES = [
   ['/cash', Cash, ['cashier', 'ceo', 'admin']],
   ['/wards', Wards, ['reception', 'doctor', 'nurse', 'ceo', 'admin']],
   ['/pharmacy', Pharmacy, ['pharmacist', 'doctor', 'nurse', 'ceo', 'admin']],
+  ['/store', Store, ['storekeeper', 'pharmacist', 'ceo', 'admin']],
   ['/lab', Lab, ['lab', 'doctor', 'nurse', 'admin']],
   ['/clients', Clients, ['reception', 'ceo', 'admin']],
   ['/leads', Leads, ['reception', 'ceo', 'admin']],

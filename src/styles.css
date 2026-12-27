@@ -266,3 +266,5 @@ dialog.alarm { width: min(620px, calc(100vw - 24px)); padding: 22px; text-align:
 .cards td > * { max-width: 100%; } .cards td .person { min-width: 0; } .cards td .person > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 400px) { .facts { grid-template-columns: minmax(0, 1fr); } }
 .room-kinds { margin-bottom: 16px; } .room-note { margin: 14px 0 0; }
+.stock-lines { display: grid; gap: 8px; margin-top: 8px; } .stock-lines:empty { display: none; } .stock-lines li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; } .stock-lines header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; margin-bottom: 8px; } .stock-lines header .icon-btn { grid-area: 1 / 2 / 3; } .stock-lines header small { grid-area: 2 / 1; } .stock-lines li > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; } .stock-lines label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; } .stock-lines input { width: 100%; }
+.lots { margin-top: 14px; } dialog > .lots + form { padding-top: 0; }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, ArrowLeft, BedDouble, Banknote, Bell, CalendarClock, CalendarDays, CircleUserRound, ClipboardList, Contact, Database, DoorOpen, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, X } from 'lucide-react'
+import { Activity, ArrowLeft, BedDouble, Banknote, Bell, CalendarClock, CalendarDays, CircleUserRound, ClipboardList, Contact, Database, DoorOpen, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, Warehouse, X } from 'lucide-react'
 import { ROLES } from '../core/schema.js'
 import { DEMO, live, query, send, useData, useLive } from './lib/client.js'
 import { stamp } from './lib/format.js'
@@ -22,6 +22,7 @@ export const NAV = [
     ['/lab', FlaskConical, 'Laboratoriya', ['doctor', 'nurse', 'admin']],
     ['/wards', BedDouble, 'Palatalar', ['reception', 'doctor', 'nurse', 'ceo', 'admin']],
     ['/pharmacy', Pill, 'Apteka', ['doctor', 'nurse', 'ceo', 'admin']],
+    ['/store', Warehouse, 'Ombor', ['pharmacist', 'ceo', 'admin']],
   ]],
   ['Marketing', [
     ['/clients', Contact, 'Mijozlar bazasi', ['reception', 'ceo', 'admin']],
@@ -51,7 +52,8 @@ export const TABS = {
   doctor: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/tasks', ClipboardList, 'Ishlar'], ['/injections', Syringe, 'Ukollar']],
   reception: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/appointments', CalendarDays, 'Qabullar'], ['/leads', Target, 'Lidlar']],
   cashier: [['/', Banknote, 'Kassa'], ['/invoices', Receipt, 'Hisoblar'], ['/patients', UserRound, 'Bemorlar']],
-  pharmacist: [['/', Pill, 'Apteka']],
+  pharmacist: [['/', Pill, 'Apteka'], ['/store', Warehouse, 'Ombor']],
+  storekeeper: [['/', Warehouse, 'Ombor']],
   lab: [['/', FlaskConical, 'Laboratoriya']],
   ceo: [['/', LayoutDashboard, 'Bugun'], ['/invoices', Receipt, 'Hisoblar'], ['/shifts', CalendarClock, 'Smenalar'], ['/tasks', ClipboardList, 'Ishlar']],
   admin: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/injections', Syringe, 'Ukollar'], ['/tasks', ClipboardList, 'Ishlar']],

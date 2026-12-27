@@ -81,6 +81,26 @@ const COURSES = [
   [9, 4, 7, 'Pantoprazol', '40 mg', 'iv', 2, 3, 0, ['12:00', '18:00'], ''],
 ]
 
+// Ombor: [mahsulot, soni, kirim narxi, yaroqlilik (kun), yetkazib beruvchi, eng kam qoldiq]
+const STOCK = [
+  ['Seftriakson 1 g', 200, 9000, 420, 'Sinov Farm', 50], ['Seftriakson 1 g', 60, 8800, 45, 'Sinov Farm', 50], ['Ketorolak 30 mg', 150, 4200, 300, 'Sinov Farm', 40], ['Magniy sulfat 25%', 90, 2600, 510, 'Namuna Med', 30],
+  ['Natriy xlorid 0,9% 200 ml', 120, 8000, 700, 'Namuna Med', 40], ['Shprits 5 ml', 1000, 900, 900, 'Namuna Med', 300], ['Tomizgich tizimi', 25, 3500, 800, 'Namuna Med', 30], ['Bint steril', 200, 3000, 0, 'Namuna Med', 50], ["Qo'lqop, juft", 300, 1700, 0, 'Namuna Med', 100],
+]
+// Oldin ochilgan sinov bazasiga ham omborchi va ombor qoldig'i shu bilan qo'shiladi.
+export function seedDemoStore(store, auth) {
+  store.transaction(() => {
+    const day = today(), keeper = store.insert('users', { login: 'ombor', name: 'Dilshod Xoliqov', role: 'storekeeper', specialty: 'Ombor', department: '', room: '', price: 0, phone: '', passHash: auth.hash('demo123'), active: true, createdAt: now(), workDays: null })
+    for (const [name, qty, cost, life, supplier, minStock] of STOCK) {
+      const product = store.all('products', { name })[0]
+      if (!product) continue
+      const before = store.all('lots', { productId: product.id }).reduce((n, l) => n + l.qty, 0), at = `${addDays(day, -5)}T10:00:00`
+      store.insert('lots', { productId: product.id, qty, cost, supplier, expires: life ? addDays(day, life) : '', createdAt: at })
+      store.update('products', product.id, { cost, minStock })
+      store.insert('stockMoves', { productId: product.id, place: 'store', type: 'in', qty, left: before + qty, party: supplier, cost, note: '', createdBy: keeper.id, createdAt: at })
+    }
+  })
+}
+
 export function seedDemo(store, auth) {
   store.transaction(() => {
     const start = now(), day = today()
@@ -157,6 +177,7 @@ export function seedDemo(store, auth) {
       const product = store.insert('products', { name, kind, unit, price, qty, minQty, expires: life ? addDays(day, life) : '', active: true })
       store.insert('stockMoves', { productId: product.id, type: 'in', qty: qty + (product.id === 1 ? 4 : 0), left: qty + (product.id === 1 ? 4 : 0), note: 'Birinchi kirim', createdBy: 10, createdAt: `${addDays(day, -6)}T09:00:00` })
     })
+    seedDemoStore(store, auth)
     const sold = bill(2, [{ name: 'Seftriakson 1 g', price: 12000, qty: 4 }], 'pharmacy', null, start, true, 'card')
     store.insert('stockMoves', { productId: 1, type: 'sale', qty: -4, left: 84, patientId: 2, invoiceId: sold.id, note: '', createdBy: 10, createdAt: start })
 

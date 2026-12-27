@@ -47,6 +47,8 @@ export const HELLO = { uz: 'Ukol vaqti keldi. Bemor:', ru: 'Пора делат�
 const UPLOADERS = ['doctor', 'nurse', 'lab', 'reception', 'admin'] // bemorga hujjat biriktira oladiganlar
 const TASKERS = ['doctor', 'nurse', 'ceo', 'admin'] // ishlar ro'yxati bilan ishlaydiganlar
 const isMine = (u, task) => task.userId === u.id || (!task.userId && u.role === 'nurse')
+const STORE = ['storekeeper', 'pharmacist', 'admin', 'ceo'] // ombor bilan ishlaydiganlar
+const PEOPLE = ALL.filter((r) => r !== 'storekeeper') // omborchi bemorlar ro'yxatini ko'rmaydi
 const LIMITED = ['cashier', 'pharmacist', 'lab'] // tibbiy ma'lumotni ko'rmaydigan lavozimlar
 const DAY = 1440
 
@@ -228,15 +230,46 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     return stay.status === 'active' ? stay : fail('Bemor allaqachon chiqarilgan', 409)
   }
 
-  // Ombor: qoldiq faqat shu yerda o'zgaradi va har bir o'zgarish tarixga yoziladi.
+  // Apteka: qoldiq faqat shu yerda o'zgaradi va har bir o'zgarish tarixga yoziladi.
   const moveStock = (user, product, type, qty, extra = {}) => {
     const left = product.qty + qty
-    if (left < 0) fail(`${product.name}: omborda faqat ${product.qty} ${product.unit} bor`)
+    if (left < 0) fail(`${product.name}: aptekada faqat ${product.qty} ${product.unit} bor`)
     store.update('products', product.id, { qty: left })
     if (product.qty > product.minQty && left <= product.minQty) {
       notify([...byRole('pharmacist'), ...byRole('ceo')], 'stock', 'Dori tugayapti', `${product.name}: ${left} ${product.unit} qoldi`, '/pharmacy')
+      notify(byRole('storekeeper'), 'stock', 'Aptekada dori tugayapti', `${product.name}: ${left} ${product.unit} qoldi`, '/store')
     }
     return store.insert('stockMoves', { productId: product.id, type, qty, left, note: '', createdBy: user.id, createdAt: now(), ...extra })
+  }
+  // Ombor: har bir kirim alohida partiya. Muddati eng yaqin partiya birinchi ketadi.
+  const lotsOf = (id) => store.all('lots', { productId: id }).sort((a, b) => (a.expires || '9999').localeCompare(b.expires || '9999') || a.id - b.id)
+  const sumQty = (rows) => rows.reduce((n, x) => n + x.qty, 0)
+  const addLot = (u, product, qty, { expires = '', cost = 0, supplier = '', ...extra }) => {
+    store.insert('lots', { productId: product.id, qty, expires, cost, supplier, createdAt: now() })
+    if (cost) store.update('products', product.id, { cost })
+    return store.insert('stockMoves', { productId: product.id, place: 'store', type: 'in', qty, left: sumQty(lotsOf(product.id)), party: supplier, cost, note: '', createdBy: u.id, createdAt: now(), ...extra })
+  }
+  // Muddati o'tgan partiya aptekaga ham, bo'limga ham berilmaydi: uni faqat hisobdan chiqarish mumkin.
+  const takeLots = (u, product, type, qty, extra = {}) => {
+    const all = lotsOf(product.id), usable = ['shop', 'place'].includes(type) ? all.filter((l) => !l.expires || l.expires >= today()) : all
+    const before = sumQty(all), have = sumQty(usable)
+    if (have < qty) fail(have < before ? `${product.name}: omborda muddati o'tmagani ${have} ${product.unit}` : `${product.name}: omborda faqat ${have} ${product.unit} bor`)
+    const taken = []
+    for (let rest = qty, i = 0; rest > 0; i++) {
+      const lot = usable[i], n = Math.min(rest, lot.qty)
+      if (n === lot.qty) store.remove('lots', { id: lot.id }); else store.update('lots', lot.id, { qty: lot.qty - n })
+      taken.push({ ...lot, qty: n }); rest -= n
+    }
+    const left = before - qty
+    store.insert('stockMoves', { productId: product.id, place: 'store', type, qty: -qty, left, party: '', note: '', cost: Math.round(taken.reduce((n, l) => n + l.cost * l.qty, 0) / qty), createdBy: u.id, createdAt: now(), ...extra })
+    if (product.minStock && before > product.minStock && left <= product.minStock) notify([...byRole('storekeeper'), ...byRole('ceo')], 'stock', 'Omborda tugayapti', `${product.name}: ${left} ${product.unit} qoldi`, '/store')
+    return taken
+  }
+  // Qatorlar: [{ productId, qty, ... }] bitta hujjatda bitta mahsulot bir marta
+  const stockLines = (items) => {
+    if (!Array.isArray(items) || !items.length || items.length > 100) fail('Mahsulot tanlanmagan')
+    if (new Set(items.map((i) => Number(i.productId))).size !== items.length) fail('Bitta mahsulot ikki marta yozilgan')
+    return items.map((i) => ({ ...i, product: need('products', i.productId, 'Mahsulot'), qty: int(i.qty, 'Soni', { min: 1, max: 1e6 }) }))
   }
   const createVisit = (u, patient, p, day, at) => {
     const doctor = activeUser(p.doctorId, 'doctor', 'Doktor')
@@ -347,7 +380,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     }],
 
     // ---- Bemorlar ----
-    'patients.list': [ALL, (u, p) => {
+    'patients.list': [PEOPLE, (u, p) => {
       const q = str(p.q, 'Qidiruv', { max: 100 }).toLowerCase()
       const digits = q.replace(/\D/g, '')
       const lastVisit = new Map()
@@ -371,7 +404,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
         }
       })
     }],
-    'patients.get': [ALL, (u, p) => {
+    'patients.get': [PEOPLE, (u, p) => {
       const patient = need('patients', p.id, 'Bemor')
       const out = { patient: patientView(u, patient) }
       const users = nameMap('users')
@@ -919,25 +952,27 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     }, true],
 
     // ---- Apteka va ombor ----
-    'products.list': [ALL, () => store.all('products').sort((a, b) => a.name.localeCompare(b.name))],
-    'products.save': [['pharmacist', 'admin', 'ceo'], (u, p) => {
+    'products.list': [ALL, (u) => {
+      const lots = Map.groupBy(store.all('lots'), (l) => l.productId)
+      return store.all('products').sort((a, b) => a.name.localeCompare(b.name)).map(({ cost, ...x }) => ({ ...x, ...(STORE.includes(u.role) && { cost }), stock: sumQty(lots.get(x.id) ?? []) }))
+    }],
+    'products.save': [STORE, (u, p) => {
       const fields = {
         name: str(p.name, 'Nomi', { required: true, max: 120 }), kind: oneOf(p.kind, KINDS, 'Turi'), unit: str(p.unit, "O'lchov birligi", { required: true, max: 20 }),
-        price: int(p.price, 'Narx'), minQty: int(p.minQty || 0, 'Eng kam qoldiq'), expires: p.expires ? date(p.expires, 'Yaroqlilik muddati') : '', active: p.active !== false,
+        price: int(p.price, 'Narx'), minQty: int(p.minQty || 0, 'Eng kam qoldiq'), minStock: int(p.minStock || 0, 'Eng kam qoldiq'), active: p.active !== false,
       }
+      const expires = p.expires ? date(p.expires, 'Yaroqlilik muddati') : ''
       if (store.all('products').some((x) => x.id !== Number(p.id) && x.name.toLowerCase() === fields.name.toLowerCase())) fail("Bu nomli mahsulot ro'yxatda bor")
-      if (p.id) { need('products', p.id, 'Mahsulot'); return store.update('products', p.id, fields) }
-      const first = int(p.qty || 0, 'Soni')
-      const product = store.insert('products', { ...fields, qty: 0 })
-      if (first) moveStock(u, product, 'in', first)
+      if (p.id) { need('products', p.id, 'Mahsulot'); return store.update('products', p.id, { ...fields, ...(p.expires !== undefined && { expires }) }) }
+      const inShop = int(p.qty || 0, 'Soni'), inStore = int(p.stock || 0, 'Soni'), cost = int(p.cost || 0, 'Kirim narxi')
+      const product = store.insert('products', { ...fields, expires: inShop ? expires : '', qty: 0, cost })
+      if (inShop) moveStock(u, product, 'in', inShop)
+      if (inStore) addLot(u, product, inStore, { expires, cost, note: "Boshlang'ich qoldiq" })
       return store.get('products', product.id)
     }, true],
     'products.move': [['pharmacist', 'admin', 'ceo'], (u, p) => {
       const product = need('products', p.id, 'Mahsulot')
-      const type = oneOf(p.type, { in: 1, out: 1 }, 'Turi'), qty = int(p.qty, 'Soni', { min: 1, max: 1e6 })
-      const note = str(p.note, 'Sabab', { required: type === 'out' })
-      if (type === 'in' && p.expires) store.update('products', product.id, { expires: date(p.expires, 'Yaroqlilik muddati') })
-      return moveStock(u, product, type, type === 'in' ? qty : -qty, { note })
+      return moveStock(u, product, 'out', -int(p.qty, 'Soni', { min: 1, max: 1e6 }), { note: str(p.note, 'Sabab', { required: true }) })
     }, true],
     'products.sell': [['pharmacist', 'admin'], (u, p) => {
       const patient = need('patients', p.patientId, 'Bemor')
@@ -957,9 +992,53 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       for (const { product, qty } of lines) moveStock(u, product, 'sale', -qty, { patientId: patient.id, invoiceId: invoice?.id ?? null })
       return invoice
     }, true],
-    'stock.list': [['pharmacist', 'admin', 'ceo'], (u, p) => {
+    'store.list': [STORE, () => {
+      const rows = store.all('products').sort((a, b) => a.name.localeCompare(b.name)).map((x) => { const lots = lotsOf(x.id); return { ...x, lots, stock: sumQty(lots), value: lots.reduce((n, l) => n + l.qty * l.cost, 0), soonest: lots[0]?.expires ?? '' } })
+      return {
+        rows, places: store.all('wards').filter((w) => w.active).map((w) => w.name).sort((a, b) => a.localeCompare(b, 'uz', { numeric: true })),
+        suppliers: [...new Set(store.all('stockMoves', { place: 'store', type: 'in' }).map((m) => m.party).filter(Boolean))].sort(),
+      }
+    }],
+    'store.receive': [STORE, (u, p) => {
+      const supplier = str(p.supplier, 'Yetkazib beruvchi', { max: 120 }), note = str(p.note, 'Izoh')
+      for (const { product, ...i } of stockLines(p.items)) {
+        const expires = i.expires ? date(i.expires, 'Yaroqlilik muddati') : ''
+        if (expires && expires < today()) fail(`${product.name}: yaroqlilik muddati o'tgan`)
+        addLot(u, product, i.qty, { supplier, note, expires, cost: int(i.cost || 0, 'Kirim narxi') })
+      }
+      return { ok: true }
+    }, true],
+    // to: shop (aptekaga), place (bo'limga yoki xonaga), off (hisobdan chiqarish)
+    'store.issue': [STORE, (u, p) => {
+      const to = oneOf(p.to, { shop: 1, place: 1, off: 1 }, 'Turi'), lines = stockLines(p.items)
+      const party = to === 'place' ? str(p.place, "Bo'lim", { required: true, max: 120 }) : '', note = str(p.note, 'Sabab', { required: to === 'off' })
+      for (const { product, qty } of lines) {
+        const taken = takeLots(u, product, to, qty, { party, note })
+        if (to !== 'shop') continue
+        // Aptekada bitta muddat ko'rinadi: qolgan va kelganining eng yaqini.
+        const dates = [product.qty > 0 && product.expires, ...taken.map((l) => l.expires)].filter(Boolean).sort()
+        moveStock(u, store.update('products', product.id, { expires: dates[0] ?? '' }), 'in', qty, { note: 'Ombordan' })
+      }
+      if (to === 'shop') notify(byRole('pharmacist').filter((x) => x.id !== u.id), 'stock', 'Ombordan mahsulot keldi', lines.map((l) => `${l.product.name}: ${l.qty} ${l.product.unit}`).join(', ').slice(0, 300), '/pharmacy')
+      return { ok: true }
+    }, true],
+    // Sanoq: haqiqiy soni yoziladi, farqi tarixga tushadi.
+    'store.count': [STORE, (u, p) => {
+      const product = need('products', p.id, 'Mahsulot'), real = int(p.qty, 'Soni', { max: 1e6 }), note = str(p.note, 'Izoh')
+      if (p.place === 'shop') {
+        if (u.role === 'storekeeper') fail("Bu amal uchun ruxsatingiz yo'q", 403)
+        if (real !== product.qty) moveStock(u, product, 'count', real - product.qty, { note })
+        return { diff: real - product.qty }
+      }
+      const lots = lotsOf(product.id), diff = real - sumQty(lots)
+      if (diff > 0) addLot(u, product, diff, { expires: lots.at(-1)?.expires, cost: product.cost ?? 0, type: 'count', note })
+      if (diff < 0) takeLots(u, product, 'count', -diff, { note })
+      return { diff }
+    }, true],
+    'stock.list': [STORE, (u, p) => {
+      const place = p.place === 'store' || u.role === 'storekeeper' ? 'store' : null
       const users = nameMap('users'), patients = nameMap('patients'), products = new Map(store.all('products').map((x) => [x.id, x]))
-      return store.all('stockMoves', range(p).where).reverse()
+      return store.all('stockMoves', range(p).where).filter((m) => (m.place || null) === place).reverse()
         .map((m) => ({ ...m, product: products.get(m.productId).name, unit: products.get(m.productId).unit, patient: patients.get(m.patientId) ?? null, author: users.get(m.createdBy) }))
     }],
 

@@ -326,7 +326,6 @@ for (const [label, make] of Object.entries(stores)) {
     assert.equal(row(4).net, net)
     book('payroll.pay', { userId: 4, month, amount: 300000, method: 'cash' })
     assert.equal(row(4).left, net - 300000)
-    assert.equal(as('doktor')('payroll.mine', { month }).row.left, net - 300000)
     assert.equal(as('doktor')('notifications.list').items[0].title, 'Avans berildi')
     assert.throws(() => book('payroll.approve', { month }), { status: 403 })
     ceo('payroll.approve', { month })
@@ -348,13 +347,13 @@ for (const [label, make] of Object.entries(stores)) {
 
   test(`${label}: oy o'rtasida belgilangan oylik kunlarga bo'linadi`, () => {
     const { as } = setup(), month = today().slice(0, 7), days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate(), gone = Number(today().slice(8))
-    assert.equal(as('reception')('payroll.mine', { month }).row.gross, days - gone <= 5 ? 3200000 : Math.round((3200000 * gone) / days))
+    assert.equal(as('ceo')('payroll.list', { month }).rows.find((r) => r.name === 'Malika Yusupova').gross, days - gone <= 5 ? 3200000 : Math.round((3200000 * gone) / days))
     assert.throws(() => as('ceo')('finance.month', { month: '2099-01' }))
   })
 
   test(`${label}: hamshira oyligi smena va ukol soniga qarab`, () => {
     const { store, as } = setup()
-    const month = today().slice(0, 7), row = () => as('hamshira')('payroll.mine', { month }).row
+    const month = today().slice(0, 7), row = () => as('ceo')('payroll.list', { month }).rows.find((r) => r.name === 'Gulnora Aliyeva')
     const part = (key) => row().parts.find((x) => x.key === key).base, days = part('perShift'), doses = part('perDose')
     assert.equal(days, Number(today().slice(8)))
     as('ceo')('attendance.set', { userId: 7, date: today(), here: false })

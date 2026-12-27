@@ -12,7 +12,7 @@ import { Badge, Card, Empty, Kebab, Loaded, PageHead, Person, Table, Tabs, useAp
 import { ApptBadge, DateRange } from './shared.jsx'
 import { invoiceNo } from './Invoices.jsx'
 
-const HUES = { blue: '#2E37A4', green: '#27AE60', amber: '#E2B93B', red: '#EF1E1E' }
+const HUES = { blue: 'var(--primary)', green: '#27AE60', amber: '#E2B93B', red: '#EF1E1E' }
 const TONES = ['blue', 'green', 'amber', 'red']
 const Change = ({ value, good = 1 }) => value === null ? <small className="muted">Oldingi davr bilan solishtirib bo'lmaydi</small>
   : <small className={value * good >= 0 ? 'rise' : 'fall'}>{value >= 0 ? <TrendingUp size={13} aria-hidden /> : <TrendingDown size={13} aria-hidden />} <b>{value > 0 ? '+' : ''}{value}%</b> <span>oldingi davrga nisbatan</span></small>

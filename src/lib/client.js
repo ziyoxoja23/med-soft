@@ -51,7 +51,7 @@ export async function readFile(id) {
 }
 // ElevenLabs ovozi (mp3). Server ulanmagan bo'lsa null, u holda qurilmaning o'z ovozi o'qiydi.
 export async function voiceClip(params) {
-  if (demo) return null
+  if (demo) return demo.voice(params)
   try {
     const response = await fetch('api/voice.clip', { method: 'POST', signal: AbortSignal.timeout(6000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params) })
     return response.status === 200 ? await response.arrayBuffer() : null
@@ -105,6 +105,8 @@ export function useBus(event, handler) {
   }, [event])
 }
 
+const sameList = (a, b) => { const [x, y] = [a, b].map((k) => { const [name, args] = JSON.parse(k); return args && 'q' in args && JSON.stringify([name, { ...args, q: '' }]) }); return !!x && x === y }
+
 // Ma'lumotni o'qiydi va u o'zgarganda (shu oynada, boshqa oynada yoki serverda) yangilab turadi.
 // background: oyna yig'ilgan bo'lsa ham so'rab turadi (ukol eslatmasi uchun).
 export function useData(action, params = {}, every = 10e3, background = false) {
@@ -136,6 +138,8 @@ export function useData(action, params = {}, every = 10e3, background = false) {
   }, [load, every, background])
   useBus('change', load)
   if (state.key === key) return { ...state, reload: load }
+  // Qidiruv so'zi yozilayotganda oldingi ro'yxat yangisi kelguncha joyida turadi, sahifa miltillamaydi.
+  if (state.data !== undefined && sameList(state.key, key)) return { ...state, reload: load }
   const known = recent.get(key)
   return { data: known && Date.now() - known.at < 30e3 ? known.data : undefined, error: null, reload: load }
 }

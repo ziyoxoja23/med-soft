@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#2E37A4</color>
+    <color name="primary">#2E6FF3</color>
     <color name="danger">#CF1717</color>
     <color name="dark">#FFFFFF</color>
-    <color name="cream">#F5F6F8</color>
-    <color name="lavender">#EEEFFB</color>
-    <color name="ink">#0A1B39</color>
-    <color name="muted">#5F6B7D</color>
+    <color name="cream">#F0F4FC</color>
+    <color name="lavender">#E9F0FF</color>
+    <color name="ink">#33384B</color>
+    <color name="muted">#66727F</color>
     <style name="App" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorPrimary">@color/primary</item>
         <item name="android:colorAccent">@color/primary</item>
         <item name="android:statusBarColor">@color/dark</item>
-        <item name="android:navigationBarColor">@color/dark</item>
+        <item name="android:navigationBarColor">@color/primary</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowBackground">@color/dark</item>
     </style>

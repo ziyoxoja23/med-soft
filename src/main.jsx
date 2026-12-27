@@ -1,13 +1,16 @@
 import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import '@fontsource-variable/inter'
+import './fonts.css'
 import './styles.css'
 import './phone.css'
 import { EMBEDDED, query, useBus, useData } from './lib/client.js'
 import { lang, loadLang, onLang } from './lib/i18n.js'
 import { native } from './lib/native.js'
 import { App } from './ui.jsx'
+import { FrameRouter } from './lib/router.jsx'
+import { Guard } from './Guard.jsx'
 import Layout from './Layout.jsx'
 import Login from './pages/Login.jsx'
 import Connect from './pages/Connect.jsx'
@@ -23,7 +26,16 @@ import Pharmacy from './pages/Pharmacy.jsx'
 import Store from './pages/Store.jsx'
 
 // Kerak bo'lgandagina yuklanadigan sahifalar: ilova telefonda tezroq ochiladi.
-const later = (load, name = 'default') => lazy(() => load().then((m) => ({ default: m[name] })))
+// Birinchi sahifa chiqqach qolganlari ham bo'sh paytda olib qo'yiladi, shunda bo'limlar kutmasdan ochiladi.
+const waiting = new Set()
+const later = (load, name = 'default') => {
+  let ready = null // olib qo'yilgan sahifa shu zahoti chiziladi, "yuklanmoqda" ko'rinishi chiqmaydi
+  const get = () => load().then((m) => ({ default: (ready = m[name]) })), Slow = lazy(get)
+  waiting.add(get)
+  return function Later() { const [Page] = useState(() => ready ?? Slow); return <Page /> }
+}
+const idle = globalThis.requestIdleCallback ?? ((run) => setTimeout(run, 300))
+const ahead = () => { const [load] = waiting; if (!load) return; waiting.delete(load); load().catch(() => {}).then(() => idle(ahead)) }
 const Patient = later(() => import('./pages/Patient.jsx'))
 const Doctors = later(() => import('./pages/Doctors.jsx')), Doctor = later(() => import('./pages/Doctors.jsx'), 'Doctor')
 const Wards = later(() => import('./pages/Wards.jsx'))
@@ -32,7 +44,7 @@ const Clients = later(() => import('./pages/Clients.jsx'))
 const Dmed = later(() => import('./pages/Dmed.jsx'))
 const Cash = later(() => import('./pages/Cash.jsx'))
 const Invoices = later(() => import('./pages/Invoices.jsx')), Invoice = later(() => import('./pages/Invoices.jsx'), 'Invoice')
-const Finance = later(() => import('./pages/Finance.jsx')), MyPay = later(() => import('./pages/Finance.jsx'), 'MyPay')
+const Finance = later(() => import('./pages/Finance.jsx'))
 const Reports = later(() => import('./pages/Reports.jsx'))
 const Settings = later(() => import('./pages/Manage.jsx'), 'Settings')
 const Audit = later(() => import('./pages/Developer.jsx'), 'Audit'), Database = later(() => import('./pages/Developer.jsx'), 'Database'), System = later(() => import('./pages/Developer.jsx'), 'System')
@@ -46,7 +58,6 @@ const PAGES = [
   ['/invoices/:id', Invoice, ['cashier', 'accountant', 'reception', 'ceo', 'admin']],
   ['/finance/:tab?', Finance, ['accountant', 'ceo', 'admin']],
   ['/reports/:tab?', Reports, ['accountant', 'ceo', 'admin']],
-  ['/my-pay', MyPay, ['reception', 'doctor', 'nurse', 'manager', 'cashier', 'accountant', 'pharmacist', 'storekeeper', 'lab']],
   ['/doctors', Doctors, ['ceo', 'admin']],
   ['/doctors/:id', Doctor, ['reception', 'ceo', 'admin']],
   ['/cash', Cash, ['cashier', 'accountant', 'ceo', 'admin']],
@@ -67,6 +78,7 @@ const PAGES = [
 
 function Main({ user, setUser }) {
   const settings = useData('settings.get', {}, 60e3), photos = useData('staff.photos', {}, 120e3)
+  useEffect(() => { const wait = setTimeout(() => idle(ahead), 1200); return () => clearTimeout(wait) }, [])
   return (
     <App.Provider value={{ user, setUser, settings: settings.data ?? {}, photos: photos.data }}>
       <Routes>
@@ -88,13 +100,20 @@ function Root() {
   const [user, setUser] = useState(undefined)
   const [language, setLanguage] = useState(lang())
   useEffect(() => onLang(setLanguage), [])
-  useEffect(() => { query('auth.me').then(setUser, () => setUser(null)) }, [])
+  // Aloqa bir zum uzilsa, xodim tizimdan chiqib ketmaydi: server javob bermaguncha qayta so'raladi.
+  const [offline, setOffline] = useState(false)
+  useEffect(() => {
+    let timer
+    const ask = () => query('auth.me').then((me) => { setOffline(false); setUser(me) }, (e) => { if (e.status === 401) return setUser(null); setOffline(true); timer = setTimeout(ask, 3000) })
+    ask()
+    return () => clearTimeout(timer)
+  }, [])
   useBus('signedout', () => { native?.signOut(); setUser(null) })
   if (CONNECT) return <Connect key={language} lost={CONNECT === 'lost'} />
-  if (user === undefined) return null
+  if (user === undefined) return offline ? <div className="empty" role="status"><p>Server bilan aloqa yo'q, qayta ulanmoqda</p></div> : null
   return user ? <Main key={`${user.id}-${language}`} user={user} setUser={setUser} /> : <Login key={language} onLogin={setUser} />
 }
 
-const Router = EMBEDDED ? MemoryRouter : HashRouter
+const Router = EMBEDDED ? FrameRouter : HashRouter
 await loadLang()
-createRoot(document.getElementById('root')).render(<StrictMode><Router><Root /></Router></StrictMode>)
+createRoot(document.getElementById('root')).render(<StrictMode><Guard><Router><Root /></Router></Guard></StrictMode>)

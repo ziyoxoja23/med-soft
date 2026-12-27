@@ -6,6 +6,7 @@ import android.webkit.CookieManager;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /** Klinika serveri tayyorlagan ElevenLabs ovozlari. Oldindan olinadi, shuning uchun internet uzilsa ham ism o'qiladi. */
 final class Voice {
@@ -39,9 +41,26 @@ final class Voice {
     }
 
     static void fetchLater(Context c) {
-        if (!Store.online(c)) return;
+        if (!Store.online(c)) { new Thread(() -> samples(c)).start(); return; }
         String cookie = CookieManager.getInstance().getCookie(Store.server(c));
         new Thread(() -> fetch(c, cookie == null ? "" : cookie)).start();
+    }
+
+    /** Sinov rejimi: sinov bemorlarining tayyor ovozlari ilovaning ichida turadi. */
+    static synchronized void samples(Context c) {
+        if (!Store.plan(c).optBoolean("rings")) return;
+        sample(c, "salom-" + Store.plan(c).optString("lang", "uz"), hello(c));
+        for (Dose d : Store.doses(c)) sample(c, d.patient.toLowerCase(Locale.ROOT).replace(' ', '-'), name(c, d));
+    }
+
+    private static void sample(Context c, String name, File file) {
+        if (file.exists()) return;
+        file.getParentFile().mkdirs();
+        File draft = new File(file.getPath() + ".tmp");
+        try (InputStream in = c.getAssets().open("www/voice/" + name + ".mp3")) {
+            try (FileOutputStream out = new FileOutputStream(draft)) { out.write(Sync.bytes(in)); }
+            draft.renameTo(file);
+        } catch (IOException none) { draft.delete(); }
     }
 
     /** Asosiy oqimdan chaqirilmaydi. Yetishmayotgan ovozlarni oladi. */

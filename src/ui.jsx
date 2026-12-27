@@ -23,7 +23,7 @@ export const Avatar = ({ name, size = 36, square }) => {
   return <span className={`avatar ${tint(name)}${square ? ' square' : ''}`} style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden>{photo ? <img src={photo} alt="" width={size} height={size} /> : initials(name)}</span>
 }
 // Bemor va doktor sahifasi tepasidagi rangli yo'l-yo'l bezak
-export const Banner = () => <svg className="banner" viewBox="0 0 330 160" preserveAspectRatio="xMidYMid slice" aria-hidden><defs><linearGradient id="b1" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#2E37A4" /><stop offset="1" stopColor="#2E37A4" stopOpacity=".08" /></linearGradient><linearGradient id="b2" x1="1" y1="0" x2="0" y2="1"><stop stopColor="#00D3C7" /><stop offset="1" stopColor="#00D3C7" stopOpacity=".08" /></linearGradient></defs><path d="M0 0H110L190 105 160 130z" fill="url(#b1)" /><path d="M215 0H300L210 160H120z" fill="url(#b2)" /></svg>
+export const Banner = () => <svg className="banner" viewBox="0 0 330 160" preserveAspectRatio="xMidYMid slice" aria-hidden><defs><linearGradient id="b1" x1="0" y1="0" x2="1" y2="1"><stop stopColor="var(--primary)" /><stop offset="1" stopColor="var(--primary)" stopOpacity=".08" /></linearGradient><linearGradient id="b2" x1="1" y1="0" x2="0" y2="1"><stop stopColor="#00D3C7" /><stop offset="1" stopColor="#00D3C7" stopOpacity=".08" /></linearGradient></defs><path d="M0 0H110L190 105 160 130z" fill="url(#b1)" /><path d="M215 0H300L210 160H120z" fill="url(#b2)" /></svg>
 export const Person = ({ name, sub }) => <span className="person"><Avatar name={name} /><span><b>{name}</b>{sub && <small>{sub}</small>}</span></span>
 // Telefonda sahifa nomi yuqori to'q qatorda turadi, uni Layout chizadi.
 let barTitle = ''
@@ -44,10 +44,9 @@ export const Card = ({ title, action, children, className = '' }) => (
 export const Stat = ({ icon: Icon, label, value, note, tone = 'blue' }) => (
   <div className={`card stat ${tone}`}><span className={`stat-icon ${tone}`}><Icon size={19} aria-hidden /></span><div><p>{label}</p><strong>{value}</strong>{note && <small>{note}</small>}</div></div>
 )
-const COLORS = { blue: '#2E37A4', orange: '#E04F16', cyan: '#06AED4', teal: '#0E9384' }
+const COLORS = { blue: 'var(--primary)', orange: '#E04F16', cyan: '#06AED4', teal: '#0E9384' }
 export const TrendCard = ({ icon: Icon, label, value, change, series, tone = 'blue', good = 1 }) => (
   <div className={`card trend ${tone}`}>
-    <svg className="deco" viewBox="0 0 120 124" aria-hidden><path d="M0 0H62L108 124H0z" opacity=".5" /><path d="M0 0H40L62 70 0 96z" opacity=".5" /></svg>
     <div className="trend-top"><span className={`stat-icon round ${tone}`}><Icon size={20} aria-hidden /></span>
       <div>{change !== null && <span className={`pill ${change * good >= 0 ? 'up' : 'down'}`}>{change > 0 ? '+' : ''}{change}%</span>}<small>oxirgi 7 kunda</small></div></div>
     <p>{label}</p><div className="trend-value"><strong>{value}</strong><Spark series={series} color={COLORS[tone]} kind={{ blue: 'accent', orange: 'area', cyan: 'bars', teal: 'area' }[tone]} /></div>

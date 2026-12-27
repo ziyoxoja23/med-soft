@@ -3,7 +3,9 @@ import { createMemoryStore } from '../../core/memory-store.js'
 import { seedDemo, seedDemoFinance, seedDemoManager, seedDemoPhotos, seedDemoStore } from '../../core/seed.js'
 
 const KEY = 'med-soft-demo-v6'
-const TOKEN = 'med-soft-demo-token'
+// Telefon ko'rinishidagi sahifada har bir telefon o'z lavozimi bilan ochiladi: <iframe name="med-hamshira">.
+const AS = globalThis.name?.startsWith('med-') ? globalThis.name.slice(4) : ''
+const TOKEN = `med-soft-demo-token${AS && `-${AS}`}`
 let fallback = null // localStorage yopiq bo'lsa, baza sahifa xotirasida turadi
 
 const persist = {
@@ -36,11 +38,23 @@ let token = null
 // sessionStorage: har bir oynada boshqa lavozim bilan kirib, tizimni birga sinash mumkin. Mobil ilovada esa yopilganda ham kirgan holda qoladi.
 let sessions = null
 try { sessions = globalThis.MedApp ? localStorage : sessionStorage } catch { /* yo'q */ }
-try { token = sessions.getItem(TOKEN) } catch { /* yo'q */ }
+// claude.ai ichida oyna yopilib ochilsa ham oxirgi lavozim esda qoladi.
+const KEEP = import.meta.env.VITE_EMBEDDED === '1'
+try { token = sessions.getItem(TOKEN) ?? (KEEP ? localStorage.getItem(TOKEN) : null) } catch { /* yo'q */ }
 const setToken = (value) => {
   token = value
   try { value ? sessions.setItem(TOKEN, value) : sessions.removeItem(TOKEN) } catch { /* yo'q */ }
+  if (KEEP) try { value ? localStorage.setItem(TOKEN, value) : localStorage.removeItem(TOKEN) } catch { /* yo'q */ }
 }
+// Sinov bemorlarining ismi va eslatma iboralari ElevenLabs'da oldindan tayyorlangan (public/voice). Yangi bemorni qurilmaning o'z ovozi o'qiydi.
+export async function voice(params) {
+  const { text } = api.call(token, 'voice.text', params), name = params.hello ? `salom-${params.hello}` : text.toLowerCase().replaceAll(' ', '-')
+  try {
+    const response = await fetch(`voice/${encodeURIComponent(name)}.mp3`)
+    return response.ok && /audio|octet/.test(response.headers.get('content-type') ?? 'audio') ? await response.arrayBuffer() : null
+  } catch { return null }
+}
+if (AS && !token) try { if (!sessions.getItem(`${TOKEN}-in`)) { sessions.setItem(`${TOKEN}-in`, '1'); setToken(api.login(AS, 'demo123').token) } } catch { /* o'zi kiradi */ }
 export function start(onChange) {
   addEventListener('storage', (e) => { if (e.key === KEY) { store.invalidate(); onChange() } })
   const tick = () => { if (api.tick()) onChange() }

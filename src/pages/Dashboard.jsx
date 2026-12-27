@@ -19,6 +19,7 @@ import Pharmacy from './Pharmacy.jsx'
 import Store from './Store.jsx'
 import Finance from './Finance.jsx'
 import { DoctorToday, NurseToday } from './Today.jsx'
+import { Sections, sectionsOf } from './Sections.jsx'
 import { AppointmentForm, ApptBadge, DOSE, DateRange, InjectionWalkInForm, InvoiceForm, WEEK, WalkInForm, doseState } from './shared.jsx'
 
 const CARDS = {
@@ -74,17 +75,18 @@ function Management() {
   return (
     <>
       <PageHead title="Bosh sahifa"><DateRange value={range} onChange={setRange} />{admin && <Button icon={Plus} onClick={() => setAdding({})}>Yangi qabul</Button>}</PageHead>
+      {!full && <Sections items={sectionsOf(user.role)} />}
       <Trends />
       <Loaded state={state}>{(s) => <>
         <div className="grid-main"><div>
           <Card title="Qabullar statistikasi">
-            <div className="boxes">{[['Jami qabullar', s.visits + s.cancelled, '#2E37A4'], ['Bekor qilingan', s.cancelled, '#EF1E1E'], ['Kutilmoqda', s.status.waiting + s.status.in_progress, '#DD2590'], ['Yakunlangan', s.status.done, '#0E9384']].map(([label, value, color]) => <div key={label}><p><i style={{ background: color }} />{label}</p><b>{num(value)}</b></div>)}</div>
+            <div className="boxes">{[['Jami qabullar', s.visits + s.cancelled, 'var(--primary)'], ['Bekor qilingan', s.cancelled, '#EF1E1E'], ['Kutilmoqda', s.status.waiting + s.status.in_progress, '#DD2590'], ['Yakunlangan', s.status.done, '#0E9384']].map(([label, value, color]) => <div key={label}><p><i style={{ background: color }} />{label}</p><b>{num(value)}</b></div>)}</div>
             <Bars data={s.daily} series={VISITS} stacked /></Card>
           {full && <Card title="Faol doktorlar" action={<More to="/doctors" />}><div className="popular">{s.doctors.filter((d) => d.active).sort((a, b) => b.visits - a.visits).slice(0, 3).map((d) => <Link key={d.id} to={`/doctors/${d.id}`}><Avatar name={d.name} size={52} square /><span><b>{d.name}</b><small>{d.specialty}</small><em>{num(d.visits)} qabul</em></span></Link>)}</div></Card>}</div>
           {full && <CalendarCard />}</div>
         <div className="grid-2"><Card title="Kirim va chiqim" action={<Tabs value={view} onChange={setView} options={[['chart', 'Grafik'], ['table', 'Jadval']]} />}>
-          <div className="boxes">{[['Kirim', s.income, '#2E37A4'], ['Chiqim', s.expense, '#E04F16'], ['Sof foyda', s.profit, '#27AE60'], ['Bemorlar qarzi', s.debt, '#EF1E1E']].map(([label, value, color]) => <div key={label}><p><i style={{ background: color }} />{label}</p><b className="nowrap" title={money(value)}>{short(value)}</b></div>)}</div>
-          {view === 'chart' ? <Bars data={s.daily} isMoney series={[{ key: 'income', label: 'Kirim', color: '#2E37A4' }, { key: 'expense', label: 'Chiqim', color: '#E04F16' }]} /> : <div className="scroll-y flat"><Table head={['Kun', { right: 'Kirim' }, { right: 'Chiqim' }, { right: 'Farq' }]}>{[...s.daily].reverse().map((d) => <tr key={d.date}><td>{day(d.date)}</td><td className="right">{money(d.income)}</td><td className="right">{money(d.expense)}</td><td className="right">{money(d.income - d.expense)}</td></tr>)}</Table></div>}</Card>
+          <div className="boxes">{[['Kirim', s.income, 'var(--primary)'], ['Chiqim', s.expense, '#E04F16'], ['Sof foyda', s.profit, '#27AE60'], ['Bemorlar qarzi', s.debt, '#EF1E1E']].map(([label, value, color]) => <div key={label}><p><i style={{ background: color }} />{label}</p><b className="nowrap" title={money(value)}>{short(value)}</b></div>)}</div>
+          {view === 'chart' ? <Bars data={s.daily} isMoney series={[{ key: 'income', label: 'Kirim', color: 'var(--primary)' }, { key: 'expense', label: 'Chiqim', color: '#E04F16' }]} /> : <div className="scroll-y flat"><Table head={['Kun', { right: 'Kirim' }, { right: 'Chiqim' }, { right: 'Farq' }]}>{[...s.daily].reverse().map((d) => <tr key={d.date}><td>{day(d.date)}</td><td className="right">{money(d.income)}</td><td className="right">{money(d.expense)}</td><td className="right">{money(d.income - d.expense)}</td></tr>)}</Table></div>}</Card>
           <Card title="Doktorlar bo'yicha tushum" action={<More to="/reports/income">Hisobot</More>}><ul className="people">{s.doctors.slice(0, 6).map((d) => <li key={d.id}><Link to={`/doctors/${d.id}`}><Person name={d.name} sub={`${d.visits} ta qabul`} /></Link><b className="nowrap">{money(d.income)}</b></li>)}</ul></Card></div>
         <div className="grid-3">
           {full && <Card title="Eng faol 3 yo'nalish"><Donut label="Jami qabul" items={s.departments.slice(0, 3).map((d, i) => ({ label: d.name, value: d.visits, color: ['#6B73D1', '#6EA8F7', '#A54BA9'][i] }))} /></Card>}
@@ -117,7 +119,7 @@ function Doctor() {
           <div><h3>{next.reason || 'Umumiy qabul'}</h3><p><CalendarDays size={14} aria-hidden /> {fullDay(next.date)} <Clock size={14} aria-hidden /> {next.time}</p></div>
           <dl><div><dt>Xona</dt><dd>{user.room || '-'}</dd></div><div><dt>Qabul narxi</dt><dd>{next.fee ? money(next.fee) : 'bepul'}</dd></div></dl>
           <div className="actions"><Button icon={Play} onClick={() => act.start(next)}>{next.status === 'waiting' ? 'Qabulni boshlash' : 'Qabulni davom ettirish'}</Button><Link className="btn light" to={`/patients/${next.patientId}`}><UserRound size={16} aria-hidden />Bemor kartasi</Link></div></> : <Empty>Bugun kutayotgan bemor yo'q</Empty>}</Card>
-        <Card title="Qabullar">{stats && <Bars data={stats.daily} series={[{ key: 'all', label: 'Jami qabullar', color: '#2E37A4' }]} line={{ key: 'done', label: 'Yakunlangan', color: '#27AE60' }} />}</Card></div>
+        <Card title="Qabullar">{stats && <Bars data={stats.daily} series={[{ key: 'all', label: 'Jami qabullar', color: 'var(--primary)' }]} line={{ key: 'done', label: 'Yakunlangan', color: '#27AE60' }} />}</Card></div>
       {stats && <div className="mini-stats">{TOTALS.map(([key, label, Icon, tone]) => <div key={key} className="card"><span className={`stat-icon ${tone}`}><Icon size={17} aria-hidden /></span><p>{label}</p><b>{num(stats.totals[key])}</b></div>)}</div>}
       <TodayQueue />
       <MyShift />

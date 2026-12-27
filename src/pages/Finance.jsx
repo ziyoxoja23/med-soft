@@ -32,7 +32,7 @@ function Overview({ month }) {
         <Line minus label="Boshqa chiqimlar" value={r.other} />
         <Line total label="Sof foyda" value={r.profit} /></dl>
         <p className="muted small-note">Oylik hali berilmagan bo'lsa ham shu oy xarajatiga kiradi.</p></Card>
-      <Card title="Oylar bo'yicha"><Bars isMoney height={250} data={r.months.slice(Math.max(0, Math.min(3, r.months.findIndex((m) => m.income || m.expense)))).map((m) => ({ ...m, date: `${m.month}-01` }))} tick={(d) => monthName(d.date).slice(0, 3)} name={(d) => title(d.month)} series={[{ key: 'income', label: 'Tushum', color: '#2E37A4' }, { key: 'expense', label: 'Xarajat', color: '#E04F16' }]} /></Card>
+      <Card title="Oylar bo'yicha"><Bars isMoney height={250} data={r.months.slice(Math.max(0, Math.min(3, r.months.findIndex((m) => m.income || m.expense)))).map((m) => ({ ...m, date: `${m.month}-01` }))} tick={(d) => monthName(d.date).slice(0, 3)} name={(d) => title(d.month)} series={[{ key: 'income', label: 'Tushum', color: 'var(--primary)' }, { key: 'expense', label: 'Xarajat', color: '#E04F16' }]} /></Card>
     </div>
     <div className="grid-3">
       <Card title="Tushum qayerdan keldi"><Shares rows={r.sources} names={INCOMES} empty="Bu oyda tushum yo'q" /></Card>
@@ -179,12 +179,4 @@ export default function Finance() {
   const current = Object.hasOwn(TABS, tab ?? '') ? tab : 'overview', [label, Section, monthly, title = label] = TABS[current]
   return <><PageHead title={title}>{monthly && <MonthPicker value={month} onChange={setMonth} />}</PageHead>
     <Tabs sub value={current} onChange={(k) => go(k === 'overview' ? '/finance' : `/finance/${k}`)} options={Object.entries(TABS).map(([k, [label]]) => [k, label])} /><Section month={month} /></>
-}
-
-// Har bir xodim faqat o'zinikini ko'radi.
-export function MyPay() {
-  const [month, setMonth] = useState(today().slice(0, 7))
-  const state = useData('payroll.mine', { month })
-  return <><PageHead title="Mening oyligim"><MonthPicker value={month} onChange={setMonth} /></PageHead>
-    <Loaded state={state}>{(d) => (d.row ? <div className="my-pay"><section className="card pay-hero"><small>{d.approved ? "Qo'lga tegadi" : "Hozirgacha hisoblandi"}</small><strong>{money(d.row.net)}</strong><PayBadge r={d.row} />{!d.approved && <p className="muted">Oy tugaguncha summa o'zgarib boradi</p>}</section><Card title="Qanday hisoblandi"><PayLines row={d.row} taxes={d.taxes} /></Card></div> : <Card><Empty>Bu oyda siz uchun oylik hisoblanmagan</Empty></Card>)}</Loaded></>
 }

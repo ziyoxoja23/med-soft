@@ -22,6 +22,7 @@ import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -69,7 +70,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         web.setFitsSystemWindows(true);
-        web.setBackgroundColor(getColor(R.color.cream));
+        web.setBackgroundColor(getColor(R.color.dark));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -105,6 +106,12 @@ public final class MainActivity extends Activity {
     }
 
     private final class Pages extends WebViewClient {
+        /** Xotira yetmay brauzer qismi o'chib qolsa, ilova yopilmaydi: oyna o'sha joyidan qayta ochiladi. */
+        @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view == web) recreate();
+            return true;
+        }
+
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
             if (INSIDE.equals(uri.getHost()) || uri.toString().startsWith(Store.online(MainActivity.this) ? Store.server(MainActivity.this) : LOCAL)) return false;

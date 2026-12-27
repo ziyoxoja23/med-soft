@@ -7,6 +7,7 @@ import { stamp } from './lib/format.js'
 import { NativeSync, native } from './lib/native.js'
 import { t } from './lib/i18n.js'
 import { Alarm } from './Alarm.jsx'
+import { Guard } from './Guard.jsx'
 import { onMarked } from './lib/mark.js'
 import { Avatar, Form, LanguageSelect, Modal, Tile, useApp, useBarTitle, usePhone } from './ui.jsx'
 
@@ -18,7 +19,6 @@ const SETTINGS_TABS = [['/settings', "Klinika ma'lumotlari"], ['/settings/rooms'
 export const NAV = [
   ['Asosiy menyu', [
     ['/', LayoutDashboard, 'Bosh sahifa', null, 'blue'],
-    ['/my-pay', HandCoins, 'Mening oyligim', ['reception', 'doctor', 'nurse', 'manager', 'cashier', 'accountant', 'pharmacist', 'storekeeper', 'lab'], 'green'],
   ]],
   ['Klinika', [
     ['/doctors', Stethoscope, 'Doktorlar', ['ceo', 'admin'], 'teal'],
@@ -56,8 +56,8 @@ export const NAV = [
 // Telefonda pastda turadigan bo'limlar. Qolganlari Profil sahifasida.
 export const MOBILE = ['nurse', 'doctor'] // mobil ilova shular uchun
 export const TABS = {
-  nurse: [['/', BellRing, 'Eslatma'], ['/patients', UserRound, 'Bemorlar']],
-  doctor: [['/', BellRing, 'Eslatma'], ['/patients', UserRound, 'Bemorlar']],
+  nurse: [['/', BellRing, 'Eslatma'], ['/patients', UserRound, 'Bemorlar'], ['/tasks', ClipboardList, 'Ishlar']],
+  doctor: [['/', BellRing, 'Eslatma'], ['/patients', UserRound, 'Bemorlar'], ['/tasks', ClipboardList, 'Ishlar']],
   manager: [['/', ClipboardList, 'Ishlar'], ['/patients', UserRound, 'Bemorlar'], ['/leads', Target, 'Lidlar']],
   reception: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/appointments', CalendarDays, 'Qabullar'], ['/leads', Target, 'Lidlar']],
   cashier: [['/', Banknote, 'Kassa'], ['/invoices', Receipt, 'Hisoblar'], ['/patients', UserRound, 'Bemorlar']],
@@ -230,11 +230,12 @@ export default function Layout() {
       </aside>
       <button type="button" className="scrim" aria-label="Menyuni yopish" onClick={() => setMenu(false)} />
       <div className="main">
-        <header className={`topbar${root ? ' root' : ''}`}>
+        <header className={`topbar${root ? ' root' : ''}${pathname === '/' ? ' home' : ''}`}>
           <button type="button" className="icon-btn burger" onClick={() => setMenu(true)} aria-label="Menyu"><Menu size={18} /></button>
           {!root && <button type="button" className="bar-back" aria-label="Orqaga" onClick={() => (history.state?.idx === 0 ? go('/') : go(-1))}><ChevronLeft size={27} /></button>}
+          {pathname === '/' && <Link to="/profile" className="hello"><Avatar name={user.name} size={48} /><span><small>Xush kelibsiz</small><b>{user.name}</b></span></Link>}
           <span className="bar-title" aria-hidden>{title}</span>
-          {allowed('/patients') && !tabs.some(([to]) => to === '/patients') && <Link to="/patients" className="bar-search" aria-label="Bemorni qidirish"><Search size={21} /></Link>}
+          {allowed('/patients') && pathname !== '/patients' && <Link to="/patients" className="bar-search" aria-label="Bemorni qidirish"><Search size={21} /></Link>}
           {allowed('/patients') ? <form className="search" onSubmit={(e) => { e.preventDefault(); go(`/patients?q=${encodeURIComponent(q)}`) }}><Search size={15} aria-hidden /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Bemorni qidirish" aria-label="Bemorni qidirish" /><kbd>⌘ K</kbd></form> : <span className="push" />}
           {SHORTCUT[user.role] && (([to, Icon, label]) => <Link className="btn gradient" to={to}><Icon size={15} aria-hidden />{label}</Link>)(SHORTCUT[user.role])}
           <LanguageSelect />
@@ -247,7 +248,7 @@ export default function Layout() {
         {DEMO && <p className="demo-bar"><b>Sinov rejimi</b> <span>Ma'lumotlar faqat shu brauzerda turadi. Haqiqiy bemor ma'lumotini kiritmang.</span> <button type="button" className="link" onClick={logout}>Boshqa lavozimga o'tish</button></p>}
         {lost && <p className="offline" role="status">Jonli aloqa uzildi, qayta ulanmoqda. Ma'lumotlar sekinroq yangilanadi</p>}
         {native ? <NativeSync /> : user.role === 'nurse' && <Alarm />}
-        <main><Outlet /></main>
+        <main key={pathname.split('/')[1]}><Guard at={pathname}><Outlet /></Guard></main>
         <Undo />
         <nav className="tabbar" aria-label="Asosiy bo'limlar">{tabs.map(([to, Icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon size={21} aria-hidden /><span>{label}</span></NavLink>)}<NavLink to="/profile">{MOBILE.includes(user.role) ? <><Settings size={21} aria-hidden /><span>Sozlamalar</span></> : <><CircleUserRound size={21} aria-hidden /><span>Profil</span></>}</NavLink></nav>
         <footer>{new Date().getFullYear()} © <b>Med Soft</b>, barcha huquqlar himoyalangan</footer>

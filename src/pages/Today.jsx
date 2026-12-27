@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { BedDouble, BellRing, Check, ChevronDown, ClipboardList, PartyPopper, Play, Plus, Syringe, TriangleAlert, UserRound, X } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { BedDouble, BellRing, Check, ClipboardList, Clock, PartyPopper, Play, Plus, Syringe, TriangleAlert, UserRound } from 'lucide-react'
 import { ROUTES } from '../../core/schema.js'
 import { addMinutes, diffMinutes, now, today } from '../../core/time.js'
 import { useData } from '../lib/client.js'
 import { hour } from '../lib/format.js'
 import { markDone, markTask } from '../lib/mark.js'
 import { native, useAlertsReady } from '../lib/native.js'
-import { Badge, Button, Loaded, Modal, PageHead, Tile, useApp } from '../ui.jsx'
+import { Avatar, Badge, Button, Kebab, Loaded, Modal, PageHead, Tile, useApp } from '../ui.jsx'
+import { Sections, sectionsOf } from './Sections.jsx'
 import { useVisitActions } from './Appointments.jsx'
 import { TaskForm } from './Tasks.jsx'
 import { InjectionWalkInForm, MarkDose, PaidBadge } from './shared.jsx'
 
 const SOON = 30, LATE = 15 // daqiqa
+const SHOWN = 4 // navbatda birdaniga ko'rinadigan eslatmalar
 const away = (m) => (m < 60 ? `${m} daqiqadan keyin` : m % 60 ? `${Math.floor(m / 60)} soat ${m % 60} daqiqadan keyin` : `${m / 60} soatdan keyin`)
 const behind = (m) => (m < 60 ? `${m} daqiqa kechikdi` : `${Math.floor(m / 60)} soat kechikdi`)
 
@@ -30,46 +32,27 @@ function status(item, time) {
   return left < -LATE ? ['late', behind(-left)] : left <= 0 ? ['due', 'Hozir'] : [left <= SOON ? 'due' : 'later', away(left)]
 }
 
-function Actions({ item, tone, act }) {
-  const { raw, kind } = item
-  const card = item.patientId && <Link className="btn light" to={`/patients/${item.patientId}${kind === 'dose' ? '/injections' : ''}`}><UserRound size={18} aria-hidden />Bemor kartasi</Link>
-  if (kind === 'visit') return <div className="do"><Button icon={Play} onClick={() => act.visits.start(raw)}>{raw.status === 'waiting' ? 'Qabulni boshlash' : 'Qabulni davom ettirish'}</Button><div>{card}</div></div>
-  if (kind === 'task') return <div className="do"><Button icon={Check} onClick={() => markTask(raw)}>Bajarildi</Button>{card && <div>{card}</div>}</div>
+function useItem(item, tone, act) {
+  const go = useNavigate(), { raw, kind } = item
+  const card = item.patientId && ['Bemor kartasi', () => go(`/patients/${item.patientId}${kind === 'dose' ? '/injections' : ''}`)]
+  if (kind === 'visit') return { icon: Play, label: raw.status === 'waiting' ? 'Qabulni boshlash' : 'Qabulni davom ettirish', run: () => act.visits.start(raw), menu: [card] }
+  if (kind === 'task') return { icon: Check, label: 'Bajarildi', run: () => markTask(raw), menu: [card] }
   // Vaqtiga hali ancha bor ukolda "Qildim" avval so'raydi.
-  return <div className="do">{tone === 'later' ? <Button kind="light" icon={Check} onClick={() => act.ask(raw, 'done')}>Oldinroq qildim</Button> : <Button icon={Check} onClick={() => markDone(raw)}>Qildim</Button>}<div><Button kind="light" icon={X} onClick={() => act.ask(raw, 'skipped')}>Qilinmadi</Button>{card}</div></div>
+  return { icon: Check, label: tone === 'later' ? 'Oldinroq qildim' : 'Qildim', run: () => (tone === 'later' ? act.ask(raw, 'done') : markDone(raw)), menu: [['Qilinmadi', () => act.ask(raw, 'skipped')], card] }
 }
 
-const Facts = ({ item }) => <>
-  {item.hint && <p>{item.hint}{item.note && <>. {item.note}</>}</p>}
-  {(item.place || item.allergies) && <div className="tags">{item.place && <Badge tone="blue"><BedDouble size={14} aria-hidden /> {item.place}</Badge>}{item.allergies && <Badge tone="red">Allergiya: {item.allergies}</Badge>}</div>}
-  {item.kind === 'visit' && item.raw.paid !== 'paid' && <div className="tags"><PaidBadge status={item.raw.paid} /></div>}
-</>
-
-function Dial({ item, time, tone }) {
-  const Icon = ICONS[item.kind], left = Math.max(0, Math.min(60, diffMinutes(item.at, time)))
-  const share = tone === 'later' || left > 0 ? 1 - left / 60 : 1
-  return <span className="dial" aria-hidden><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" /><circle cx="32" cy="32" r="28" pathLength="100" strokeDasharray={`${share * 100} 100`} /></svg><Icon size={24} /></span>
-}
-
-function Next({ item, time, act, more }) {
-  const [tone, label] = status(item, time)
+// Bitta eslatma: hozir qilinadigani ko'k kartada, navbatdagisi oq kartada chiqadi.
+function Item({ as: Box = 'li', item, time, act }) {
+  const [tone, label] = status(item, time), Icon = ICONS[item.kind]
+  const { icon, label: name, run, menu } = useItem(item, tone, act)
   return (
-    <section className={`upnext ${tone}`} key={item.key} aria-label="Keyingi ish">
-      <header><Dial item={item} time={time} tone={tone} /><div><b>{label}</b>{!item.untimed && <span>{hour(item.at)}</span>}</div></header>
-      <h2>{item.title}</h2>{item.text && <p className="what">{item.text}</p>}
-      <Facts item={item} /><Actions item={item} tone={tone} act={act} />
-      {more > 0 && <small>{`Yana ${more} ta ish kutmoqda`}</small>}
-    </section>
-  )
-}
-
-function Row({ item, time, act }) {
-  const [open, setOpen] = useState(false), [tone, label] = status(item, time)
-  return (
-    <li className={`${tone}${open ? ' open' : ''}`}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><time>{item.untimed ? <ClipboardList size={20} aria-hidden /> : hour(item.at)}</time><span><b>{item.title}</b><small>{tone === 'later' && item.text ? item.text : label}</small></span>{item.allergies && !open && <TriangleAlert size={17} aria-label="Allergiyasi bor" />}<ChevronDown size={20} aria-hidden /></button>
-      {open && <div className="more">{item.text && <p className="what">{item.text}</p>}<Facts item={item} /><Actions item={item} tone={tone} act={act} /></div>}
-    </li>
+    <Box className={tone}>
+      <header>{item.kind === 'task' ? <span className="avatar" aria-hidden><Icon size={21} /></span> : <Avatar name={item.title} size={44} />}
+        <div><h3>{item.title}</h3>{item.text && <p className="what">{item.text}</p>}{item.hint && <p>{item.hint}{item.note && <>. {item.note}</>}</p>}</div><Kebab items={menu} /></header>
+      {(item.allergies || (item.kind === 'visit' && item.raw.paid !== 'paid')) && <div className="tags">{item.allergies && <Badge tone="red"><TriangleAlert size={14} aria-hidden /> Allergiya: {item.allergies}</Badge>}{item.kind === 'visit' && <PaidBadge status={item.raw.paid} />}</div>}
+      <p className="at">{!item.untimed && <span><Clock size={18} aria-hidden /><b>{hour(item.at)}</b></span>}<span className="state">{label}</span>{item.place && <span><BedDouble size={18} aria-hidden />{item.place}</span>}</p>
+      <Button icon={icon} onClick={run}>{name}</Button>
+    </Box>
   )
 }
 
@@ -82,25 +65,27 @@ function Permission() {
 function Screen({ all, done, sub, extra, quiet }) {
   const { user } = useApp()
   const visits = useVisitActions()
-  const [mark, setMark] = useState(null), [sheet, setSheet] = useState('')
+  const [mark, setMark] = useState(null), [sheet, setSheet] = useState(''), [full, setFull] = useState(false)
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 10e3); return () => clearInterval(t) }, [])
   const time = now(), act = { visits, ask: (dose, state) => setMark({ dose, status: state }) }
   // Avval hozir qilinadigani, keyin eskidan qolgani, keyin kutilayotgani.
   const old = addMinutes(time, -12 * 60), rank = (i) => { const [tone] = status(i, time); return tone === 'later' ? 2 : i.at < old ? 1 : 0 }
   const items = [...all].sort((a, b) => rank(a) - rank(b) || (a.kind === 'visit' && b.kind === 'visit' ? (a.raw.status === 'waiting') - (b.raw.status === 'waiting') : 0) || a.at.localeCompare(b.at))
-  const [first, ...rest] = items, total = items.length + done.length, waiting = rest.filter((i) => status(i, time)[0] !== 'later').length
+  // Hozir qilinadigan ish bo'lmasa, ko'k kartada eng yaqin eslatma turadi.
+  const due = items.filter((i) => status(i, time)[0] !== 'later'), near = due.length ? due : items.slice(0, 1), rest = items.slice(near.length), total = items.length + done.length
+  const sections = [user.role === 'nurse' && ['/injections', Syringe, 'Ukollar'], ...sectionsOf(user.role)].filter(Boolean)
   return (
     <>
-      <PageHead title="Eslatma" sub={sub} />
-      {total > 0 && <div className="day-line"><span>{`Bugun ${total} tadan ${done.length} tasi bajarildi`}</span><progress max={total} value={done.length} aria-label="Bugungi ishlar" /></div>}
+      <PageHead title="Eslatma" />
       <Permission />{visits.node}
-      {first ? <Next key={first.key} item={first} time={time} act={act} more={waiting} /> : <section className="upnext empty"><PartyPopper size={40} aria-hidden /><h2>Hammasi bajarilgan</h2><p>{quiet ?? "Yangi ish chiqsa, shu yerda ko'rinadi"}</p></section>}
+      <div className="head-row"><h2>Eslatmalar{due.length > 1 && <i>{due.length}</i>}</h2><button type="button" className="link" onClick={() => setSheet(user.role === 'nurse' ? 'menu' : 'task')}><Plus size={18} aria-hidden />Qo'shish</button></div>
+      {near.length ? <div className="upnext">{near.map((i) => <Item key={i.key} as="article" item={i} time={time} act={act} />)}</div> : <section className="all-done"><PartyPopper size={40} aria-hidden /><h2>Hammasi bajarilgan</h2><p>{quiet ?? "Yangi ish chiqsa, shu yerda ko'rinadi"}</p></section>}
+      {(total > 0 || sub) && <div className="day-line"><span>{[sub, total > 0 && `Bugun ${total} tadan ${done.length} tasi bajarildi`].filter(Boolean).map((x) => <b key={x}>{x}</b>)}</span>{total > 0 && <progress max={total} value={done.length} aria-label="Bugungi ishlar" />}</div>}
       {extra}
-      {rest.length > 0 && <><h2 className="section">Navbatda</h2><ul className="lineup">{rest.map((i) => <Row key={i.key} item={i} time={time} act={act} />)}</ul></>}
+      <Sections items={sections} />
+      {rest.length > 0 && <><div className="head-row"><h2>Navbatda</h2>{rest.length > SHOWN && <button type="button" className="link" onClick={() => setFull(!full)}>{full ? 'Kamroq' : 'Barchasi'}</button>}</div><ul className="lineup">{(full ? rest : rest.slice(0, SHOWN)).map((i) => <Item key={i.key} item={i} time={time} act={act} />)}</ul></>}
       {done.length > 0 && <details className="finished"><summary>{`Bajarilgan: ${done.length}`}</summary><ul>{done.map((i) => <li key={i.key}><Check size={18} aria-hidden /><span><b>{i.title}</b><small>{i.text}</small></span><time>{hour(i.raw.doneAt ?? i.at)}</time></li>)}</ul></details>}
-      {user.role === 'nurse' && <Link className="link all" to="/injections">Boshqa kunlar jadvali</Link>}
-      <button type="button" className="fab" aria-label="Qo'shish" onClick={() => setSheet(user.role === 'nurse' ? 'menu' : 'task')}><Plus size={28} aria-hidden /></button>
       {sheet === 'menu' && <Modal title="Nima qo'shamiz?" onClose={() => setSheet('')}><div className="adds"><button type="button" onClick={() => setSheet('walkin')}><Tile icon={Syringe} tone="purple" size={23} big /><span><b>Ukolga keldi</b><small>Ko'chadan kelgan bemorga ukol</small></span></button><button type="button" onClick={() => setSheet('task')}><Tile icon={ClipboardList} tone="green" size={23} big /><span><b>Eslatma qo'shish</b><small>O'zim uchun ish va vaqti</small></span></button></div></Modal>}
       {sheet === 'walkin' && <InjectionWalkInForm onClose={() => setSheet('')} />}
       {sheet === 'task' && <TaskForm onClose={() => setSheet('')} />}

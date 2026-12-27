@@ -107,7 +107,6 @@ export function financeActions({ store, tools }) {
 
     // ---- Oylik ----
     'payroll.list': [FINANCE, (u, p) => payroll(monthOf(p.month))],
-    'payroll.mine': [Object.keys(tools.ROLES), (u, p) => { const { rows, ...rest } = payroll(monthOf(p.month), u.id); return { ...rest, total: undefined, row: rows[0] ?? null } }],
     'payroll.rates': [['ceo'], (u, p) => {
       const user = need('users', p.userId, 'Xodim')
       store.update('users', user.id, { salary: int(p.salary || 0, 'Oylik'), share: int(p.share || 0, 'Foiz', { max: 100 }), shareOrders: int(p.shareOrders || 0, 'Foiz', { max: 100 }), perShift: int(p.perShift || 0, 'Smena haqi'), perDose: int(p.perDose || 0, 'Ukol haqi') })
@@ -124,7 +123,7 @@ export function financeActions({ store, tools }) {
       const { approved, rows } = payroll(month, user.id)
       if (approved && amount > (rows[0]?.left ?? 0)) fail("Summa qolgan oylikdan ko'p")
       const row = spend(u, { category: 'Oylik', amount, method: oneOf(p.method, METHODS, "To'lov turi"), note: str(p.note, 'Izoh', { max: 200 }) || (approved ? '' : 'Avans'), userId: user.id, month })
-      notify([user], 'money', approved ? 'Oylik berildi' : 'Avans berildi', `${amount} so'm`, '/my-pay')
+      notify([user], 'money', approved ? 'Oylik berildi' : 'Avans berildi', `${amount} so'm`)
       return row
     }, true],
     'payroll.approve': [['ceo'], (u, p) => {

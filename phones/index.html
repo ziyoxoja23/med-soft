@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Med Soft ilova</title>
+<meta name="claude:search" content="Med Soft mobil ilovasining sinov ko'rinishi: kompyuterda ikkita telefon yonma-yon, birida hamshira, birida doktor. Hospital nurse and doctor mobile app preview in two phone frames: injection reminders, queue, patients and tasks. Blue and white, rounded cards. Sample data only.">
+<style>
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; min-height: 100vh; font: 16px/1.5 system-ui, sans-serif; color: #33384b; background: #e9f0ff; }
+main { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 64px; padding: 26px 16px 32px; }
+figure { margin: 0; display: grid; justify-items: center; gap: 14px; }
+figcaption { font-size: 19px; font-weight: 700; }
+.phone { width: 398px; max-width: 100%; height: clamp(600px, calc(100vh - 116px), 852px); padding: 10px; border-radius: 52px; background: #1d2233; box-shadow: 0 30px 60px rgb(30 60 130 / 26%); }
+iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 42px; background: #fff; }
+nav { display: none; }
+@media (max-width: 860px) {
+  body { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-height: 0; background: #fff; }
+  nav { display: flex; gap: 6px; padding: 8px 16px; }
+  nav button { flex: 1; min-height: 44px; border: 0; border-radius: 22px; background: #e9f0ff; color: #1f5bd8; font: inherit; font-weight: 600; }
+  nav button[aria-pressed='true'] { background: #2e6ff3; color: #fff; }
+  main { display: block; padding: 0; }
+  figure { display: none; height: 100%; } figure.on { display: block; } figcaption { display: none; }
+  .phone { width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; } iframe { border-radius: 0; }
+}
+</style>
+</head>
+<body>
+<nav aria-label="Telefonlar"><button type="button" aria-pressed="true">Hamshira</button><button type="button" aria-pressed="false">Doktor</button></nav>
+<main>
+<figure class="on"><figcaption>Hamshira telefoni</figcaption><div class="phone"><iframe name="med-hamshira" title="Hamshira telefoni" src="app.html" allow="autoplay"></iframe></div></figure>
+<figure><figcaption>Doktor telefoni</figcaption><div class="phone"><iframe name="med-doktor" title="Doktor telefoni" src="app.html" allow="autoplay"></iframe></div></figure>
+</main>
+<script>
+const buttons = [...document.querySelectorAll('nav button')], phones = [...document.querySelectorAll('figure')]
+buttons.forEach((button, i) => button.addEventListener('click', () => { buttons.forEach((b, n) => b.setAttribute('aria-pressed', n === i)); phones.forEach((p, n) => p.classList.toggle('on', n === i)) }))
+</script>
+</body>
+</html>

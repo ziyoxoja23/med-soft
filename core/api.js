@@ -117,7 +117,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     phone: str(p.phone, 'Telefon', { required: true, max: 30 }),
     address: str(p.address, 'Manzil'), blood: str(p.blood, 'Qon guruhi', { max: 10 }),
     allergies: str(p.allergies, 'Allergiya'), chronic: str(p.chronic, 'Surunkali kasalliklar'),
-    pinfl: !p.pinfl || /^\d{14}$/.test(String(p.pinfl).trim()) ? String(p.pinfl ?? '').trim() : fail("JShShIR 14 ta raqamdan iborat bo'lsin"),
+    pinfl: !p.pinfl || /^\d{14}$/.test(String(p.pinfl).trim()) ? String(p.pinfl ?? '').trim() : fail("JShShIR 14 ta raqamdan iborat. Bilmasangiz, bo'sh qoldiring"),
   })
   const patientView = (user, p) => (LIMITED.includes(user.role)
     ? { id: p.id, cardNo: p.cardNo, name: p.name, phone: p.phone, ...(user.role === 'pharmacist' && { allergies: p.allergies }) }
@@ -849,7 +849,6 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     }],
     'dhp.bundle': [['admin'], (u, p) => {
       const record = need('records', p.id, 'Varaqa'), patient = store.get('patients', record.patientId)
-      if (!patient.pinfl && !p.preview) fail('Bemorning JShShIR raqami kiritilmagan')
       const day = record.createdAt.slice(0, 10), same = (r) => r.doctorId === record.doctorId && r.createdAt.slice(0, 10) === day
       return visitBundle({
         patient, record, doctor: store.get('users', record.doctorId).name, uuid: () => crypto.randomUUID(),

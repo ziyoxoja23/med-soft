@@ -517,7 +517,9 @@ for (const [label, make] of Object.entries(stores)) {
     const { store, api, as } = setup()
     const admin = as('admin'), record = store.all('records', { patientId: 1 })[0]
     admin('patients.update', { ...store.get('patients', 1), pinfl: '' })
-    assert.throws(() => admin('dhp.bundle', { id: record.id }), /JShShIR/)
+    const bare = admin('dhp.bundle', { id: record.id }).entry[0] // JShShIR majburiy emas
+    assert.deepEqual([bare.resource.identifier.length, bare.resource.identifier[0].value, bare.request.ifNoneExist], [1, undefined, undefined])
+    assert.equal(bare.resource.identifier[0]._value.extension[0].valueCode, 'unknown')
     assert.throws(() => as('ceo')('dhp.bundle', { id: record.id }), { status: 403 })
     assert.throws(() => admin('patients.update', { ...store.get('patients', 1), pinfl: '123' }), /14/)
     admin('patients.update', { ...store.get('patients', 1), pinfl: '10000000000000' })

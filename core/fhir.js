@@ -14,11 +14,12 @@ export function visitBundle({ patient, record, doctor, courses, orders, uuid }) 
     return { reference: fullUrl }
   }
   const subject = add('Patient', 'uz-core-patient', {
-    identifier: [{ use: 'official', type: concept('http://terminology.hl7.org/CodeSystem/v2-0203', 'NI'), system: 'https://dhp.uz/fhir/core/sid/pid/uz/ni', value: patient.pinfl }],
+    // JShShIR bo'lmasa, UZ Core qoidasi bo'yicha qiymat o'ylab topilmaydi, "noma'lum" deb belgilanadi.
+    identifier: [!patient.pinfl ? { use: 'temp', _value: { extension: [{ url: 'http://hl7.org/fhir/StructureDefinition/data-absent-reason', valueCode: 'unknown' }] } } : { use: 'official', type: concept('http://terminology.hl7.org/CodeSystem/v2-0203', 'NI'), system: 'https://dhp.uz/fhir/core/sid/pid/uz/ni', value: patient.pinfl }],
     active: true, name: [{ use: 'official', text: patient.name }], gender: patient.gender, ...(patient.birth && { birthDate: patient.birth }),
-    // Takror yuborilganda yangi bemor ochilmasin
   })
-  entry[0].request.ifNoneExist = `identifier=https://dhp.uz/fhir/core/sid/pid/uz/ni|${patient.pinfl}`
+  // Takror yuborilganda yangi bemor ochilmasin
+  if (patient.pinfl) entry[0].request.ifNoneExist = `identifier=https://dhp.uz/fhir/core/sid/pid/uz/ni|${patient.pinfl}`
   const encounter = add('Encounter', 'uz-core-encounter', {
     status: 'completed', class: [concept('http://terminology.hl7.org/CodeSystem/v3-ActCode', 'AMB')], type: [concept(TERMS + 'encounter-type-cs', 'mserv-0001-00003', 'Konsultativ')],
     subject, participant: [{ type: [concept('http://terminology.hl7.org/CodeSystem/v3-ParticipationType', 'ATND')], actor: { display: doctor } }],

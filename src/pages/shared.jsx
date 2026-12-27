@@ -44,7 +44,7 @@ export function PatientForm({ patient, onClose, onSaved }) {
     { name: 'address', label: 'Manzil', span: 'full' },
     allergyField(),
     { name: 'chronic', label: 'Surunkali kasalliklar' },
-    { name: 'pinfl', label: 'JShShIR (PINFL)', placeholder: '14 ta raqam', span: 'full', hint: "Pasportdagi shaxsiy raqam. DMED ga ma'lumot yuborish uchun kerak" },
+    { name: 'pinfl', label: 'JShShIR (PINFL)', placeholder: '14 ta raqam', span: 'full', hint: "Majburiy emas, bilmasangiz bo'sh qoldiring" },
   ]
   return <Modal title={patient ? "Bemor ma'lumotlari" : 'Yangi bemor'} onClose={onClose}><Form fields={fields} initial={patient} onCancel={onClose}
     onSubmit={async (v) => { const row = await send(patient ? 'patients.update' : 'patients.create', { ...v, id: patient?.id }); onClose(); onSaved?.(row) }} /></Modal>

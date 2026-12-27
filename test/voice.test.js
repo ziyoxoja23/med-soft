@@ -35,8 +35,18 @@ test('ovoz: kalit yo\'q yoki xizmat rad etsa null, qayta-qayta so\'ralmaydi', as
   const voice = createVoice({ dir: '/yoq', key: 'k', call: async () => { calls++; return reply(402, JSON.stringify({ detail: { message: 'pullik reja kerak' } })) } })
   assert.equal(await voice.clip('A', 'uz'), null)
   assert.equal(await voice.clip('B', 'uz'), null)
-  assert.equal(calls, 1)
+  assert.equal(calls, 2) // asosiy va zaxira ovoz, keyin tanaffus
   assert.match(voice.status().error, /402: pullik reja kerak/)
+})
+
+test('ovoz: bepul tarifda zaxira ovoz o\'qiydi', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ovoz-')), used = []
+  t.after(() => rmSync(dir, { recursive: true }))
+  const voice = createVoice({ dir, key: 'k', voice: 'V1', call: async (url) => { const who = url.match(/speech\/(\w+)/)[1]; used.push(who); return who === 'V1' ? reply(402, '{}') : reply(200, sound) } })
+  assert.deepEqual(readFileSync(await voice.clip('A', 'uz')), sound)
+  assert.ok(await voice.clip('A', 'uz')); assert.ok(await voice.clip('B', 'uz'))
+  assert.deepEqual(used, ['V1', 'EXAVITQu4vr4xnSDxMaL', 'EXAVITQu4vr4xnSDxMaL'])
+  assert.deepEqual(voice.status(), { ready: true, error: '', spare: true })
 })
 
 test('ovoz: faqat hamshira va faqat bazadagi ism', async (t) => {

@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { CalendarPlus, Check, FileText, Pencil, Printer, Receipt, Syringe, X } from 'lucide-react'
+import { ROUTES } from '../../core/schema.js'
+import { today } from '../../core/time.js'
+import { send, useData } from '../lib/client.js'
+import { age, day, fullDay, hour, money, stamp } from '../lib/format.js'
+import { Avatar, Badge, Button, Card, Empty, Form, Loaded, Modal, Table, Tabs, useApp, usePrint } from '../ui.jsx'
+import { AppointmentForm, ApptBadge, DOSE, InvoiceBadge, InvoiceForm, MarkDose, PatientForm, PrescriptionForm, RecordForm, doseState } from './shared.jsx'
+
+// Kurs jadvali: har bir qator kun, har bir katak bitta ukol.
+function CourseGrid({ doses, onMark }) {
+  const days = Object.entries(Object.groupBy(doses, (d) => d.dueAt.slice(0, 10)))
+  return (
+    <div className="course-grid">{days.map(([date, list]) => (
+      <div key={date} className={date === today() ? 'today' : ''}><b>{day(date)}</b><div>{list.map((d) => {
+        const [tone, label] = DOSE[doseState(d)]
+        const title = [label, d.doneAt && stamp(d.doneAt), d.doneByName, d.note].filter(Boolean).join(', ')
+        const body = <>{d.status === 'done' ? <Check size={14} aria-hidden /> : d.status === 'pending' ? null : <X size={14} aria-hidden />}{hour(d.dueAt)}<span className="sr">{label}</span></>
+        return onMark && d.status === 'pending' && date <= today()
+          ? <button key={d.id} type="button" className={`dose ${tone}`} title={title} onClick={() => onMark(d)}>{body}</button>
+          : <span key={d.id} className={`dose ${tone}`} title={title}>{body}</span>
+      })}</div></div>))}</div>
+  )
+}
+
+const RecordBody = ({ r }) => (
+  <dl className="record">
+    <div><dt>Shikoyat</dt><dd>{r.complaint}</dd></div>
+    <div className="vitals">{[['Bosim', r.pressure], ['Harorat', r.temperature && `${r.temperature} °C`], ['Puls', r.pulse], ['Vazn', r.weight && `${r.weight} kg`]].filter(([, v]) => v).map(([k, v]) => <span key={k}><small>{k}</small><b>{v}</b></span>)}</div>
+    {r.treatment && <div><dt>Davolash va tavsiyalar</dt><dd>{r.treatment}</dd></div>}
+    {r.notes && <div><dt>Izoh</dt><dd>{r.notes}</dd></div>}
+  </dl>
+)
+
+export default function Patient() {
+  const { id, tab } = useParams()
+  const { user } = useApp()
+  const [search, setSearch] = useSearchParams()
+  const state = useData('patients.get', { id: Number(id) })
+  const [modal, setModal] = useState(null)
+  const [print, sheet] = usePrint()
+  const go = useNavigate()
+  const visit = Number(search.get('visit')) || null
+  useEffect(() => { if (visit && user.role === 'doctor') setModal({ type: 'record', appointmentId: visit }) }, [visit])
+  const close = () => { setModal(null); if (visit) setSearch({}, { replace: true }) }
+
+  return (
+    <Loaded state={state}>{({ patient: p, records, prescriptions, injections, appointments, invoices }) => {
+      const tabs = [
+        prescriptions && ['injections', 'Ukol jadvali', prescriptions.filter((c) => c.status === 'active').length],
+        records && ['records', 'Kasallik varaqalari', records.length],
+        appointments && ['visits', 'Qabullar', appointments.length],
+        invoices && ['invoices', 'Hisoblar', invoices.length],
+      ].filter(Boolean)
+      const current = tabs.some(([k]) => k === tab) ? tab : user.role === 'doctor' ? 'records' : tabs[0]?.[0]
+      const dosesOf = (c) => injections.filter((d) => d.prescriptionId === c.id)
+      const who = <p><b>{p.name}</b>, {p.cardNo}{p.birth && `, ${fullDay(p.birth)}`}</p>
+      const printCourses = () => print(<><h1>Ukol olish jadvali</h1>{who}{p.allergies && <p>Allergiya: <b>{p.allergies}</b></p>}
+        {prescriptions.filter((c) => c.status !== 'cancelled').map((c) => <section key={c.id}><h2>{c.drug}, {c.dose} ({ROUTES[c.route]})</h2><p>Doktor: {c.doctor}{c.note && `. ${c.note}`}</p>
+          <table><thead><tr><th>Sana</th><th>Vaqt</th><th>Holat</th><th>Hamshira</th></tr></thead><tbody>{dosesOf(c).map((d) => <tr key={d.id}><td>{day(d.dueAt)}</td><td>{hour(d.dueAt)}</td><td>{d.status === 'pending' ? '' : DOSE[d.status][1]}</td><td>{d.doneByName}</td></tr>)}</tbody></table></section>)}</>)
+      const printRecord = (r) => print(<><h1>Kasallik varaqasi</h1>{who}<p>{stamp(r.createdAt)}, doktor {r.doctor}</p><h2>{r.diagnosis}{r.icd && ` (${r.icd})`}</h2><RecordBody r={r} /><p className="sign">Imzo: ____________________</p></>)
+      return (
+        <>
+          <Card className="profile">
+            <Avatar name={p.name} size={72} />
+            <div className="who"><h1>{p.name}</h1><p>{[p.cardNo, p.phone, p.birth && `${age(p.birth, today())} yosh`, p.gender && (p.gender === 'male' ? 'Erkak' : 'Ayol')].filter(Boolean).join(' · ')}</p>
+              <div className="tags">{p.allergies && <Badge tone="red">Allergiya: {p.allergies}</Badge>}{p.chronic && <Badge tone="amber">{p.chronic}</Badge>}{p.blood && <Badge tone="blue">{p.blood}</Badge>}{p.address && <Badge>{p.address}</Badge>}</div></div>
+            <div className="actions">
+              {['reception', 'doctor', 'admin'].includes(user.role) && <Button kind="light" icon={Pencil} onClick={() => setModal({ type: 'edit' })}>Tahrirlash</Button>}
+              {['reception', 'admin'].includes(user.role) && <Button icon={CalendarPlus} onClick={() => setModal({ type: 'appointment' })}>Qabulga yozish</Button>}
+              {['reception', 'cashier', 'admin'].includes(user.role) && <Button kind="light" icon={Receipt} onClick={() => setModal({ type: 'invoice' })}>Hisob ochish</Button>}
+              {user.role === 'doctor' && <><Button kind="light" icon={FileText} onClick={() => setModal({ type: 'record' })}>Varaqa yozish</Button><Button icon={Syringe} onClick={() => setModal({ type: 'course' })}>Ukol tayinlash</Button></>}
+            </div>
+          </Card>
+          <Tabs value={current} onChange={(k) => go(`/patients/${id}/${k}`, { replace: true })} options={tabs} />
+
+          {current === 'injections' && (prescriptions.length ? <>
+            <div className="right-row"><Button kind="light" small icon={Printer} onClick={printCourses}>Jadvalni chop etish</Button></div>
+            {prescriptions.map((c) => { const doses = dosesOf(c), done = doses.filter((d) => d.status === 'done').length; return (
+              <Card key={c.id} className="course" title={<>{c.drug}, {c.dose} <Badge tone={{ active: 'blue', done: 'green', cancelled: 'gray' }[c.status]}>{{ active: 'Davom etmoqda', done: 'Tugagan', cancelled: "To'xtatilgan" }[c.status]}</Badge></>}
+                action={c.status === 'active' && (user.role === 'admin' || c.doctorId === user.id) && <Button kind="light" small onClick={() => setModal({ type: 'cancel', course: c })}>To'xtatish</Button>}>
+                <p className="muted">{ROUTES[c.route]}, {c.days} kun, soat {c.times.join(', ')}. Doktor {c.doctor}. {c.nurse ? `Hamshira ${c.nurse}` : 'Barcha hamshiralar'}{c.note && `. ${c.note}`}</p>
+                <div className="progress"><i style={{ width: `${(done / doses.length) * 100}%` }} /><span>{done} / {doses.length} ta qilindi</span></div>
+                <CourseGrid doses={doses} onMark={user.role === 'nurse' && c.status === 'active' ? (dose) => setModal({ type: 'mark', dose }) : null} />
+              </Card>) })}
+          </> : <Card><Empty>Bu bemorga hali ukol tayinlanmagan</Empty></Card>)}
+
+          {current === 'records' && (records.length ? records.map((r) => (
+            <Card key={r.id} title={<>{r.diagnosis} {r.icd && <Badge tone="blue">{r.icd}</Badge>}</>} action={<div className="actions"><Button kind="light" small icon={Printer} onClick={() => printRecord(r)}>Chop etish</Button>{r.doctorId === user.id && <Button kind="light" small icon={Pencil} onClick={() => setModal({ type: 'record', record: r })}>Tahrirlash</Button>}</div>}>
+              <p className="muted">{stamp(r.createdAt)}, doktor {r.doctor}{r.updatedAt && `. Tahrirlangan: ${stamp(r.updatedAt)}`}</p><RecordBody r={r} />
+            </Card>)) : <Card><Empty>Kasallik varaqasi hali yozilmagan</Empty></Card>)}
+
+          {current === 'visits' && <Card>{appointments.length ? <Table head={['Sana', 'Doktor', 'Sabab', 'Holat']}>{appointments.map((a) => <tr key={a.id}><td className="nowrap">{day(a.date)}, {a.time}</td><td>{a.doctor}</td><td>{a.reason || '-'}</td><td><ApptBadge status={a.status} /></td></tr>)}</Table> : <Empty>Qabullar yo'q</Empty>}</Card>}
+          {current === 'invoices' && <Card>{invoices.length ? <Table head={['Sana', 'Xizmat', { right: 'Summa' }, { right: "To'langan" }, 'Holat']}>{invoices.map((i) => <tr key={i.id}><td className="nowrap">{day(i.createdAt)}</td><td>{i.items.map((x) => `${x.name} × ${x.qty}`).join(', ')}</td><td className="right nowrap">{money(i.total)}</td><td className="right nowrap">{money(i.paid)}</td><td><InvoiceBadge invoice={i} /></td></tr>)}</Table> : <Empty>Hisoblar yo'q</Empty>}</Card>}
+
+          {modal?.type === 'edit' && <PatientForm patient={p} onClose={close} />}
+          {modal?.type === 'appointment' && <AppointmentForm patientId={p.id} onClose={close} />}
+          {modal?.type === 'invoice' && <InvoiceForm patientId={p.id} onClose={close} />}
+          {modal?.type === 'course' && <PrescriptionForm patient={p} onClose={close} />}
+          {modal?.type === 'record' && <RecordForm patientId={p.id} appointmentId={modal.appointmentId} record={modal.record} onClose={close} />}
+          {modal?.type === 'mark' && <MarkDose dose={modal.dose} status="done" onClose={close} />}
+          {modal?.type === 'cancel' && <Modal title={`${modal.course.drug}: kursni to'xtatish`} onClose={close}><p className="muted">Qolgan ukollar bekor bo'ladi, hisob qilingan ukollar bo'yicha qayta hisoblanadi va hamshiraga xabar boradi.</p>
+            <Form fields={[{ name: 'reason', label: 'Sabab', required: true, span: 'full' }]} submit="To'xtatish" onCancel={close} onSubmit={async (v) => { await send('prescriptions.cancel', { id: modal.course.id, ...v }); close() }} /></Modal>}
+          {sheet}
+        </>
+      )
+    }}</Loaded>
+  )
+}

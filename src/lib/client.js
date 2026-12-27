@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+export const DEMO = import.meta.env.MODE === 'demo'
+const demo = DEMO ? await import('./demo.js') : null
+const bus = new EventTarget()
+const changed = () => bus.dispatchEvent(new Event('change'))
+demo?.start(changed)
+export const resetDemo = () => demo?.resetDemo()
+
+async function http(action, params) {
+  let response
+  try {
+    response = await fetch(`api/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params ?? {}) })
+  } catch { throw new Error("Server bilan aloqa yo'q. Internetni tekshiring") }
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw Object.assign(new Error(body.error ?? 'Xatolik yuz berdi'), { status: response.status, code: body.code })
+  return body.data
+}
+
+export async function query(action, params) {
+  try {
+    return await (demo ? demo.request(action, params) : http(action, params))
+  } catch (error) {
+    if (error.status === 401 && action !== 'login' && action !== 'auth.me') bus.dispatchEvent(new Event('signedout'))
+    throw error
+  }
+}
+export async function send(action, params) {
+  const result = await query(action, params)
+  changed()
+  return result
+}
+export function useBus(event, handler) {
+  const ref = useRef(handler)
+  ref.current = handler
+  useEffect(() => {
+    const run = () => ref.current()
+    bus.addEventListener(event, run)
+    return () => bus.removeEventListener(event, run)
+  }, [event])
+}
+
+// Ma'lumotni o'qiydi va u o'zgarganda (shu oynada, boshqa oynada yoki serverda) yangilab turadi.
+export function useData(action, params = {}, every = 10e3) {
+  const key = JSON.stringify([action, params])
+  const [state, setState] = useState({ key: null, data: undefined, error: null })
+  const latest = useRef(0)
+  const load = useCallback(async () => {
+    const [name, args] = JSON.parse(key)
+    if (!name) return
+    const turn = ++latest.current
+    try {
+      const data = await query(name, args)
+      if (turn === latest.current) setState({ key, data, error: null })
+    } catch (error) {
+      if (turn === latest.current) setState((s) => ({ key, data: s.key === key ? s.data : undefined, error }))
+    }
+  }, [key])
+  useEffect(() => {
+    load()
+    const timer = setInterval(() => { if (!document.hidden) load() }, every)
+    return () => { clearInterval(timer); latest.current++ }
+  }, [load, every])
+  useBus('change', load)
+  return state.key === key ? { ...state, reload: load } : { data: undefined, error: null, reload: load }
+}

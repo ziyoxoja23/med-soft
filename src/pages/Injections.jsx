@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react'
+import { BellRing, Check, X } from 'lucide-react'
+import { ROUTES } from '../../core/schema.js'
+import { now, today } from '../../core/time.js'
+import { useData } from '../lib/client.js'
+import { day, fullDay, hour } from '../lib/format.js'
+import { Badge, Button, Card, Empty, Loaded, PageHead, Person, Table, Tabs, useApp } from '../ui.jsx'
+import { DayPicker } from './Appointments.jsx'
+import { DOSE, MarkDose, doseState } from './shared.jsx'
+
+const GROUPS = [['late', 'Kechikkan'], ['due', 'Hozir qilinadi'], ['later', 'Keyinroq'], ['closed', 'Bajarilgan']]
+
+const DoseCard = ({ d, state, onMark }) => (
+  <article className={`dose-card ${DOSE[state][0]}`}>
+    <div className="when"><strong>{hour(d.dueAt)}</strong>{d.dueAt.slice(0, 10) !== today() && <small>{day(d.dueAt)}</small>}<Badge tone={DOSE[state][0]}>{DOSE[state][1]}</Badge></div>
+    <div className="what"><a href={`#/patients/${d.patientId}/injections`}>{d.patient}</a><p><b>{d.drug}, {d.dose}</b> {ROUTES[d.route]}</p>
+      {d.courseNote && <p className="muted">{d.courseNote}</p>}{d.allergies && <p className="allergy">Allergiya: {d.allergies}</p>}
+      <small>Doktor {d.doctor}{d.nurse && `, hamshira ${d.nurse}`}{d.doneAt && `. ${d.doneByName}, soat ${hour(d.doneAt)}${d.note ? `: ${d.note}` : ''}`}</small></div>
+    {onMark && d.status === 'pending' && <div className="actions"><Button icon={Check} onClick={() => onMark(d, 'done')}>Qildim</Button><Button kind="light" icon={X} onClick={() => onMark(d, 'skipped')}>Qilinmadi</Button></div>}
+  </article>
+)
+
+function AllowAlerts() {
+  const [permission, setPermission] = useState(globalThis.Notification?.permission)
+  if (permission !== 'default') return null
+  return <Button kind="light" icon={BellRing} onClick={async () => setPermission(await Notification.requestPermission())}>Bildirishnomani yoqish</Button>
+}
+
+export default function Injections() {
+  const { user } = useApp()
+  const nurse = user.role === 'nurse'
+  const [date, setDate] = useState(today())
+  const [scope, setScope] = useState(nurse ? 'mine' : 'all')
+  const [view, setView] = useState('list')
+  const [mark, setMark] = useState(null)
+  const [, tick] = useState(0)
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 15e3); return () => clearInterval(t) }, [])
+  const list = useData('injections.list', { date })
+  const onMark = nurse && date <= today() ? (dose, status) => setMark({ dose, status }) : null
+  return (
+    <>
+      <PageHead title={nurse ? 'Mening ukollarim' : 'Ukollar jadvali'} sub={`${fullDay(date)}, soat ${hour(now())}`}>{nurse && <AllowAlerts />}<DayPicker value={date} onChange={setDate} /></PageHead>
+      <div className="toolbar">
+        {nurse && <Tabs value={scope} onChange={setScope} options={[['mine', 'Menga biriktirilgan'], ['all', 'Barcha ukollar']]} />}
+        <Tabs value={view} onChange={setView} options={[['list', "Navbat bo'yicha"], ['table', "Bemorlar bo'yicha"]]} />
+      </div>
+      <Loaded state={list}>{(rows) => {
+        const own = rows.filter((d) => scope === 'all' || !d.nurseId || d.nurseId === user.id)
+        if (!own.length) return <Card><Empty>Bu kunga ukol yo'q</Empty></Card>
+        const time = now()
+        if (view === 'table') {
+          const courses = Object.values(Object.groupBy(own, (d) => d.prescriptionId))
+          return <Card><Table head={['Bemor', 'Dori', 'Usuli', 'Shu kungi ukollar', 'Hamshira']}>{courses.map((c) => <tr key={c[0].prescriptionId}><td><a href={`#/patients/${c[0].patientId}/injections`}><Person name={c[0].patient} sub={c[0].cardNo} /></a></td><td><b>{c[0].drug}</b>, {c[0].dose}</td><td>{ROUTES[c[0].route]}</td>
+            <td><div className="chips-row">{c.map((d) => { const [tone, label] = DOSE[doseState(d, time)]; return <Badge key={d.id} tone={tone}>{hour(d.dueAt)} {label}</Badge> })}</div></td><td>{c[0].nurse ?? 'Barchasi'}</td></tr>)}</Table></Card>
+        }
+        const groups = Object.groupBy(own, (d) => (d.status === 'pending' ? doseState(d, time) : 'closed'))
+        return GROUPS.map(([key, title]) => groups[key] && <section key={key} className="dose-group"><h2>{title} <span>{groups[key].length}</span></h2>{groups[key].map((d) => <DoseCard key={d.id} d={d} state={doseState(d, time)} onMark={onMark} />)}</section>)
+      }}</Loaded>
+      {mark && <MarkDose {...mark} onClose={() => setMark(null)} />}
+    </>
+  )
+}

@@ -1,0 +1,60 @@
+# Med Soft
+
+Klinika boshqaruv tizimi: reception, doktor, hamshira, kassa, CEO va dasturchi (admin) uchun alohida panellar.
+React (Vite), Node.js (Express), SQLite.
+
+## Lavozimlar
+
+| Lavozim | Nima qiladi |
+| --- | --- |
+| Reception | Bemorni ro'yxatga oladi, qabulga yozadi, hisob ochadi |
+| Doktor | Navbatini ko'radi, kasallik varaqasi yozadi, ukol tayinlaydi |
+| Hamshira | Ukol eslatmalarini oladi, har bir ukolni "Qildim" yoki "Qilinmadi" deb belgilaydi |
+| Kassa | To'lov qabul qiladi, pul qaytaradi, chek chiqaradi, chiqim yozadi |
+| CEO | Kirim, chiqim, foyda, doktor va hamshiralar natijasi, xodimlar, narxlar |
+| Admin | Yuqoridagilarni ko'rish, tizim holati, baza jadvallari, amallar tarixi, zaxira nusxa |
+
+Kasallik varaqalarini faqat doktor, hamshira va admin ko'radi.
+
+## Ukol eslatmalari
+
+Doktor ukol tayinlaganda tizim har bir ukol uchun alohida yozuv yaratadi. Hamshiraga tayinlangan zahoti va ukol vaqtidan
+10 daqiqa oldin ovozli eslatma boradi. 30 daqiqa kechiksa, hamshira va doktorga qayta xabar ketadi.
+Eslatmalar sayt ochiq turganda ko'rinadi.
+
+## Ishga tushirish
+
+Node.js 22.13 yoki yangisi kerak.
+
+```sh
+npm ci
+npm run build
+ADMIN_PASSWORD='kuchli-parol' npm start     # http://localhost:3000, login: admin
+```
+
+`DEMO=1 npm start` bo'sh bazani namunaviy ma'lumot bilan to'ldiradi (parollar `demo123`). Haqiqiy klinikada ishlatmang.
+
+Ishlab chiqishda ikki terminal: `DEMO=1 npm run dev:server` va `npm run dev`.
+
+| O'zgaruvchi | Vazifasi |
+| --- | --- |
+| `PORT` | Port, odatda 3000 |
+| `DB_FILE` | Baza fayli, odatda `data/med-soft.db` |
+| `ADMIN_PASSWORD` | Birinchi admin paroli. Berilmasa, tasodifiy parol konsolga yoziladi |
+| `TRUST_PROXY` | nginx yoki boshqa proksi ortida bo'lsa `1` |
+
+Docker: `docker build -t med-soft . && docker run -p 3000:3000 -v med-data:/data -e ADMIN_PASSWORD=... med-soft`
+
+Internetga faqat HTTPS orqali chiqaring.
+
+## Sinov versiyasi
+
+`npm run build:demo` serversiz versiyani `docs/` ga yig'adi (GitHub Pages uchun). U `core/` dagi o'sha qoidalarni ishlatadi,
+faqat baza brauzerning localStorage'ida turadi.
+
+## Tuzilishi
+
+- `core/` qoidalar: ruxsatlar, ukol jadvali, eslatma, hisob-kitob, baza sxemasi. Server ham, demo ham shuni ishlatadi
+- `server/` Express API (`POST /api/<amal>`), SQLite, parollar (scrypt), sessiyalar
+- `src/` React interfeys
+- `test/` testlar: `npm test`

@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Banknote, BriefcaseBusiness, ClipboardList, Code2, Eye, EyeOff, LockKeyhole, RotateCcw, Stethoscope, Syringe, UserRound } from 'lucide-react'
+import { Banknote, BriefcaseBusiness, ClipboardList, Code2, FlaskConical, Pill, Eye, EyeOff, LockKeyhole, RotateCcw, Stethoscope, Syringe, UserRound } from 'lucide-react'
 import { DEMO, query, resetDemo } from '../lib/client.js'
+import { LanguageSelect } from '../ui.jsx'
 import art from '../login.jpg'
 
 const DEMO_ROLES = [
   ['reception', 'Reception', ClipboardList], ['doktor', 'Doktor', Stethoscope], ['hamshira', 'Hamshira', Syringe],
-  ['kassa', 'Kassa', Banknote], ['ceo', 'CEO', BriefcaseBusiness], ['admin', 'Admin', Code2],
+  ['kassa', 'Kassa', Banknote], ['apteka', 'Apteka', Pill], ['laborant', 'Laboratoriya', FlaskConical], ['ceo', 'CEO', BriefcaseBusiness], ['admin', 'Admin', Code2],
 ]
 
 export default function Login({ onLogin }) {
@@ -19,7 +20,7 @@ export default function Login({ onLogin }) {
   return (
     <div className="login">
       <div className="login-art"><img src={art} alt="" /><div><h1>Zamonaviy klinika uchun yagona aqlli tizim</h1><p>Qabulxona, shifokorlar, hamshiralar va kassa ishini bitta joyda, tez va xavfsiz boshqaring.</p></div></div>
-      <div className="login-form">
+      <div className="login-form"><LanguageSelect />
         <p className="login-logo"><img src="./favicon.svg" alt="" width="34" height="34" />Med Soft</p>
         <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.target); enter(f.get('login'), f.get('password')) }}>
           <h2>Tizimga kirish</h2><p className="muted">Davom etish uchun login va parolingizni kiriting</p>

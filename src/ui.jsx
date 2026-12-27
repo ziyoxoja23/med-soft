@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, Inbox, MoreVertical, Search, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, Globe, Inbox, MoreVertical, Search, X } from 'lucide-react'
 import { initials, num } from './lib/format.js'
+import { LANGS, lang, setLang } from './lib/i18n.js'
 import { Spark } from './charts.jsx'
 import { query, useData } from './lib/client.js'
 
@@ -100,8 +101,8 @@ export function Modal({ title, onClose, children, wide }) {
 }
 
 // Maydonlar ro'yxatidan forma yasaydi. type: text | textarea | select | number | date | time | password | custom
-export function Form({ fields, initial = {}, onSubmit, onCancel, submit = 'Saqlash', children }) {
-  const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.name, initial[f.name] ?? f.value ?? ''])))
+export function Form({ fields, initial, onSubmit, onCancel, submit = 'Saqlash', children }) {
+  const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.name, initial?.[f.name] ?? f.value ?? ''])))
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const formId = useId()
@@ -122,7 +123,8 @@ export function Form({ fields, initial = {}, onSubmit, onCancel, submit = 'Saqla
               {f.type === 'custom' ? f.render(values[f.name], (v) => set(f.name, v), values, id)
                 : f.type === 'textarea' ? <textarea rows={f.rows ?? 3} {...props} />
                   : f.type === 'select' ? <select {...props}>{f.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                    : <input type={f.type ?? 'text'} min={f.min} max={f.max} step={f.step} autoComplete={f.type === 'password' ? 'new-password' : 'off'} {...props} />}
+                    : <input type={f.type ?? 'text'} min={f.min} max={f.max} step={f.step} autoComplete={f.type === 'password' ? 'new-password' : 'off'} list={f.suggest && `${id}-list`} {...props} />}
+              {f.suggest && <datalist id={`${id}-list`}>{f.suggest.map((x) => <option key={x} value={x} />)}</datalist>}
               {f.hint && <small>{typeof f.hint === 'function' ? f.hint(values) : f.hint}</small>}
             </div>
           )
@@ -167,3 +169,5 @@ export function usePrint() {
     <div className="print-sheet"><div className="print-head"><b>{settings.clinicName}</b><span>{[settings.address, settings.phone].filter(Boolean).join(', ')}</span></div>{sheet}</div>, document.body)
   return [print, portal]
 }
+
+export const LanguageSelect = () => <span className="select language"><Globe size={15} aria-hidden /><select aria-label="Til" value={lang()} onChange={(e) => setLang(e.target.value)}>{Object.entries(LANGS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select><ChevronDown size={14} aria-hidden /></span>

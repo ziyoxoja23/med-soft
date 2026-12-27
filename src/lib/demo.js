@@ -2,7 +2,7 @@ import { createApi } from '../../core/api.js'
 import { createMemoryStore } from '../../core/memory-store.js'
 import { seedDemo } from '../../core/seed.js'
 
-const KEY = 'med-soft-demo-v2'
+const KEY = 'med-soft-demo-v4'
 const TOKEN = 'med-soft-demo-token'
 let fallback = null // localStorage yopiq bo'lsa, baza sahifa xotirasida turadi
 
@@ -45,6 +45,7 @@ export async function request(action, params) {
     setToken(result.token)
     return result.user
   }
+  if (action === 'dhp.send') throw new Error("Sinov rejimida ma'lumot tashqariga yuborilmaydi")
   if (action === 'logout') { api.logout(token); return setToken(null) }
   return structuredClone(api.call(token, action, params))
 }

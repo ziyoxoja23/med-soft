@@ -1,16 +1,18 @@
+import { flagOf } from './specialties.js'
 import { addDays, addMinutes, now, today } from './time.js'
 
 const SERVICES = [
   ['Mushak ichiga ukol', 'injection', 15000], ['Vena ichiga ukol', 'injection', 25000], ['Tomchilatib quyish', 'injection', 60000],
-  ['Umumiy qon tahlili', 'lab', 45000], ['Peshob tahlili', 'lab', 30000], ['Qondagi qand miqdori', 'lab', 25000],
+  ['Umumiy qon tahlili', 'lab', 45000, 'cbc'], ['Peshob tahlili', 'lab', 30000, 'urine'], ['Qondagi qand miqdori', 'lab', 25000, 'glucose'],
   ['UTT (qorin bo\'shlig\'i)', 'service', 120000], ['EKG', 'service', 70000], ['Rentgen', 'service', 110000],
+  ['Biokimyoviy qon tahlili', 'lab', 95000, 'biochem'], ['Qalqonsimon bez gormonlari', 'lab', 140000, 'thyroid'], ['Koagulogramma', 'lab', 70000, 'coagulation'],
 ]
 
 // Yangi klinika uchun: bitta admin, sozlamalar va xizmatlar namunasi.
 export function seedBase(store, auth, adminPassword) {
   store.transaction(() => {
     store.insert('users', { name: 'Administrator', login: 'admin', passHash: auth.hash(adminPassword), role: 'admin', specialty: '', room: '', phone: '', price: 0, active: true, createdAt: now() })
-    for (const [name, category, price] of SERVICES) store.insert('services', { name, category, price, active: true })
+    for (const [name, category, price, panel = 'free'] of SERVICES) store.insert('services', { name, category, price, panel, active: true })
     for (const [key, value] of [['clinicName', 'Med Soft klinikasi'], ['phone', ''], ['address', '']]) store.insert('settings', { key, value })
   })
 }
@@ -25,6 +27,27 @@ export const DEMO_USERS = [
   ['hamshira', 'Gulnora Aliyeva', 'nurse', 'Muolaja xonasi', '110', 0],
   ['hamshira2', 'Sevara Nazarova', 'nurse', 'Muolaja xonasi', '111', 0],
   ['kassa', 'Otabek Mirzayev', 'cashier', 'Kassa', '3', 0],
+  ['apteka', 'Shahnoza Aminova', 'pharmacist', 'Apteka', '4', 0],
+  ['laborant', 'Bekzod Tursunov', 'lab', 'Laboratoriya', '5', 0],
+]
+const DEPARTMENT = { doktor: 'therapy', doktor2: 'neurology', doktor3: 'pediatrics' }
+
+const EXTRA = {
+  therapy: { lungs: 'Vezikulyar nafas', heart: 'Aniq, ritmik', abdomen: "Yumshoq, og'riqsiz", edema: "Yo'q" },
+  neurology: { mind: 'Aniq', pupils: 'D=S, reaksiya jonli', reflexes: 'D=S', strength: '5', romberg: 'Turgun' },
+  pediatrics: { height: '118', vaccines: 'Yoshiga mos', growth: 'Yoshiga mos', throat: 'Toza' },
+}
+const LEADS = [
+  ['Madina Karimova', 'instagram', "Bolani pediatrga ko'rsatmoqchi", 'new', 0], ['Jahongir Aliyev', 'call', 'EKG va kardiolog narxi', 'new', 1], ['Sitora Yoqubova', 'telegram', 'Bel og\'rig\'i, ukol kursi', 'contacted', 0],
+  ['Ulugbek Sodiqov', 'site', 'Umumiy tekshiruv', 'contacted', -1], ['Gulbahor Ismatova', 'friend', 'Nevropatolog', 'booked', null], ['Sherzod Latipov', 'instagram', 'Laboratoriya tahlillari', 'came', null], ['Nargiza Tohirova', 'facebook', 'Narxi qimmatlik qildi', 'lost', null],
+]
+const WARDS = [['1-palata', 'common', '2', 6, 80000], ['2-palata', 'common', '2', 6, 80000], ['3-palata', 'child', '2', 4, 90000], ['4-palata', 'lux', '3', 2, 250000], ['5-palata', 'lux', '3', 1, 350000], ['Reanimatsiya', 'intensive', '1', 3, 400000]]
+const PRODUCTS = [
+  // [nomi, turi, birligi, narxi, soni, eng kam qoldiq, yaroqlilik (kun)]
+  ['Seftriakson 1 g', 'drug', 'flakon', 12000, 84, 20, 420], ['Ketorolak 30 mg', 'drug', 'ampula', 6000, 45, 15, 300], ['Magniy sulfat 25%', 'drug', 'ampula', 4000, 12, 15, 510],
+  ['Pantoprazol 40 mg', 'drug', 'flakon', 28000, 30, 10, 260], ['Meloksikam 15 mg', 'drug', 'ampula', 9000, 38, 10, 24], ['Vitamin B12 500 mkg', 'drug', 'ampula', 3500, 60, 20, 600],
+  ['Tiokt kislota 600 mg', 'drug', 'flakon', 65000, 16, 5, 380], ['Penitsillin G 1 mln', 'drug', 'flakon', 8000, 25, 10, 330], ['Natriy xlorid 0,9% 200 ml', 'drug', 'flakon', 11000, 70, 25, 700],
+  ['Shprits 5 ml', 'item', 'dona', 1500, 340, 100, 900], ['Tomizgich tizimi', 'item', 'dona', 5000, 42, 30, 800], ['Bint steril', 'item', 'dona', 4500, 55, 20, 0], ["Qo'lqop, juft", 'item', 'juft', 2500, 8, 40, 0],
 ]
 
 const PATIENTS = [
@@ -61,13 +84,15 @@ export function seedDemo(store, auth) {
     const start = now(), day = today()
     const hash = auth.hash('demo123')
     for (const [login, name, role, specialty, room, price] of DEMO_USERS) {
-      store.insert('users', { login, name, role, specialty, room, price, phone: '', passHash: hash, active: true, createdAt: start })
+      store.insert('users', { login, name, role, specialty, department: DEPARTMENT[login] ?? '', room, price, phone: '', passHash: hash, active: true, createdAt: start })
     }
-    for (const [name, category, price] of SERVICES) store.insert('services', { name, category, price, active: true })
+    for (const [name, category, price, panel = 'free'] of SERVICES) store.insert('services', { name, category, price, panel, active: true })
     for (const [key, value] of [['clinicName', 'Shifo Med klinikasi (demo)'], ['phone', '+998 00 000 00 00'], ['address', 'Toshkent']]) store.insert('settings', { key, value })
     PATIENTS.forEach(([name, birth, gender, blood, allergies, chronic], i) => {
       store.insert('patients', {
         cardNo: `MS-${String(i + 1).padStart(5, '0')}`, name, birth, gender, blood, allergies, chronic,
+        // Sinov raqami: haqiqiy JShShIR 0 bilan boshlanmaydi. Yarmida bo'sh, DMED sahifasida ikkala holat ko'rinsin.
+        pinfl: i % 2 ? '' : String(i + 1).padStart(14, '0'),
         phone: `+998 00 000 00 ${String(i + 1).padStart(2, '0')}`, address: 'Toshkent', createdBy: 3, createdAt: `${addDays(day, -20 + i * 2)}T09:30:00`,
       })
     })
@@ -91,7 +116,7 @@ export function seedDemo(store, auth) {
         const invoice = bill(patientId, [{ name: `Qabul: ${doctor.specialty}`, price: doctor.price, qty: 1 }], 'appointment', doctor.id, at, true, methods[n % 6])
         const a = store.insert('appointments', { patientId, doctorId: doctor.id, date: d, time: at.slice(11, 16), reason: CASES[n % 5][0], status: 'done', invoiceId: invoice.id, createdBy: 3, createdAt: at })
         const [complaint, diagnosis, icd, treatment] = CASES[n % 5]
-        store.insert('records', { patientId, doctorId: doctor.id, appointmentId: a.id, createdAt: at, complaint, diagnosis, icd, treatment, pressure: `${115 + (n % 4) * 10}/${75 + (n % 3) * 5}`, temperature: (36.5 + (n % 5) / 5).toFixed(1), pulse: String(68 + (n % 6) * 3), weight: '', notes: '' })
+        store.insert('records', { patientId, doctorId: doctor.id, appointmentId: a.id, createdAt: at, complaint, diagnosis, icd, treatment, pressure: `${115 + (n % 4) * 10}/${75 + (n % 3) * 5}`, temperature: (36.5 + (n % 5) / 5).toFixed(1), pulse: String(68 + (n % 6) * 3), weight: '', notes: '', department: doctor.department, extra: EXTRA[doctor.department], sync: '' })
         if (n % 6 === 4) store.insert('appointments', { patientId: (patientId % 10) + 1, doctorId: doctor.id, date: d, time: `${String(10 + v * 2).padStart(2, '0')}:00`, reason: 'Nazorat', status: 'cancelled', invoiceId: null, createdBy: 3, createdAt: at })
         if (n % 3 === 0) bill(patientId, [{ name: SERVICES[3 + (n % 6)][0], price: SERVICES[3 + (n % 6)][2], qty: 1 }], 'service', null, at, true, methods[(n + 2) % 6])
       }
@@ -117,6 +142,36 @@ export function seedDemo(store, auth) {
         store.insert('injections', { prescriptionId: course.id, patientId, dueAt, status: past ? 'done' : 'pending', doneAt: past ? addMinutes(dueAt, 6) : null, doneBy: past ? nurseId : null, note: '', reminded: past ? 2 : 0 })
       }
     })
+    // Palatalar va yotgan bemorlar
+    for (const [name, type, floor, beds, price] of WARDS) store.insert('wards', { name, type, floor, beds, price, active: true })
+    for (const [patientId, wardId, bed, doctorId, back, reason] of [[1, 1, 1, 4, 3, 'Bosimni nazorat qilish'], [7, 1, 3, 5, 1, "Bel og'rig'i, muolaja"], [4, 4, 1, 5, 4, 'Qand miqdorini barqarorlashtirish'], [3, 3, 2, 6, 2, 'Astma kuzatuvi']]) {
+      const at = `${addDays(day, -back)}T10:20:00`
+      store.insert('stays', { patientId, wardId, bed, doctorId, reason, status: 'active', admittedAt: at, since: at, charges: [], createdBy: 3 })
+    }
+    // Apteka: boshlang'ich kirim va bitta sotuv
+    PRODUCTS.forEach(([name, kind, unit, price, qty, minQty, life]) => {
+      const product = store.insert('products', { name, kind, unit, price, qty, minQty, expires: life ? addDays(day, life) : '', active: true })
+      store.insert('stockMoves', { productId: product.id, type: 'in', qty: qty + (product.id === 1 ? 4 : 0), left: qty + (product.id === 1 ? 4 : 0), note: 'Birinchi kirim', createdBy: 10, createdAt: `${addDays(day, -6)}T09:00:00` })
+    })
+    const sold = bill(2, [{ name: 'Seftriakson 1 g', price: 12000, qty: 4 }], 'pharmacy', null, start, true, 'card')
+    store.insert('stockMoves', { productId: 1, type: 'sale', qty: -4, left: 84, patientId: 2, invoiceId: sold.id, note: '', createdBy: 10, createdAt: start })
+
+    // Tahlillar: tayyor va kutilayotgan
+    const lab = (patientId, serviceId, doctorId, at, results) => {
+      const service = store.get('services', serviceId)
+      const invoice = bill(patientId, [{ name: service.name, price: service.price, qty: 1 }], 'lab', doctorId, at, !!results, 'card')
+      store.insert('orders', { patientId, doctorId, serviceId, invoiceId: invoice.id, name: service.name, panel: service.panel, note: '', status: results ? 'done' : 'new', results: (results ?? []).map(([name, value, unit, norm]) => ({ name, value, unit, norm, flag: flagOf(value, norm) })), conclusion: '', createdAt: at, doneAt: results ? addMinutes(at, 90) : null, doneBy: results ? 11 : null })
+    }
+    lab(1, 4, 4, `${addDays(day, -3)}T11:00:00`, [['Gemoglobin', '138', 'g/l', '120-160'], ['Leykotsitlar', '10.8', '10⁹/l', '4-9'], ['Trombotsitlar', '245', '10⁹/l', '150-400'], ['EChT', '21', 'mm/soat', '2-15']])
+    lab(4, 6, 5, `${addDays(day, -2)}T09:00:00`, [['Glyukoza', '9.4', 'mmol/l', '3.9-6.1']])
+    lab(1, 10, 4, start, null)
+    lab(5, 4, 4, start, null)
+    // Klinikaga kelguncha bo'lgan tarix
+    for (const [patientId, kind, title, period, note] of [[1, 'surgery', 'Appendektomiya', '2004', 'Asoratsiz'], [1, 'disease', "O'pka yallig'lanishi", '2019', 'Statsionarda davolangan'], [1, 'injection', 'Seftriakson, 7 kun', '2019', ''], [4, 'disease', 'Qandli diabet aniqlangan', '2015', '']]) {
+      store.insert('pastHistory', { patientId, kind, title, period, note, createdBy: 4, createdAt: start })
+    }
+    LEADS.forEach(([name, source, interest, status, next], i) => store.insert('leads', { name, source, interest, status, phone: `+998 00 111 00 ${String(i + 1).padStart(2, '0')}`, note: '', nextAt: next === null ? '' : addDays(day, next), createdBy: 1, createdAt: `${addDays(day, -i)}T12:00:00`, updatedAt: start }))
+
     // Eslatmani darhol ko'rish uchun: bir ukol hozir, biri 12 daqiqadan keyin.
     const soon = store.insert('prescriptions', { patientId: 5, doctorId: 4, nurseId: 7, serviceId: 1, drug: 'Ketorolak', dose: '30 mg', route: 'im', times: [], days: 1, startDate: day, note: 'Og\'riq kuchli bo\'lsa', status: 'active', createdAt: start })
     for (const m of [2, 12]) {

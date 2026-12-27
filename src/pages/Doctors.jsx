@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CalendarPlus, Clock, DoorOpen } from 'lucide-react'
+import { DEPARTMENTS } from '../../core/specialties.js'
 import { today } from '../../core/time.js'
 import { useData } from '../lib/client.js'
 import { money } from '../lib/format.js'
@@ -9,11 +10,14 @@ import { AppointmentForm } from './shared.jsx'
 export default function Doctors() {
   const { user } = useApp()
   const list = useData('staff.list', { role: 'doctor' }), queue = useData('appointments.list', { date: today() })
+  const [only, setOnly] = useState('')
+  const departments = [...new Set((list.data ?? []).map((d) => d.department).filter(Boolean))]
   const [book, setBook] = useState(null)
   return (
     <>
       <PageHead title="Doktorlar" count={list.data && `Jami doktorlar: ${list.data.length}`} />
-      <Loaded state={list} empty="Hali doktor qo'shilmagan">{(rows) => <div className="grid-3">{rows.map((d) => {
+      {departments.length > 1 && <div className="toolbar"><div className="chips"><button type="button" aria-pressed={!only} onClick={() => setOnly('')}>Hammasi</button>{departments.map((d) => <button key={d} type="button" aria-pressed={only === d} onClick={() => setOnly(d)}>{DEPARTMENTS[d]}</button>)}</div></div>}
+      <Loaded state={list} empty="Hali doktor qo'shilmagan">{(rows) => <div className="grid-3">{rows.filter((d) => !only || d.department === only).map((d) => {
         const waiting = queue.data?.filter((a) => a.doctorId === d.id && a.status === 'waiting').length ?? 0
         return (
           <article key={d.id} className="card doctor"><Avatar name={d.name} size={104} square />

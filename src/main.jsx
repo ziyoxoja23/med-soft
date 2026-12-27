@@ -4,6 +4,7 @@ import { HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-
 import '@fontsource-variable/inter'
 import './styles.css'
 import { EMBEDDED, query, useBus, useData } from './lib/client.js'
+import { lang, onLang } from './lib/i18n.js'
 import { App } from './ui.jsx'
 import Layout from './Layout.jsx'
 import Login from './pages/Login.jsx'
@@ -14,8 +15,13 @@ import Appointments from './pages/Appointments.jsx'
 import Injections from './pages/Injections.jsx'
 import Invoices, { Invoice } from './pages/Invoices.jsx'
 import Doctors from './pages/Doctors.jsx'
+import Wards from './pages/Wards.jsx'
+import Lab from './pages/Lab.jsx'
+import Leads from './pages/Leads.jsx'
+import Dmed from './pages/Dmed.jsx'
+import Pharmacy from './pages/Pharmacy.jsx'
 import Cash from './pages/Cash.jsx'
-import { Services, Settings, Staff } from './pages/Manage.jsx'
+import { Settings } from './pages/Manage.jsx'
 import { Audit, Database, System } from './pages/Developer.jsx'
 
 const PAGES = [
@@ -27,9 +33,12 @@ const PAGES = [
   ['/invoices/:id', Invoice, ['cashier', 'reception', 'ceo', 'admin']],
   ['/doctors', Doctors, ['reception', 'ceo', 'admin']],
   ['/cash', Cash, ['cashier', 'ceo', 'admin']],
-  ['/staff', Staff, ['ceo', 'admin']],
-  ['/services', Services, ['ceo', 'admin']],
-  ['/settings', Settings, ['ceo', 'admin']],
+  ['/wards', Wards, ['reception', 'doctor', 'nurse', 'ceo', 'admin']],
+  ['/pharmacy', Pharmacy, ['pharmacist', 'doctor', 'nurse', 'ceo', 'admin']],
+  ['/lab', Lab, ['lab', 'doctor', 'nurse', 'admin']],
+  ['/leads', Leads, ['ceo', 'admin']],
+  ['/dmed', Dmed, ['admin']],
+  ['/settings/:tab?', Settings, ['ceo', 'admin']],
   ['/system', System, ['admin']],
   ['/database', Database, ['admin']],
   ['/audit', Audit, ['admin']],
@@ -52,10 +61,12 @@ function Main({ user, setUser }) {
 
 function Root() {
   const [user, setUser] = useState(undefined)
+  const [language, setLanguage] = useState(lang())
+  useEffect(() => onLang(setLanguage), [])
   useEffect(() => { query('auth.me').then(setUser, () => setUser(null)) }, [])
   useBus('signedout', () => setUser(null))
   if (user === undefined) return null
-  return user ? <Main key={user.id} user={user} setUser={setUser} /> : <Login onLogin={setUser} />
+  return user ? <Main key={`${user.id}-${language}`} user={user} setUser={setUser} /> : <Login key={language} onLogin={setUser} />
 }
 
 const Router = EMBEDDED ? MemoryRouter : HashRouter

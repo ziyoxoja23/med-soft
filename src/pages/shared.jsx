@@ -4,7 +4,8 @@ import { addDays, addMinutes, now, today } from '../../core/time.js'
 import { send, useData } from '../lib/client.js'
 import { hour, money, num } from '../lib/format.js'
 import { CalendarRange, ChevronDown } from 'lucide-react'
-import { Badge, Form, Modal, PatientPicker } from '../ui.jsx'
+import { DEPARTMENTS, SPECIALTIES, fieldsOf } from '../../core/specialties.js'
+import { Badge, Form, Modal, PatientPicker, useApp } from '../ui.jsx'
 
 const APPT_TONE = { waiting: 'amber', in_progress: 'blue', done: 'green', cancelled: 'red' }
 export const ApptBadge = ({ status }) => <Badge outline tone={APPT_TONE[status]}>{APPT[status]}</Badge>
@@ -15,16 +16,19 @@ export const PaidBadge = ({ status }) => (status === 'paid' ? <Badge outline ton
 export const doseState = (d, time = now()) => (d.status !== 'pending' ? d.status : addMinutes(d.dueAt, 15) < time ? 'late' : d.dueAt <= addMinutes(time, 30) ? 'due' : 'later')
 export const DOSE = { late: ['red', 'Kechikdi'], due: ['amber', 'Hozir'], later: ['blue', 'Kutilmoqda'], done: ['green', 'Qilindi'], skipped: ['gray', 'Qilinmadi'], cancelled: ['gray', "To'xtatilgan"] }
 
+const GENDERS = [['', 'Tanlang'], ['male', 'Erkak'], ['female', 'Ayol']]
+
 export function PatientForm({ patient, onClose, onSaved }) {
   const fields = [
     { name: 'name', label: 'Ism va familiya', required: true, span: 'full' },
     { name: 'phone', label: 'Telefon', required: true, type: 'tel', placeholder: '+998 90 123 45 67' },
     { name: 'birth', label: "Tug'ilgan sana", type: 'date', max: today() },
-    { name: 'gender', label: 'Jinsi', type: 'select', value: 'male', options: [['male', 'Erkak'], ['female', 'Ayol']] },
+    { name: 'gender', label: 'Jinsi', type: 'select', required: true, options: GENDERS },
     { name: 'blood', label: 'Qon guruhi', type: 'select', options: ['', 'O(I) Rh+', 'O(I) Rh-', 'A(II) Rh+', 'A(II) Rh-', 'B(III) Rh+', 'B(III) Rh-', 'AB(IV) Rh+', 'AB(IV) Rh-'].map((b) => [b, b || "Noma'lum"]) },
     { name: 'address', label: 'Manzil', span: 'full' },
     { name: 'allergies', label: 'Allergiya', hint: "Dori nomini yozing: doktor shu dorini tayinlasa, tizim ogohlantiradi" },
     { name: 'chronic', label: 'Surunkali kasalliklar' },
+    { name: 'pinfl', label: 'JShShIR (PINFL)', placeholder: '14 ta raqam', span: 'full', hint: "Pasportdagi shaxsiy raqam. DMED ga ma'lumot yuborish uchun kerak" },
   ]
   return <Modal title={patient ? "Bemor ma'lumotlari" : 'Yangi bemor'} onClose={onClose}><Form fields={fields} initial={patient} onCancel={onClose}
     onSubmit={async (v) => { const row = await send(patient ? 'patients.update' : 'patients.create', { ...v, id: patient?.id }); onClose(); onSaved?.(row) }} /></Modal>
@@ -44,28 +48,56 @@ export function AppointmentForm({ patientId = '', doctorId = '', onClose }) {
   return <Modal title="Qabulga yozish" onClose={onClose}><Form fields={fields} submit="Yozish" onCancel={onClose} onSubmit={async (v) => { await send('appointments.create', v); onClose() }} /></Modal>
 }
 
-export function RecordForm({ patientId, appointmentId, record, onClose, onSaved }) {
+// Oldindan yozilmay kelgan odam: kartasi va bugungi navbati bitta oynada ochiladi.
+export function WalkInForm({ onClose }) {
+  const doctors = useData('staff.list', { role: 'doctor' })
+  if (!doctors.data) return null
+  const isNew = (v) => v.mode === 'new'
   const fields = [
+    { name: 'mode', label: 'Klinikaga birinchi kelishimi?', type: 'custom', span: 'full', value: 'new', render: (v, set) => <div className="chips">{[['new', 'Birinchi marta'], ['old', 'Kartasi bor']].map(([k, label]) => <button key={k} type="button" aria-pressed={v === k} onClick={() => set(k)}>{label}</button>)}</div> },
+    { name: 'patientId', label: 'Bemor', required: true, type: 'custom', span: 'full', show: (v) => !isNew(v), render: (v, set, all, id) => <PatientPicker id={id} value={v} onChange={set} /> },
+    { name: 'name', label: 'Ism va familiya', required: true, span: 'full', show: isNew }, { name: 'phone', label: 'Telefon', required: true, type: 'tel', placeholder: '+998 90 123 45 67', show: isNew },
+    { name: 'birth', label: "Tug'ilgan sana", type: 'date', max: today(), show: isNew }, { name: 'gender', label: 'Jinsi', type: 'select', required: true, options: GENDERS, show: isNew },
+    { name: 'allergies', label: 'Allergiya', show: isNew },
+    { name: 'doctorId', label: 'Qaysi doktorga', type: 'select', required: true, span: 'full', options: [['', 'Tanlang'], ...doctors.data.map((d) => [d.id, `${d.name}, ${d.specialty}${d.room ? `, ${d.room}-xona` : ''}${d.price ? ` (${money(d.price)})` : ''}`])] },
+    { name: 'reason', label: 'Sabab yoki shikoyat', span: 'full' },
+  ]
+  return <Modal title="Ko'rikka kelgan odam" onClose={onClose}><Form fields={fields} submit="Navbatga qo'yish" onCancel={onClose} onSubmit={async ({ mode, patientId, ...v }) => {
+    if (mode === 'old' && !patientId) throw new Error('Bemorni tanlang')
+    await send('appointments.walkIn', mode === 'old' ? { patientId, doctorId: v.doctorId, reason: v.reason } : v); onClose()
+  }} /></Modal>
+}
+
+export function RecordForm({ patientId, appointmentId, record, onClose, onSaved }) {
+  const { user } = useApp()
+  const own = Object.entries(SPECIALTIES).flatMap(([key, [, list]]) => list.map(([name, label, sample]) => ({
+    name: `${key}.${name}`, label, show: (v) => v.department === key, value: record?.department === key ? record.extra?.[name] ?? '' : '',
+    ...(Array.isArray(sample) ? { type: 'select', options: [['', '-'], ...sample.map((x) => [x, x])] } : { placeholder: sample }),
+  })))
+  const fields = [
+    { name: 'department', label: "Yo'nalish", type: 'select', span: 'full', value: record ? '' : user.department ?? '', options: [['', 'Umumiy varaqa'], ...Object.entries(DEPARTMENTS)] },
     { name: 'complaint', label: 'Shikoyat', type: 'textarea', required: true, rows: 2, span: 'full' },
     { name: 'pressure', label: 'Bosim', placeholder: '120/80', span: 'quarter' }, { name: 'temperature', label: 'Harorat, °C', placeholder: '36.6', span: 'quarter' },
     { name: 'pulse', label: 'Puls', placeholder: '72', span: 'quarter' }, { name: 'weight', label: 'Vazn, kg', span: 'quarter' },
+    ...own,
     { name: 'diagnosis', label: 'Tashxis', required: true, span: 'wide' }, { name: 'icd', label: 'MKB-10', placeholder: 'I10', span: 'quarter' },
     { name: 'treatment', label: 'Davolash va tavsiyalar', type: 'textarea', span: 'full' },
     { name: 'notes', label: "Qo'shimcha izoh", type: 'textarea', rows: 2, span: 'full' },
   ]
+  const collect = (v) => Object.fromEntries(fieldsOf(v.department).map(([key]) => [key, v[`${v.department}.${key}`]]))
   return <Modal wide title={record ? 'Varaqani tahrirlash' : 'Kasallik varaqasi'} onClose={onClose}><Form fields={fields} initial={record} onCancel={onClose}
-    onSubmit={async (v) => { await send(record ? 'records.update' : 'records.create', { ...v, id: record?.id, patientId, appointmentId }); onClose(); onSaved?.() }} /></Modal>
+    onSubmit={async (v) => { await send(record ? 'records.update' : 'records.create', { ...v, extra: collect(v), id: record?.id, patientId, appointmentId }); onClose(); onSaved?.() }} /></Modal>
 }
 
 const PRESETS = { 1: ['09:00'], 2: ['09:00', '21:00'], 3: ['08:00', '14:00', '20:00'], 4: ['06:00', '12:00', '18:00', '23:00'] }
 export function PrescriptionForm({ patient, onClose }) {
   const nurses = useData('staff.list', { role: 'nurse' })
-  const services = useData('services.list')
+  const services = useData('services.list'), products = useData('products.list')
   if (!nurses.data || !services.data) return null
   const injections = services.data.filter((s) => s.category === 'injection' && s.active)
   const priceOf = (v) => injections.find((s) => s.id === Number(v.serviceId))?.price ?? 0
   const fields = [
-    { name: 'drug', label: 'Dori nomi', required: true, span: 'wide', placeholder: 'Seftriakson' }, { name: 'dose', label: 'Doza', required: true, span: 'quarter', placeholder: '1 g' },
+    { name: 'drug', label: 'Dori nomi', required: true, span: 'wide', placeholder: 'Seftriakson', suggest: products.data?.filter((p) => p.active && p.kind === 'drug' && p.qty > 0).map((p) => p.name) }, { name: 'dose', label: 'Doza', required: true, span: 'quarter', placeholder: '1 g' },
     { name: 'route', label: 'Yuborish usuli', type: 'select', value: 'im', options: Object.entries(ROUTES) },
     { name: 'serviceId', label: 'Hisobga yoziladigan xizmat', type: 'select', value: injections[0]?.id ?? '', options: [...injections.map((s) => [s.id, `${s.name} (${money(s.price)})`]), ['', 'Hisobga yozilmasin']] },
     { name: 'startDate', label: 'Boshlanish sanasi', type: 'date', required: true, min: today(), value: today() },

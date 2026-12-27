@@ -6,7 +6,7 @@ import { addDays, today } from '../../core/time.js'
 import { send, useData } from '../lib/client.js'
 import { fullDay, money } from '../lib/format.js'
 import { Button, Card, Empty, Kebab, Loaded, PageHead, Person, Table, useApp, useConfirm, usePages } from '../ui.jsx'
-import { ApptBadge, AppointmentForm, PaidBadge } from './shared.jsx'
+import { ApptBadge, AppointmentForm, PaidBadge, WalkInForm } from './shared.jsx'
 
 export const DayPicker = ({ value, onChange }) => (
   <div className="day-picker"><button type="button" className="icon-btn" aria-label="Oldingi kun" onClick={() => onChange(addDays(value, -1))}><ChevronLeft size={16} /></button><input type="date" aria-label="Sana" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} /><button type="button" className="icon-btn" aria-label="Keyingi kun" onClick={() => onChange(addDays(value, 1))}><ChevronRight size={16} /></button>{value !== today() && <button type="button" className="link" onClick={() => onChange(today())}>Bugun</button>}</div>
@@ -55,11 +55,12 @@ export default function Appointments() {
   const [adding, setAdding] = useState(false)
   return (
     <>
-      <PageHead title="Qabullar">{['reception', 'admin'].includes(user.role) && <Button icon={Plus} onClick={() => setAdding(true)}>Yangi qabul</Button>}</PageHead>
+      <PageHead title="Qabullar">{['reception', 'admin'].includes(user.role) && <><Button kind="light" icon={Plus} onClick={() => setAdding('visit')}>Qabulga yozish</Button><Button icon={Plus} onClick={() => setAdding('walkin')}>Ko'rikka keldi</Button></>}</PageHead>
       <div className="toolbar line"><div className="search"><Search size={15} aria-hidden /><input aria-label="Qidirish" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Qidirish" /></div><DayPicker value={date} onChange={setDate} />
         <select className="push" aria-label="Holat" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Barcha holatlar</option>{Object.entries(APPT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
       <Queue date={date} q={q} status={status} />
-      {adding && <AppointmentForm onClose={() => setAdding(false)} />}
+      {adding === 'walkin' && <WalkInForm onClose={() => setAdding(false)} />}
+      {adding === 'visit' && <AppointmentForm onClose={() => setAdding(false)} />}
     </>
   )
 }

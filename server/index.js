@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { createApi } from '../core/api.js'
 import { seedBase, seedDemo } from '../core/seed.js'
 import { createApp } from './app.js'
+import { dhpHost } from './dhp.js'
 import { auth } from './auth.js'
 import { createSqliteStore } from './sqlite-store.js'
 
@@ -27,7 +28,7 @@ if (!store.count('users')) {
 const api = createApi({
   store, auth,
   info: () => ({
-    mode: 'server', node: process.version, uptime: Math.round((Date.now() - startedAt) / 1000),
+    mode: 'server', dhp: dhpHost, node: process.version, uptime: Math.round((Date.now() - startedAt) / 1000),
     memoryMb: Math.round(process.memoryUsage().rss / 1048576), dbKb: Math.round(statSync(dbFile).size / 1024),
   }),
 })

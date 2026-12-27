@@ -1,7 +1,9 @@
 // Tizimning barcha qoidalari shu yerda: kim nima qila oladi, ukol jadvali, eslatmalar, hisob-kitob.
 // Server (SQLite) va brauzerdagi demo aynan shu kodni ishlatadi.
-import { APPT, METHODS, ROLES, ROUTES, SCHEMA } from './schema.js'
-import { addDays, addMinutes, now, today } from './time.js'
+import { APPT, KINDS, LEADS, METHODS, PAST, ROLES, ROUTES, SCHEMA, SOURCES, WARDS } from './schema.js'
+import { visitBundle } from './fhir.js'
+import { DEPARTMENTS, PANELS, fieldsOf, flagOf } from './specialties.js'
+import { addDays, addMinutes, diffMinutes, now, today } from './time.js'
 
 export class ApiError extends Error {
   constructor(message, status = 400, code) {
@@ -41,9 +43,11 @@ const words = (text) => String(text ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u
 
 const ALL = Object.keys(ROLES)
 const CLINICAL = ['doctor', 'nurse', 'admin']
+const LIMITED = ['cashier', 'pharmacist', 'lab'] // tibbiy ma'lumotni ko'rmaydigan lavozimlar
+const DAY = 1440
 
 export function createApi({ store, auth, info = () => ({}) }) {
-  const publicUser = (u) => u && { id: u.id, name: u.name, login: u.login, role: u.role, specialty: u.specialty, room: u.room, phone: u.phone, price: u.price, active: u.active }
+  const publicUser = (u) => u && { id: u.id, name: u.name, login: u.login, role: u.role, specialty: u.specialty, department: u.department, room: u.room, phone: u.phone, price: u.price, active: u.active }
   const need = (table, id, label) => store.get(table, id) ?? fail(`${label} topilmadi`, 404)
   const nameMap = (table) => new Map(store.all(table).map((r) => [r.id, r.name]))
   const activeUser = (id, role, label) => {
@@ -84,9 +88,10 @@ export function createApi({ store, auth, info = () => ({}) }) {
     phone: str(p.phone, 'Telefon', { required: true, max: 30 }),
     address: str(p.address, 'Manzil'), blood: str(p.blood, 'Qon guruhi', { max: 10 }),
     allergies: str(p.allergies, 'Allergiya'), chronic: str(p.chronic, 'Surunkali kasalliklar'),
+    pinfl: !p.pinfl || /^\d{14}$/.test(String(p.pinfl).trim()) ? String(p.pinfl ?? '').trim() : fail("JShShIR 14 ta raqamdan iborat bo'lsin"),
   })
-  const patientView = (user, p) => (user.role === 'cashier'
-    ? { id: p.id, cardNo: p.cardNo, name: p.name, phone: p.phone }
+  const patientView = (user, p) => (LIMITED.includes(user.role)
+    ? { id: p.id, cardNo: p.cardNo, name: p.name, phone: p.phone, ...(user.role === 'pharmacist' && { allergies: p.allergies }) }
     : p)
   const recordFields = (p) => ({
     complaint: str(p.complaint, 'Shikoyat', { required: true, max: 4000 }),
@@ -94,7 +99,8 @@ export function createApi({ store, auth, info = () => ({}) }) {
     icd: str(p.icd, 'MKB-10 kodi', { max: 20 }), pressure: str(p.pressure, 'Bosim', { max: 20 }),
     temperature: str(p.temperature, 'Harorat', { max: 10 }), pulse: str(p.pulse, 'Puls', { max: 10 }),
     weight: str(p.weight, 'Vazn', { max: 10 }), treatment: str(p.treatment, 'Davolash', { max: 4000 }),
-    notes: str(p.notes, 'Izoh', { max: 4000 }),
+    notes: str(p.notes, 'Izoh', { max: 4000 }), department: p.department ? oneOf(p.department, DEPARTMENTS, "Yo'nalish") : '',
+    extra: Object.fromEntries(fieldsOf(p.department).map(([key, label]) => [key, str(p.extra?.[key], label, { max: 1000 })]).filter(([, v]) => v)),
   })
   const injectionViews = (rows) => {
     const users = nameMap('users')
@@ -150,6 +156,53 @@ export function createApi({ store, auth, info = () => ({}) }) {
     })
   }
   const byStatus = (appointments) => Object.fromEntries(Object.keys(APPT).map((s) => [s, appointments.filter((a) => a.status === s).length]))
+  // Palatalar: 24 soat bir kun hisoblanadi. Boshqa palataga o'tganda to'liq kunlar eski narxda qoladi.
+  const segment = (ward, days) => ({ name: `Palata: ${ward.name}`, price: ward.price, qty: days })
+  const stayItems = (stay) => {
+    const days = Math.max(Math.ceil(diffMinutes(now(), stay.since) / DAY), stay.charges.length ? 0 : 1)
+    return [...stay.charges, ...(days ? [segment(store.get('wards', stay.wardId), days)] : [])]
+  }
+  const total = (items) => items.reduce((s, i) => s + i.price * i.qty, 0)
+  const freeBed = (wardId, bed) => {
+    const ward = need('wards', wardId, 'Palata')
+    if (!ward.active) fail('Bu palata yopilgan')
+    const at = int(bed, "Joy", { min: 1 })
+    if (at > ward.beds) fail("Bu palatada bunday joy yo'q")
+    if (store.all('stays', { wardId: ward.id, status: 'active' }).some((s) => s.bed === at)) fail('Bu joy band. Boshqa joy tanlang', 409)
+    return { ward, bed: at }
+  }
+  const activeStay = (id) => {
+    const stay = need('stays', id, 'Bemor')
+    return stay.status === 'active' ? stay : fail('Bemor allaqachon chiqarilgan', 409)
+  }
+
+  // Ombor: qoldiq faqat shu yerda o'zgaradi va har bir o'zgarish tarixga yoziladi.
+  const moveStock = (user, product, type, qty, extra = {}) => {
+    const left = product.qty + qty
+    if (left < 0) fail(`${product.name}: omborda faqat ${product.qty} ${product.unit} bor`)
+    store.update('products', product.id, { qty: left })
+    if (product.qty > product.minQty && left <= product.minQty) {
+      notify([...byRole('pharmacist'), ...byRole('ceo')], 'stock', 'Dori tugayapti', `${product.name}: ${left} ${product.unit} qoldi`, '/pharmacy')
+    }
+    return store.insert('stockMoves', { productId: product.id, type, qty, left, note: '', createdBy: user.id, createdAt: now(), ...extra })
+  }
+  const createVisit = (u, patient, p, day, at) => {
+    const doctor = activeUser(p.doctorId, 'doctor', 'Doktor')
+    const invoice = doctor.price > 0
+      ? addInvoice(u, patient.id, [{ name: `Qabul: ${doctor.specialty || doctor.name}`, price: doctor.price, qty: 1 }], 'appointment', doctor.id)
+      : null
+    const row = store.insert('appointments', {
+      patientId: patient.id, doctorId: doctor.id, date: day, time: at, reason: str(p.reason, 'Sabab'),
+      status: 'waiting', invoiceId: invoice?.id ?? null, createdBy: u.id, createdAt: now(),
+    })
+    notify([doctor], 'appointment', 'Yangi qabul', `${patient.name}, ${day} soat ${at}`, '/appointments')
+    return row
+  }
+  const createPatient = (u, p) => {
+    const row = store.insert('patients', { ...patientFields(p), createdAt: now(), createdBy: u.id })
+    return store.update('patients', row.id, { cardNo: `MS-${String(row.id).padStart(5, '0')}` })
+  }
+  const busy = (doctorId, day, at) => store.all('appointments', { doctorId, date: day }).some((a) => a.time === at && a.status !== 'cancelled')
   const sum = (rows, key = 'amount') => rows.reduce((s, r) => s + r[key], 0)
 
   const userFields = (actor, p, old) => {
@@ -160,7 +213,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
     if (store.all('users', { login }).some((u) => u.id !== old?.id)) fail('Bu login band')
     return {
       name: str(p.name, 'Ism', { required: true, max: 120 }), login, role,
-      specialty: str(p.specialty, 'Mutaxassislik', { max: 80 }), room: str(p.room, 'Xona', { max: 20 }),
+      specialty: str(p.specialty, 'Mutaxassislik', { max: 80 }), department: p.department ? oneOf(p.department, DEPARTMENTS, "Yo'nalish") : '', room: str(p.room, 'Xona', { max: 20 }),
       phone: str(p.phone, 'Telefon', { max: 30 }), price: int(p.price || 0, 'Qabul narxi'), active: p.active !== false,
     }
   }
@@ -179,7 +232,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
     'settings.get': [ALL, () => Object.fromEntries(store.all('settings').map((s) => [s.key, s.value]))],
     'staff.list': [ALL, (u, p) => store.all('users', { active: true })
       .filter((x) => !p.role || x.role === p.role)
-      .map(({ id, name, role, specialty, room, price }) => ({ id, name, role, specialty, room, price }))],
+      .map(({ id, name, role, specialty, department, room, price }) => ({ id, name, role, specialty, department, room, price }))],
     'services.list': [ALL, () => store.all('services')],
     'notifications.list': [ALL, (u) => {
       const rows = store.all('notifications', { userId: u.id })
@@ -196,11 +249,11 @@ export function createApi({ store, auth, info = () => ({}) }) {
       const q = str(p.q, 'Qidiruv', { max: 100 }).toLowerCase()
       const digits = q.replace(/\D/g, '')
       const lastVisit = new Map()
-      if (u.role !== 'cashier') for (const a of store.all('appointments', { status: 'done' })) if (a.date > (lastVisit.get(a.patientId) ?? '')) lastVisit.set(a.patientId, a.date)
+      if (!LIMITED.includes(u.role)) for (const a of store.all('appointments', { status: 'done' })) if (a.date > (lastVisit.get(a.patientId) ?? '')) lastVisit.set(a.patientId, a.date)
       return store.all('patients')
         .filter((x) => !q || x.name.toLowerCase().includes(q) || x.cardNo.toLowerCase().includes(q)
           || (digits.length > 2 && x.phone.replace(/\D/g, '').includes(digits)))
-        .reverse().slice(0, 200).map((x) => ({ ...patientView(u, x), ...(u.role !== 'cashier' && { lastVisit: lastVisit.get(x.id) ?? null }) }))
+        .reverse().slice(0, 200).map((x) => ({ ...patientView(u, x), ...(!LIMITED.includes(u.role) && { lastVisit: lastVisit.get(x.id) ?? null }) }))
     }],
     'patients.get': [ALL, (u, p) => {
       const patient = need('patients', p.id, 'Bemor')
@@ -212,14 +265,20 @@ export function createApi({ store, auth, info = () => ({}) }) {
         out.prescriptions = store.all('prescriptions', { patientId: patient.id }).reverse().map(withDoctor)
         out.injections = injectionViews(store.all('injections', { patientId: patient.id }))
         out.appointments = appointmentViews(store.all('appointments', { patientId: patient.id })).reverse()
+        const stay = store.all('stays', { patientId: patient.id, status: 'active' })[0]
+        out.stay = stay ? { ...stay, ward: store.get('wards', stay.wardId).name } : null
+        out.stays = store.all('stays', { patientId: patient.id }).reverse().map((s) => withDoctor({ ...s, ward: store.get('wards', s.wardId).name }))
+      }
+      if (CLINICAL.includes(u.role)) {
+        out.orders = store.all('orders', { patientId: patient.id }).reverse().map((o) => ({ ...withDoctor(o), doneByName: users.get(o.doneBy) ?? null }))
+        out.past = store.all('pastHistory', { patientId: patient.id }).reverse().map((h) => ({ ...h, author: users.get(h.createdBy) }))
+        out.medicines = store.all('stockMoves', { patientId: patient.id }).filter((m) => ['sale', 'return'].includes(m.type)).reverse()
+          .map((m) => { const x = store.get('products', m.productId); return { id: m.id, type: m.type, name: x.name, unit: x.unit, qty: Math.abs(m.qty), createdAt: m.createdAt } })
       }
       if (['cashier', 'reception', 'ceo', 'admin'].includes(u.role)) out.invoices = invoiceViews(store.all('invoices', { patientId: patient.id }))
       return out
     }],
-    'patients.create': [['reception', 'doctor', 'admin'], (u, p) => {
-      const row = store.insert('patients', { ...patientFields(p), createdAt: now(), createdBy: u.id })
-      return store.update('patients', row.id, { cardNo: `MS-${String(row.id).padStart(5, '0')}` })
-    }, true],
+    'patients.create': [['reception', 'doctor', 'admin'], createPatient, true],
     'patients.update': [['reception', 'doctor', 'admin'], (u, p) => {
       need('patients', p.id, 'Bemor')
       return store.update('patients', p.id, patientFields(p))
@@ -237,18 +296,15 @@ export function createApi({ store, auth, info = () => ({}) }) {
       const doctor = activeUser(p.doctorId, 'doctor', 'Doktor')
       const day = date(p.date, 'Sana'), at = time(p.time, 'Vaqt')
       if (day < today()) fail("O'tgan kunga yozib bo'lmaydi")
-      if (store.all('appointments', { doctorId: doctor.id, date: day }).some((a) => a.time === at && a.status !== 'cancelled')) {
-        fail(`${doctor.name} soat ${at} da band. Boshqa vaqt tanlang`)
-      }
-      const invoice = doctor.price > 0
-        ? addInvoice(u, patient.id, [{ name: `Qabul: ${doctor.specialty || doctor.name}`, price: doctor.price, qty: 1 }], 'appointment', doctor.id)
-        : null
-      const row = store.insert('appointments', {
-        patientId: patient.id, doctorId: doctor.id, date: day, time: at, reason: str(p.reason, 'Sabab'),
-        status: 'waiting', invoiceId: invoice?.id ?? null, createdBy: u.id, createdAt: now(),
-      })
-      notify([doctor], 'appointment', 'Yangi qabul', `${patient.name}, ${day} soat ${at}`, '/appointments')
-      return row
+      if (busy(doctor.id, day, at)) fail(`${doctor.name} soat ${at} da band. Boshqa vaqt tanlang`)
+      return createVisit(u, patient, p, day, at)
+    }, true],
+    // Oldindan yozilmay, ko'rikka kelgan odam: kartasi yo'q bo'lsa ochiladi va hozirgi navbatga qo'yiladi.
+    'appointments.walkIn': [['reception', 'admin'], (u, p) => {
+      const patient = p.patientId ? need('patients', p.patientId, 'Bemor') : createPatient(u, p)
+      let at = now()
+      while (busy(Number(p.doctorId), at.slice(0, 10), at.slice(11, 16))) at = addMinutes(at, 1)
+      return createVisit(u, patient, p, at.slice(0, 10), at.slice(11, 16))
     }, true],
     'appointments.setStatus': [['reception', 'doctor', 'admin'], (u, p) => {
       const row = need('appointments', p.id, 'Qabul')
@@ -275,7 +331,8 @@ export function createApi({ store, auth, info = () => ({}) }) {
     }, true],
     'records.update': [['doctor'], (u, p) => {
       if (need('records', p.id, 'Varaqa').doctorId !== u.id) fail("Varaqani faqat uni yozgan doktor o'zgartira oladi", 403)
-      return store.update('records', p.id, { ...recordFields(p), updatedAt: now() })
+      // O'zgargan varaqa DHP ga qayta yuborilishi kerak bo'ladi
+      return store.update('records', p.id, { ...recordFields(p), updatedAt: now(), sync: '' })
     }, true],
 
     // ---- Ukol tayinlash va jadval ----
@@ -385,6 +442,10 @@ export function createApi({ store, auth, info = () => ({}) }) {
       const invoice = need('invoices', p.id, 'Hisob')
       if (invoice.paid > 0) fail("Avval to'langan pulni qaytaring")
       if (invoice.status === 'void') fail('Hisob allaqachon bekor qilingan')
+      // Aptekadan berilgan mahsulotlar omborga qaytadi.
+      for (const m of store.all('stockMoves', { invoiceId: invoice.id, type: 'sale' })) {
+        moveStock(u, store.get('products', m.productId), 'return', -m.qty, { patientId: m.patientId, invoiceId: invoice.id })
+      }
       return store.update('invoices', invoice.id, { status: 'void' })
     }, true],
     'payments.create': [['cashier'], (u, p) => {
@@ -418,6 +479,214 @@ export function createApi({ store, auth, info = () => ({}) }) {
       note: str(p.note, 'Izoh'), createdBy: u.id, createdAt: now(),
     }), true],
 
+    // ---- Bemorning avvalgi tarixi ----
+    'history.add': [['doctor', 'nurse'], (u, p) => {
+      const patient = need('patients', p.patientId, 'Bemor')
+      return store.insert('pastHistory', {
+        patientId: patient.id, kind: oneOf(p.kind, PAST, 'Turi'), title: str(p.title, 'Nomi', { required: true, max: 300 }),
+        period: str(p.period, 'Qachon', { max: 60 }), note: str(p.note, 'Izoh', { max: 2000 }), createdBy: u.id, createdAt: now(),
+      })
+    }, true],
+    'history.remove': [['doctor', 'nurse'], (u, p) => {
+      if (need('pastHistory', p.id, 'Yozuv').createdBy !== u.id) fail("Yozuvni faqat uni kiritgan xodim o'chira oladi", 403)
+      store.remove('pastHistory', { id: Number(p.id) })
+    }, true],
+
+    // ---- Tahlil va tekshiruvlar ----
+    'orders.create': [['doctor'], (u, p) => {
+      const patient = need('patients', p.patientId, 'Bemor')
+      const ids = [...new Set((Array.isArray(p.serviceIds) ? p.serviceIds : []).map(Number))]
+      if (!ids.length || ids.length > 20) fail('Tahlil tanlanmagan')
+      const note = str(p.note, 'Izoh')
+      const rows = ids.map((id) => {
+        const s = need('services', id, 'Xizmat')
+        if (!s.active || s.category === 'injection') fail(`${s.name} hozir faol emas`)
+        const invoice = s.price > 0 ? addInvoice(u, patient.id, [{ name: s.name, price: s.price, qty: 1 }], 'lab', u.id) : null
+        return store.insert('orders', { patientId: patient.id, doctorId: u.id, serviceId: s.id, invoiceId: invoice?.id ?? null, name: s.name, panel: s.panel || 'free', note, status: 'new', results: [], conclusion: '', createdAt: now() })
+      })
+      notify(byRole('lab'), 'lab', 'Yangi tahlil buyurtmasi', `${patient.name}: ${rows.map((r) => r.name).join(', ')}`, '/lab')
+      return rows
+    }, true],
+    'orders.list': [['lab', 'doctor', 'nurse', 'admin'], (u, p) => {
+      const users = nameMap('users')
+      const own = u.role === 'doctor' ? { doctorId: u.id } : {}
+      const rows = store.all('orders', p.status === 'new' ? { status: 'new', ...own } : own).filter((o) => o.status !== 'cancelled')
+      return (p.status === 'new' ? rows : rows.filter((o) => o.status === 'done').reverse().slice(0, 300)).map((o) => {
+        const x = store.get('patients', o.patientId), invoice = o.invoiceId && store.get('invoices', o.invoiceId)
+        return { ...o, patient: x.name, cardNo: x.cardNo, birth: x.birth, gender: x.gender, doctor: users.get(o.doctorId), doneByName: users.get(o.doneBy) ?? null, paid: invoice ? invoice.status : null }
+      })
+    }],
+    'orders.result': [['lab', 'doctor'], (u, p) => {
+      const order = need('orders', p.id, 'Buyurtma')
+      if (order.status === 'cancelled') fail('Bu buyurtma bekor qilingan')
+      if (u.role === 'doctor' && order.doctorId !== u.id) fail('Bu boshqa doktorning buyurtmasi', 403)
+      if (!Array.isArray(p.results) || p.results.length > 60) fail("Natija noto'g'ri")
+      const results = p.results.filter((r) => String(r?.value ?? '').trim()).map((r) => {
+        const row = { name: str(r.name, "Ko'rsatkich", { required: true, max: 120 }), value: str(r.value, 'Qiymat', { max: 200 }), unit: str(r.unit, 'Birlik', { max: 40 }), norm: str(r.norm, "Me'yor", { max: 60 }) }
+        return { ...row, flag: flagOf(row.value, row.norm) }
+      })
+      const conclusion = str(p.conclusion, 'Xulosa', { max: 4000 })
+      if (!results.length && !conclusion) fail('Natija yoki xulosa kiriting')
+      const patient = store.get('patients', order.patientId), doctor = store.get('users', order.doctorId)
+      if (doctor.id !== u.id) notify([doctor], 'lab', results.some((r) => r.flag) ? "Tahlil tayyor, me'yordan chetga chiqish bor" : 'Tahlil tayyor', `${patient.name}: ${order.name}`, `/patients/${patient.id}/labs`)
+      return store.update('orders', order.id, { results, conclusion, status: 'done', doneAt: now(), doneBy: u.id })
+    }, true],
+    'orders.cancel': [['doctor', 'admin'], (u, p) => {
+      const order = need('orders', p.id, 'Buyurtma')
+      if (u.role === 'doctor' && order.doctorId !== u.id) fail('Bu boshqa doktorning buyurtmasi', 403)
+      if (order.status !== 'new') fail('Tayyor tahlilni bekor qilib bo\'lmaydi')
+      resizeInvoice(order.invoiceId, 0)
+      return store.update('orders', order.id, { status: 'cancelled' })
+    }, true],
+
+    // ---- Lidlar: klinikaga qiziqqan, hali bemor bo'lmagan odamlar ----
+    'leads.list': [['admin', 'ceo'], () => {
+      const users = nameMap('users')
+      return store.all('leads').reverse().map((l) => ({ ...l, author: users.get(l.createdBy) ?? null }))
+    }],
+    'leads.save': [['admin', 'ceo'], (u, p) => {
+      const fields = {
+        name: str(p.name, 'Ism', { required: true, max: 120 }), phone: str(p.phone, 'Telefon', { required: true, max: 30 }), source: oneOf(p.source, SOURCES, 'Manba'),
+        interest: str(p.interest, 'Nima qiziqtiradi', { max: 300 }), note: str(p.note, 'Izoh', { max: 2000 }), nextAt: p.nextAt ? date(p.nextAt, 'Keyingi aloqa') : '', updatedAt: now(),
+      }
+      if (p.id) { need('leads', p.id, 'Lid'); return store.update('leads', p.id, fields) }
+      const digits = (x) => x.replace(/\D/g, '').slice(-9)
+      const same = store.all('leads').find((l) => digits(l.phone).length > 6 && digits(l.phone) === digits(fields.phone) && !['came', 'lost'].includes(l.status))
+      if (same) fail(`Bu telefon bilan ochiq lid bor: ${same.name}`)
+      return store.insert('leads', { ...fields, status: 'new', createdBy: u.id, createdAt: now() })
+    }, true],
+    'leads.move': [['admin', 'ceo'], (u, p) => {
+      const lead = need('leads', p.id, 'Lid')
+      const status = oneOf(p.status, LEADS, 'Holat'), note = str(p.note, 'Sabab', { required: status === 'lost', max: 500 })
+      if (lead.patientId && !['booked', 'came'].includes(status)) fail('Bu lid bemorga aylantirilgan')
+      return store.update('leads', lead.id, { status, updatedAt: now(), ...(note && { note: [lead.note, note].filter(Boolean).join('\n') }) })
+    }, true],
+    'leads.convert': [['admin'], (u, p) => {
+      const lead = need('leads', p.id, 'Lid')
+      if (lead.patientId) fail('Bu lid bemorga aylantirilgan')
+      const patient = createPatient(u, { name: lead.name, phone: lead.phone, gender: p.gender, birth: p.birth })
+      const day = date(p.date, 'Sana'), at = time(p.time, 'Vaqt')
+      if (day < today()) fail("O'tgan kunga yozib bo'lmaydi")
+      if (busy(Number(p.doctorId), day, at)) fail('Doktor bu vaqtda band. Boshqa vaqt tanlang')
+      createVisit(u, patient, { doctorId: p.doctorId, reason: lead.interest }, day, at)
+      return store.update('leads', lead.id, { status: 'booked', patientId: patient.id, nextAt: '', updatedAt: now() })
+    }, true],
+
+    // ---- DMED / DHP bilan almashinuv ----
+    'dhp.list': [['admin'], () => {
+      const users = nameMap('users')
+      return { ready: !!info().dhp, host: info().dhp ?? null, rows: store.all('records').reverse().slice(0, 300).map((r) => {
+        const x = store.get('patients', r.patientId)
+        return { id: r.id, patientId: x.id, patient: x.name, cardNo: x.cardNo, hasPinfl: !!x.pinfl, hasIcd: !!r.icd, doctor: users.get(r.doctorId), createdAt: r.createdAt, sync: r.sync || '', syncAt: r.syncAt, syncNote: r.syncNote }
+      }) }
+    }],
+    'dhp.bundle': [['admin'], (u, p) => {
+      const record = need('records', p.id, 'Varaqa'), patient = store.get('patients', record.patientId)
+      if (!patient.pinfl && !p.preview) fail('Bemorning JShShIR raqami kiritilmagan')
+      const day = record.createdAt.slice(0, 10), same = (r) => r.doctorId === record.doctorId && r.createdAt.slice(0, 10) === day
+      return visitBundle({
+        patient, record, doctor: store.get('users', record.doctorId).name, uuid: () => crypto.randomUUID(),
+        courses: store.all('prescriptions', { patientId: patient.id }).filter(same), orders: store.all('orders', { patientId: patient.id, status: 'done' }).filter(same),
+      })
+    }, true],
+
+    // ---- Palatalar ----
+    'wards.list': [['reception', 'doctor', 'nurse', 'ceo', 'admin'], () => {
+      const users = nameMap('users')
+      const stays = store.all('stays', { status: 'active' }).map((s) => {
+        const p = store.get('patients', s.patientId)
+        return { ...s, patient: p.name, cardNo: p.cardNo, allergies: p.allergies, doctor: users.get(s.doctorId) ?? null, due: total(stayItems(s)) }
+      })
+      return store.all('wards').map((w) => ({ ...w, stays: stays.filter((s) => s.wardId === w.id) }))
+    }],
+    'wards.save': [['admin', 'ceo'], (u, p) => {
+      const fields = {
+        name: str(p.name, 'Palata nomi', { required: true, max: 60 }), type: oneOf(p.type, WARDS, 'Turi'), floor: str(p.floor, 'Qavat', { max: 20 }),
+        beds: int(p.beds, 'Joylar soni', { min: 1, max: 100 }), price: int(p.price || 0, 'Narx'), active: p.active !== false,
+      }
+      if (store.all('wards').some((w) => w.id !== Number(p.id) && w.name.toLowerCase() === fields.name.toLowerCase())) fail('Bunday nomli palata bor')
+      if (!p.id) return store.insert('wards', fields)
+      const ward = need('wards', p.id, 'Palata'), taken = store.all('stays', { wardId: ward.id, status: 'active' })
+      if (taken.length && !fields.active) fail('Palatada bemor bor. Avval bemorlarni chiqaring')
+      if (taken.some((s) => s.bed > fields.beds)) fail(`${Math.max(...taken.map((s) => s.bed))}-joyda bemor bor. Joylar sonini bundan kamaytirib bo'lmaydi`)
+      return store.update('wards', ward.id, fields)
+    }, true],
+    'stays.admit': [['reception', 'doctor', 'admin'], (u, p) => {
+      const patient = need('patients', p.patientId, 'Bemor')
+      if (store.all('stays', { patientId: patient.id, status: 'active' }).length) fail('Bu bemor allaqachon palatada yotibdi', 409)
+      const { ward, bed } = freeBed(p.wardId, p.bed)
+      const doctor = u.role === 'doctor' ? u : p.doctorId ? activeUser(p.doctorId, 'doctor', 'Doktor') : null
+      const stay = store.insert('stays', {
+        patientId: patient.id, wardId: ward.id, bed, doctorId: doctor?.id ?? null, reason: str(p.reason, 'Sabab'),
+        status: 'active', admittedAt: now(), since: now(), charges: [], createdBy: u.id,
+      })
+      notify([...byRole('nurse'), ...(doctor && doctor.id !== u.id ? [doctor] : [])], 'ward', 'Palataga bemor yotqizildi', `${patient.name}: ${ward.name}, ${bed}-joy`, '/wards')
+      return stay
+    }, true],
+    'stays.move': [['reception', 'doctor', 'nurse', 'admin'], (u, p) => {
+      const stay = activeStay(p.id)
+      const { ward, bed } = freeBed(p.wardId, p.bed)
+      const patch = { wardId: ward.id, bed }
+      const days = Math.floor(diffMinutes(now(), stay.since) / DAY)
+      if (ward.id !== stay.wardId && days > 0) {
+        patch.charges = [...stay.charges, segment(store.get('wards', stay.wardId), days)]
+        patch.since = addMinutes(stay.since, days * DAY)
+      }
+      return store.update('stays', stay.id, patch)
+    }, true],
+    'stays.discharge': [['reception', 'doctor', 'admin'], (u, p) => {
+      const stay = activeStay(p.id)
+      const items = stayItems(stay).filter((i) => i.price > 0)
+      const invoice = items.length ? addInvoice(u, stay.patientId, items, 'stay', stay.doctorId) : null
+      if (invoice) notify(byRole('cashier'), 'money', 'Bemor palatadan chiqdi', `${store.get('patients', stay.patientId).name}: ${invoice.total} so'm hisob ochildi`, '/invoices')
+      return store.update('stays', stay.id, { status: 'done', dischargedAt: now(), invoiceId: invoice?.id ?? null })
+    }, true],
+
+    // ---- Apteka va ombor ----
+    'products.list': [ALL, () => store.all('products').sort((a, b) => a.name.localeCompare(b.name))],
+    'products.save': [['pharmacist', 'admin', 'ceo'], (u, p) => {
+      const fields = {
+        name: str(p.name, 'Nomi', { required: true, max: 120 }), kind: oneOf(p.kind, KINDS, 'Turi'), unit: str(p.unit, "O'lchov birligi", { required: true, max: 20 }),
+        price: int(p.price, 'Narx'), minQty: int(p.minQty || 0, 'Eng kam qoldiq'), expires: p.expires ? date(p.expires, 'Yaroqlilik muddati') : '', active: p.active !== false,
+      }
+      if (store.all('products').some((x) => x.id !== Number(p.id) && x.name.toLowerCase() === fields.name.toLowerCase())) fail("Bu nomli mahsulot ro'yxatda bor")
+      if (p.id) { need('products', p.id, 'Mahsulot'); return store.update('products', p.id, fields) }
+      const first = int(p.qty || 0, 'Soni')
+      const product = store.insert('products', { ...fields, qty: 0 })
+      if (first) moveStock(u, product, 'in', first)
+      return store.get('products', product.id)
+    }, true],
+    'products.move': [['pharmacist', 'admin', 'ceo'], (u, p) => {
+      const product = need('products', p.id, 'Mahsulot')
+      const type = oneOf(p.type, { in: 1, out: 1 }, 'Turi'), qty = int(p.qty, 'Soni', { min: 1, max: 1e6 })
+      const note = str(p.note, 'Sabab', { required: type === 'out' })
+      if (type === 'in' && p.expires) store.update('products', product.id, { expires: date(p.expires, 'Yaroqlilik muddati') })
+      return moveStock(u, product, type, type === 'in' ? qty : -qty, { note })
+    }, true],
+    'products.sell': [['pharmacist', 'admin'], (u, p) => {
+      const patient = need('patients', p.patientId, 'Bemor')
+      if (!Array.isArray(p.items) || !p.items.length || p.items.length > 50) fail('Dori tanlanmagan')
+      if (new Set(p.items.map((i) => Number(i.productId))).size !== p.items.length) fail('Bitta dori ikki marta yozilgan')
+      const lines = p.items.map((i) => {
+        const product = need('products', i.productId, 'Dori')
+        if (!product.active) fail(`${product.name} hozir faol emas`)
+        if (product.expires && product.expires < today()) fail(`${product.name}: yaroqlilik muddati o'tgan`)
+        return { product, qty: int(i.qty, 'Soni', { min: 1, max: 1000 }) }
+      })
+      const allergy = words(patient.allergies)
+      const risky = lines.find(({ product }) => words(product.name).some((d) => allergy.some((a) => d.startsWith(a) || a.startsWith(d))))
+      if (risky && !p.confirmAllergy) fail(`Diqqat: bemorda allergiya bor (${patient.allergies})`, 409, 'ALLERGY')
+      const items = lines.filter((l) => l.product.price > 0).map(({ product, qty }) => ({ name: product.name, price: product.price, qty }))
+      const invoice = items.length ? addInvoice(u, patient.id, items, 'pharmacy') : null
+      for (const { product, qty } of lines) moveStock(u, product, 'sale', -qty, { patientId: patient.id, invoiceId: invoice?.id ?? null })
+      return invoice
+    }, true],
+    'stock.list': [['pharmacist', 'admin', 'ceo'], (u, p) => {
+      const users = nameMap('users'), patients = nameMap('patients'), products = new Map(store.all('products').map((x) => [x.id, x]))
+      return store.all('stockMoves', range(p).where).reverse()
+        .map((m) => ({ ...m, product: products.get(m.productId).name, unit: products.get(m.productId).unit, patient: patients.get(m.patientId) ?? null, author: users.get(m.createdBy) }))
+    }],
+
     // ---- Dashboardlar ----
     'stats.cards': [ALL, (u) => {
       const from = addDays(today(), -13), to = today()
@@ -445,7 +714,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
         admin: ['patients', 'visits', 'injections', 'income'], ceo: ['patients', 'visits', 'injections', 'income'],
         reception: ['patients', 'visits', 'done', 'cancelled'], doctor: ['visits', 'records', 'courses', 'done'],
         nurse: ['mine', 'injections'], cashier: ['income', 'cash', 'payments', 'expense'],
-      }[u.role]
+      }[u.role] ?? []
       return keys.map((k) => cards[k]())
     }],
     'stats.doctor': [['doctor'], (u) => {
@@ -499,7 +768,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
       const income = sum(payments), expense = sum(expenses)
       const departments = Object.entries(Object.groupBy(doctors, (d) => d.specialty)).map(([name, list]) => ({ name, visits: sum(list, 'visits') }))
         .sort((a, b) => b.visits - a.visits)
-      const sources = { appointment: 'Doktor qabuli', injection: 'Ukollar', service: 'Tahlil va xizmatlar' }
+      const sources = { appointment: 'Doktor qabuli', injection: 'Ukollar', service: 'Tahlil va xizmatlar', lab: 'Laboratoriya', stay: 'Palatalar', pharmacy: 'Apteka' }
       const treatments = Object.entries(sources).map(([key, name]) => {
         const own = payments.filter((x) => invoices.get(x.invoiceId)?.source === key)
         return { key, name, count: new Set(own.map((x) => x.invoiceId)).size, amount: sum(own) }
@@ -533,7 +802,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
     'services.save': [['admin', 'ceo'], (u, p) => {
       const fields = {
         name: str(p.name, 'Xizmat nomi', { required: true, max: 120 }), price: int(p.price, 'Narx'),
-        category: oneOf(p.category, { service: 1, injection: 1, lab: 1 }, 'Turi'), active: p.active !== false,
+        category: oneOf(p.category, { service: 1, injection: 1, lab: 1 }, 'Turi'), panel: oneOf(p.panel || 'free', PANELS, 'Tahlil andozasi'), active: p.active !== false,
       }
       if (!p.id) return store.insert('services', fields)
       need('services', p.id, 'Xizmat')
@@ -589,7 +858,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
     const user = store.get('users', session.userId)
     return user?.active ? { session, user } : null
   }
-  const auditDetail = (p) => ['id', 'patientId', 'invoiceId', 'login', 'status', 'amount', 'drug', 'name', 'refund']
+  const auditDetail = (p) => ['id', 'patientId', 'invoiceId', 'login', 'status', 'amount', 'drug', 'name', 'refund', 'wardId', 'bed', 'type', 'qty']
     .filter((k) => p[k] !== undefined && p[k] !== '').map((k) => `${k}: ${String(p[k]).slice(0, 80)}`).join(', ')
   const log = (userId, action, detail) => store.insert('audit', { userId, action, detail, createdAt: now() })
 
@@ -607,6 +876,8 @@ export function createApi({ store, auth, info = () => ({}) }) {
         return { token, user: publicUser(user) }
       })
     },
+    // Faqat server DHP javobini olgandan keyin chaqiradi, brauzerdan chaqirib bo'lmaydi.
+    synced(id, ok, note) { return store.transaction(() => store.update('records', id, { sync: ok ? 'sent' : 'error', syncAt: now(), syncNote: String(note ?? '').slice(0, 500) })) },
     logout(token) { if (token) store.transaction(() => store.remove('sessions', { tokenHash: auth.tokenHash(token) })) },
     call(token, action, params = {}) {
       const found = sessionOf(token) ?? fail('Tizimga kiring', 401)

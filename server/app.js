@@ -1,3 +1,4 @@
+import { dhpReady, sendBundle } from './dhp.js'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import express from 'express'
@@ -63,6 +64,17 @@ export function createApp({ api, distDir }) {
     api.logout(readCookie(req))
     res.clearCookie(COOKIE, { path: '/' })
     res.json({ data: null })
+  })
+  app.post('/api/dhp.send', async (req, res) => {
+    const bundle = api.call(readCookie(req), 'dhp.bundle', { id: req.body?.id })
+    if (!dhpReady) return res.status(400).json({ error: 'DMED ulanishi hali sozlanmagan' })
+    let place
+    try { place = await sendBundle(bundle) } catch (error) {
+      api.synced(req.body.id, false, error.message)
+      return res.status(502).json({ error: error.message })
+    }
+    api.synced(req.body.id, true, place)
+    res.json({ data: { place } })
   })
   app.post('/api/:action', (req, res) => {
     res.json({ data: api.call(readCookie(req), req.params.action, req.body) ?? null })

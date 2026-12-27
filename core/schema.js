@@ -2,13 +2,13 @@
 // Turlar: text, int, bool, json
 export const SCHEMA = {
   users: {
-    name: 'text', login: 'text', passHash: 'text', role: 'text', specialty: 'text',
+    name: 'text', login: 'text', passHash: 'text', role: 'text', specialty: 'text', department: 'text',
     room: 'text', phone: 'text', price: 'int', active: 'bool', createdAt: 'text',
   },
   sessions: { tokenHash: 'text', userId: 'int', expiresAt: 'text' },
   patients: {
     cardNo: 'text', name: 'text', birth: 'text', gender: 'text', phone: 'text', address: 'text',
-    blood: 'text', allergies: 'text', chronic: 'text', createdAt: 'text', createdBy: 'int',
+    blood: 'text', allergies: 'text', chronic: 'text', pinfl: 'text', createdAt: 'text', createdBy: 'int',
   },
   appointments: {
     patientId: 'int', doctorId: 'int', date: 'text', time: 'text', reason: 'text',
@@ -18,6 +18,17 @@ export const SCHEMA = {
     patientId: 'int', doctorId: 'int', appointmentId: 'int', createdAt: 'text', updatedAt: 'text',
     complaint: 'text', pressure: 'text', temperature: 'text', pulse: 'text', weight: 'text',
     diagnosis: 'text', icd: 'text', treatment: 'text', notes: 'text',
+    department: 'text', extra: 'json', sync: 'text', syncAt: 'text', syncNote: 'text',
+  },
+  // Klinikaga kelguncha bo'lgan kasalliklar, ukollar, operatsiyalar: bemor so'zidan yoziladi
+  pastHistory: { patientId: 'int', kind: 'text', title: 'text', period: 'text', note: 'text', createdBy: 'int', createdAt: 'text' },
+  orders: {
+    patientId: 'int', doctorId: 'int', serviceId: 'int', invoiceId: 'int', name: 'text', panel: 'text', note: 'text', status: 'text',
+    results: 'json', conclusion: 'text', createdAt: 'text', doneAt: 'text', doneBy: 'int',
+  },
+  leads: {
+    name: 'text', phone: 'text', source: 'text', interest: 'text', status: 'text', note: 'text', nextAt: 'text',
+    patientId: 'int', createdBy: 'int', createdAt: 'text', updatedAt: 'text',
   },
   prescriptions: {
     patientId: 'int', doctorId: 'int', nurseId: 'int', serviceId: 'int', invoiceId: 'int',
@@ -31,7 +42,7 @@ export const SCHEMA = {
   notifications: {
     userId: 'int', type: 'text', title: 'text', body: 'text', link: 'text', read: 'bool', createdAt: 'text',
   },
-  services: { name: 'text', category: 'text', price: 'int', active: 'bool' },
+  services: { name: 'text', category: 'text', panel: 'text', price: 'int', active: 'bool' },
   invoices: {
     patientId: 'int', items: 'json', total: 'int', paid: 'int', status: 'text',
     source: 'text', doctorId: 'int', createdBy: 'int', createdAt: 'text',
@@ -41,6 +52,16 @@ export const SCHEMA = {
     cashierId: 'int', createdAt: 'text',
   },
   expenses: { category: 'text', amount: 'int', note: 'text', createdBy: 'int', createdAt: 'text' },
+  wards: { name: 'text', type: 'text', floor: 'text', beds: 'int', price: 'int', active: 'bool' },
+  stays: {
+    patientId: 'int', wardId: 'int', bed: 'int', doctorId: 'int', reason: 'text', status: 'text',
+    admittedAt: 'text', since: 'text', charges: 'json', dischargedAt: 'text', invoiceId: 'int', createdBy: 'int',
+  },
+  products: { name: 'text', kind: 'text', unit: 'text', price: 'int', qty: 'int', minQty: 'int', expires: 'text', active: 'bool' },
+  stockMoves: {
+    productId: 'int', type: 'text', qty: 'int', left: 'int', patientId: 'int', invoiceId: 'int',
+    note: 'text', createdBy: 'int', createdAt: 'text',
+  },
   settings: { key: 'text', value: 'text' },
   audit: { userId: 'int', action: 'text', detail: 'text', createdAt: 'text' },
 }
@@ -51,12 +72,20 @@ export const INDEXES = [
   ['prescriptions', 'patientId'], ['injections', 'dueAt'], ['injections', 'prescriptionId'],
   ['injections', 'patientId'], ['notifications', 'userId'], ['invoices', 'patientId'],
   ['invoices', 'status'], ['payments', 'invoiceId'], ['payments', 'createdAt'],
+  ['orders', 'patientId'], ['orders', 'status'], ['pastHistory', 'patientId'], ['leads', 'status'],
+  ['stays', 'status'], ['stays', 'patientId'], ['stockMoves', 'createdAt'], ['stockMoves', 'invoiceId'],
 ]
 
 export const ROLES = {
   admin: 'Admin (dasturchi)', ceo: 'CEO', reception: 'Reception',
-  doctor: 'Doktor', nurse: 'Hamshira', cashier: 'Kassir',
+  doctor: 'Doktor', nurse: 'Hamshira', cashier: 'Kassir', pharmacist: 'Aptekachi', lab: 'Laborant',
 }
 export const ROUTES = { im: 'Mushak ichiga', iv: 'Vena ichiga', sc: 'Teri ostiga', drip: 'Tomchilab' }
 export const METHODS = { cash: 'Naqd', card: 'Karta', click: 'Click', payme: 'Payme', transfer: "O'tkazma" }
+export const WARDS = { common: 'Umumiy', lux: 'Lyuks', intensive: 'Reanimatsiya', child: 'Bolalar', day: 'Kunduzgi' }
+export const KINDS = { drug: 'Dori', item: 'Mahsulot' }
+export const MOVES = { in: 'Kirim', out: 'Chiqim', sale: 'Bemorga berildi', return: 'Qaytdi' }
+export const PAST = { disease: 'Kasallik', injection: 'Ukol yoki dori', surgery: 'Operatsiya', vaccine: 'Emlash', other: 'Boshqa' }
+export const LEADS = { new: 'Yangi', contacted: "Bog'lanildi", booked: 'Qabulga yozildi', came: 'Keldi', lost: "Yo'qotildi" }
+export const SOURCES = { instagram: 'Instagram', telegram: 'Telegram', facebook: 'Facebook', site: 'Sayt', call: "Qo'ng'iroq", friend: 'Tanishidan', other: 'Boshqa' }
 export const APPT = { waiting: 'Kutmoqda', in_progress: 'Qabulda', done: 'Yakunlandi', cancelled: 'Bekor qilindi' }

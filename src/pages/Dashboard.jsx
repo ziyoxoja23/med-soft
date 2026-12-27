@@ -5,12 +5,14 @@ import { METHODS, ROUTES } from '../../core/schema.js'
 import { addDays, today } from '../../core/time.js'
 import { Bars, Donut } from '../charts.jsx'
 import { useData } from '../lib/client.js'
-import { day, fullDay, hour, money, num, short, stamp } from '../lib/format.js'
+import { currency, day, fullDay, hour, money, monthName, num, short, stamp } from '../lib/format.js'
 import { Avatar, Badge, Button, Card, Empty, Kebab, Loaded, PageHead, Person, Stat, Table, Tabs, TrendCard, useApp } from '../ui.jsx'
 import { Queue, useVisitActions } from './Appointments.jsx'
 import Injections from './Injections.jsx'
 import { InvoiceTable } from './Invoices.jsx'
-import { AppointmentForm, ApptBadge, DateRange, InvoiceForm, PatientForm, doseState } from './shared.jsx'
+import Lab from './Lab.jsx'
+import Pharmacy from './Pharmacy.jsx'
+import { AppointmentForm, ApptBadge, DateRange, InvoiceForm, PatientForm, WalkInForm, doseState } from './shared.jsx'
 
 const CARDS = {
   patients: ['Yangi bemorlar', UserPlus], visits: ['Qabullar', CalendarHeart], done: ['Yakunlangan qabullar', CalendarCheck], cancelled: ['Bekor qilingan', Ban],
@@ -20,7 +22,7 @@ const CARDS = {
 const TONES = ['blue', 'orange', 'cyan', 'teal']
 const Trends = () => {
   const { data } = useData('stats.cards')
-  return <div className="stats">{(data ?? []).map((c, i) => <TrendCard key={c.key} icon={CARDS[c.key][1]} label={CARDS[c.key][0]} tone={TONES[i]} value={c.money ? `${short(c.value)}${Math.abs(c.value) < 1000 ? " so'm" : ''}` : num(c.value)} change={c.change} series={c.series} good={['cancelled', 'expense'].includes(c.key) ? -1 : 1} />)}</div>
+  return <div className="stats">{(data ?? []).map((c, i) => <TrendCard key={c.key} icon={CARDS[c.key][1]} label={CARDS[c.key][0]} tone={TONES[i]} value={c.money ? `${short(c.value)}${Math.abs(c.value) < 1000 ? ` ${currency()}` : ''}` : num(c.value)} change={c.change} series={c.series} good={['cancelled', 'expense'].includes(c.key) ? -1 : 1} />)}</div>
 }
 const More = ({ to, children = "Barchasini ko'rish" }) => <Link className="btn light small" to={to}>{children}</Link>
 const VISITS = [{ key: 'done', label: 'Yakunlangan', color: '#00D3C7' }, { key: 'waiting', label: 'Kutilmoqda', color: '#0E9FDB' }, { key: 'cancelled', label: 'Bekor qilingan', color: '#3538CD' }]
@@ -38,7 +40,7 @@ function CalendarCard() {
   const next = list.data?.filter((a) => a.status !== 'cancelled') ?? []
   return (
     <Card title="Qabullar" className="calendar">
-      <div className="cal-head"><button type="button" className="icon-btn small" aria-label="Oldingi oy" onClick={() => move(-1)}><ChevronLeft size={15} /></button><b>{day(first).replace('1-', '')} {month.slice(0, 4)}</b><button type="button" className="icon-btn small" aria-label="Keyingi oy" onClick={() => move(1)}><ChevronRight size={15} /></button></div>
+      <div className="cal-head"><button type="button" className="icon-btn small" aria-label="Oldingi oy" onClick={() => move(-1)}><ChevronLeft size={15} /></button><b>{monthName(first)} {month.slice(0, 4)}</b><button type="button" className="icon-btn small" aria-label="Keyingi oy" onClick={() => move(1)}><ChevronRight size={15} /></button></div>
       <div className="cal-grid">{['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map((d) => <b key={d}>{d}</b>)}{weeks.map((d) => <button key={d} type="button" aria-label={fullDay(d)} aria-pressed={d === date} className={`${d.slice(0, 7) === month ? '' : 'out'}${d === today() ? ' now' : ''}`} onClick={() => setDate(d)}>{Number(d.slice(8))}</button>)}</div>
       <ul className="cal-list">{next.slice(0, 3).map((a) => <li key={a.id}><Link to={`/patients/${a.patientId}`}><b>{a.patient}</b><small><CalendarClock size={12} aria-hidden /> {fullDay(a.date)}, {a.time}</small></Link><Avatar name={a.doctor} size={28} /></li>)}{list.data && !next.length && <li className="none">Bu kunga qabul yo'q</li>}</ul>
       <Link className="btn soft" to="/appointments">Barcha qabullar</Link>
@@ -115,10 +117,11 @@ function Reception() {
   const go = useNavigate()
   return (
     <>
-      <PageHead title="Reception dashboard"><Button icon={Plus} onClick={() => setModal('visit')}>Yangi qabul</Button><Button kind="light" icon={UserPlus} onClick={() => setModal('patient')}>Yangi bemor</Button></PageHead>
+      <PageHead title="Reception dashboard"><Button kind="light" icon={UserPlus} onClick={() => setModal('patient')}>Yangi bemor</Button><Button kind="light" icon={CalendarPlus} onClick={() => setModal('visit')}>Qabulga yozish</Button><Button icon={Plus} onClick={() => setModal('walkin')}>Ko'rikka keldi</Button></PageHead>
       <Trends />
       <div className="grid-main"><div><h2 className="section">Bugungi navbat</h2><Queue date={today()} compact /></div><CalendarCard /></div>
       {modal === 'patient' && <PatientForm onClose={() => setModal(null)} onSaved={(p) => go(`/patients/${p.id}`)} />}
+      {modal === 'walkin' && <WalkInForm onClose={() => setModal(null)} />}
       {modal === 'visit' && <AppointmentForm onClose={() => setModal(null)} />}
     </>
   )
@@ -138,6 +141,6 @@ function Cashier() {
 
 export default function Dashboard() {
   const { user } = useApp()
-  const Page = { reception: Reception, doctor: Doctor, nurse: Injections, cashier: Cashier, ceo: Management, admin: Management }[user.role]
+  const Page = { reception: Reception, doctor: Doctor, nurse: Injections, cashier: Cashier, pharmacist: Pharmacy, lab: Lab, ceo: Management, admin: Management }[user.role]
   return <Page />
 }

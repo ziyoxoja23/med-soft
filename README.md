@@ -58,3 +58,16 @@ faqat baza brauzerning localStorage'ida turadi.
 - `server/` Express API (`POST /api/<amal>`), SQLite, parollar (scrypt), sessiyalar
 - `src/` React interfeys
 - `test/` testlar: `npm test`
+
+## DMED / DHP bilan ulanish
+
+Admin panelidagi "DMED almashinuvi" sahifasi har bir kasallik varaqasini davlat platformasining UZ Core (HL7 FHIR R5) qoidasi bo'yicha xabarga aylantiradi. Yuborish faqat server sozlangandan keyin ishlaydi:
+
+| O'zgaruvchi | Ma'nosi |
+| --- | --- |
+| `DHP_BASE_URL` | FHIR serveri. Sinov uchun `https://playground.dhp.uz/fhir`, ishchi server `https://fhir.dhp.uz` |
+| `DHP_TOKEN_URL` | OAuth 2.0 token manzili (sso.dhp.uz/docs da ko'rsatiladi) |
+| `DHP_CLIENT_ID`, `DHP_CLIENT_SECRET` | Vazirlik yoki Uzinfocom bergan kalit |
+| `DHP_SCOPE` | Kerak bo'lsa |
+
+Ukol yuborilganda dori nomi matn ko'rinishida ketadi: INN/ATC kodlari ro'yxati hali ulanmagan, shuning uchun qilingan har bir ukol (MedicationAdministration) yuborilmaydi, faqat tayinlov yuboriladi. Haqiqiy serverga yuborishdan oldin xabarni `validator.fhir.org` da `uz.dhp.core` bilan tekshiring.

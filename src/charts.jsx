@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from './lib/i18n.js'
 import { day, money, num, short } from './lib/format.js'
 
 const niceMax = (v) => { const p = 10 ** Math.floor(Math.log10(v || 1)); return [1, 2, 3, 4, 5, 8, 10].map((k) => k * p).find((x) => x >= v) }
@@ -34,7 +35,7 @@ export function Bars({ data, series, stacked, line, isMoney, height = 260 }) {
   const column = (x, top, bottom, round) => { const h = bottom - top, r = round ? Math.min(4, bar / 2, h) : 0; return `M${x},${bottom}v${-(h - r)}q0,${-r} ${r},${-r}h${bar - 2 * r}q${r},0 ${r},${r}v${h - r}z` }
   return (
     <div className="chart" ref={box}>
-      {width > 0 && <svg width={width} height={height} role="img" aria-label={rows.map((r) => r.label).join(', ')} onPointerLeave={() => setHover(null)}>
+      {width > 0 && <svg width={width} height={height} role="img" aria-label={rows.map((r) => t(r.label)).join(', ')} onPointerLeave={() => setHover(null)}>
         {[0, 0.25, 0.5, 0.75, 1].map((k) => <g key={k}><line x1={L} x2={width} y1={y(max * k)} y2={y(max * k)} className="grid" /><text x={L - 8} y={y(max * k) + 4} textAnchor="end">{isMoney ? short(max * k) : num(max * k)}</text></g>)}
         {data.map((d, i) => {
           let base = T + plot
@@ -64,7 +65,7 @@ export function Donut({ items, label, total }) {
   let at = 0
   return (
     <div className="donut">
-      <svg viewBox="0 0 190 190" role="img" aria-label={items.map((i) => `${i.label}: ${i.value}`).join(', ')}>
+      <svg viewBox="0 0 190 190" role="img" aria-label={items.map((i) => `${t(i.label)}: ${i.value}`).join(', ')}>
         {!sum && <circle cx="95" cy="95" r={R} fill="none" stroke="#E7E8EB" strokeWidth="28" />}
         {items.map((i) => { const len = sum ? (i.value / sum) * C : 0, from = at; at += len; return len > 0 && <circle key={i.label} cx="95" cy="95" r={R} fill="none" stroke={i.color} strokeWidth="28" strokeDasharray={`${Math.max(len - (len < C ? 2 : 0), 1)} ${C}`} strokeDashoffset={-from} transform="rotate(-90 95 95)"><title>{`${i.label}: ${num(i.value)}`}</title></circle> })}
         <text x="95" y="89" textAnchor="middle" className="donut-label">{label}</text><text x="95" y="112" textAnchor="middle" className="donut-total">{num(total ?? sum)}</text>

@@ -7,6 +7,7 @@ import { CalendarRange, ChevronDown } from 'lucide-react'
 import { DEPARTMENTS, SPECIALTIES, fieldsOf } from '../../core/specialties.js'
 import { Badge, Button, Form, Modal, PatientPicker, useApp } from '../ui.jsx'
 
+export const WEEK = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya']
 const APPT_TONE = { waiting: 'amber', in_progress: 'blue', done: 'green', cancelled: 'red' }
 export const ApptBadge = ({ status }) => <Badge outline tone={APPT_TONE[status]}>{APPT[status]}</Badge>
 export const InvoiceBadge = ({ invoice: i }) => (i.paid > i.total ? <Badge outline tone="red">Pul qaytarilsin</Badge>

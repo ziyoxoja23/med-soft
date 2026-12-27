@@ -25,7 +25,7 @@ import Store from './pages/Store.jsx'
 // Kerak bo'lgandagina yuklanadigan sahifalar: ilova telefonda tezroq ochiladi.
 const later = (load, name = 'default') => lazy(() => load().then((m) => ({ default: m[name] })))
 const Patient = later(() => import('./pages/Patient.jsx'))
-const Doctors = later(() => import('./pages/Doctors.jsx'))
+const Doctors = later(() => import('./pages/Doctors.jsx')), Doctor = later(() => import('./pages/Doctors.jsx'), 'Doctor')
 const Wards = later(() => import('./pages/Wards.jsx'))
 const Leads = later(() => import('./pages/Leads.jsx'))
 const Clients = later(() => import('./pages/Clients.jsx'))
@@ -33,6 +33,7 @@ const Dmed = later(() => import('./pages/Dmed.jsx'))
 const Cash = later(() => import('./pages/Cash.jsx'))
 const Invoices = later(() => import('./pages/Invoices.jsx')), Invoice = later(() => import('./pages/Invoices.jsx'), 'Invoice')
 const Finance = later(() => import('./pages/Finance.jsx')), MyPay = later(() => import('./pages/Finance.jsx'), 'MyPay')
+const Reports = later(() => import('./pages/Reports.jsx'))
 const Settings = later(() => import('./pages/Manage.jsx'), 'Settings')
 const Audit = later(() => import('./pages/Developer.jsx'), 'Audit'), Database = later(() => import('./pages/Developer.jsx'), 'Database'), System = later(() => import('./pages/Developer.jsx'), 'System')
 
@@ -44,8 +45,10 @@ const PAGES = [
   ['/invoices', Invoices, ['cashier', 'accountant', 'reception', 'ceo', 'admin']],
   ['/invoices/:id', Invoice, ['cashier', 'accountant', 'reception', 'ceo', 'admin']],
   ['/finance/:tab?', Finance, ['accountant', 'ceo', 'admin']],
+  ['/reports/:tab?', Reports, ['accountant', 'ceo', 'admin']],
   ['/my-pay', MyPay, ['reception', 'doctor', 'nurse', 'manager', 'cashier', 'accountant', 'pharmacist', 'storekeeper', 'lab']],
   ['/doctors', Doctors, ['ceo', 'admin']],
+  ['/doctors/:id', Doctor, ['reception', 'ceo', 'admin']],
   ['/cash', Cash, ['cashier', 'accountant', 'ceo', 'admin']],
   ['/wards', Wards, ['reception', 'doctor', 'nurse', 'manager', 'ceo', 'admin']],
   ['/pharmacy', Pharmacy, ['pharmacist', 'doctor', 'nurse', 'ceo', 'admin']],
@@ -63,9 +66,9 @@ const PAGES = [
 ]
 
 function Main({ user, setUser }) {
-  const settings = useData('settings.get', {}, 60e3)
+  const settings = useData('settings.get', {}, 60e3), photos = useData('staff.photos', {}, 120e3)
   return (
-    <App.Provider value={{ user, setUser, settings: settings.data ?? {} }}>
+    <App.Provider value={{ user, setUser, settings: settings.data ?? {}, photos: photos.data }}>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />

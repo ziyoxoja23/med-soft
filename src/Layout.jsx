@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, BedDouble, Banknote, Bell, BellRing, ChartPie, CalendarClock, CalendarDays, Check, ChevronLeft, CircleUserRound, ClipboardList, Contact, Database, DoorOpen, FlaskConical, HandCoins, HeartPulse, History, LayoutDashboard, Menu, PanelLeft, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, Warehouse, X } from 'lucide-react'
+import { Activity, BedDouble, Banknote, Bell, BellRing, ChartPie, CalendarClock, CalendarDays, ArrowLeft, ChartColumn, Check, ChevronLeft, ChevronRight, ChevronsUpDown, CircleUserRound, ClipboardList, Contact, Database, FlaskConical, HandCoins, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserRound, Wallet, Warehouse, X } from 'lucide-react'
 import { ROLES } from '../core/schema.js'
 import { DEMO, live, query, send, useData, useLive } from './lib/client.js'
 import { stamp } from './lib/format.js'
@@ -9,6 +9,11 @@ import { t } from './lib/i18n.js'
 import { Alarm } from './Alarm.jsx'
 import { onMarked } from './lib/mark.js'
 import { Avatar, Form, LanguageSelect, Modal, Tile, useApp, useBarTitle, usePhone } from './ui.jsx'
+
+// Ichki sahifalari bor bo'limlar: menyuda ochilib turadi. [manzil, nomi, kim ko'radi]
+const FINANCE_TABS = [['/finance', 'Umumiy'], ['/finance/pay', 'Oyliklar'], ['/finance/expenses', 'Chiqimlar'], ['/finance/debts', 'Qarzlar'], ['/finance/cash', 'Kassa nazorati']]
+const REPORT_TABS = [['/reports/income', 'Tushum'], ['/reports/expenses', 'Chiqim'], ['/reports/profit', 'Foyda va zarar'], ['/reports/appointments', 'Qabullar', ['ceo', 'admin']], ['/reports/patients', 'Bemorlar', ['ceo', 'admin']]]
+const SETTINGS_TABS = [['/settings', "Klinika ma'lumotlari"], ['/settings/rooms', 'Xonalar'], ['/settings/staff', 'Xodimlar'], ['/settings/services', 'Xizmatlar'], ['/settings/products', 'Dori va mahsulotlar'], ['/settings/language', 'Til']]
 
 export const NAV = [
   ['Asosiy menyu', [
@@ -31,16 +36,14 @@ export const NAV = [
     ['/leads', Target, 'Lidlar', ['reception', 'manager', 'ceo', 'admin'], 'orange'],
   ]],
   ['Moliya', [
-    ['/finance', ChartPie, 'Moliya hisoboti', ['ceo', 'accountant', 'admin'], 'blue'],
-    ['/finance/pay', HandCoins, 'Oyliklar', ['accountant', 'ceo', 'admin'], 'purple'],
+    ['/finance', ChartPie, 'Moliya hisoboti', ['ceo', 'accountant', 'admin'], 'blue', FINANCE_TABS],
+    ['/reports', ChartColumn, 'Hisobotlar', ['ceo', 'accountant', 'admin'], 'purple', REPORT_TABS],
     ['/invoices', Receipt, 'Hisoblar', ['cashier', 'accountant', 'reception', 'ceo', 'admin'], 'green'],
     ['/cash', Wallet, 'Kassa', ['cashier', 'accountant', 'ceo', 'admin'], 'teal'],
   ]],
   ['Boshqaruv', [
     ['/shifts', CalendarClock, 'Smenalar', ['ceo', 'admin'], 'red'],
-    ['/settings/rooms', DoorOpen, 'Xonalar', ['ceo', 'admin'], 'orange'],
-    ['/settings/staff', UserCog, 'Xodimlar', ['ceo', 'admin'], 'blue'],
-    ['/settings', Settings, 'Sozlamalar', ['ceo', 'admin'], 'gray'],
+    ['/settings', Settings, 'Sozlamalar', ['ceo', 'admin'], 'gray', SETTINGS_TABS],
   ]],
   ['Dasturchi', [
     ['/dmed', Plug, 'DMED almashinuvi', ['admin'], 'green'],
@@ -142,6 +145,24 @@ function Notifications() {
   )
 }
 
+// Yon menyudagi bitta bo'lim. Ichki sahifalari bo'lsa, ro'yxat bo'lib ochiladi.
+function NavGroup({ icon: Icon, label, subs, home, narrow }) {
+  const { pathname } = useLocation()
+  const here = home || subs.some(([to]) => pathname === to || pathname.startsWith(`${to}/`))
+  const [open, setOpen] = useState(here)
+  const list = useRef(null)
+  useEffect(() => { if (here) setOpen(true) }, [here])
+  useEffect(() => { if (open && here) list.current?.scrollIntoView({ block: 'nearest' }) }, [open, here])
+  // Yig'ilgan menyuda faqat belgi turadi va birinchi sahifani ochadi.
+  if (narrow) return <NavLink to={subs[0][0]} title={label} className={here ? 'active' : ''}><Icon size={17} aria-hidden /><span>{label}</span></NavLink>
+  return <>
+    <button type="button" className={`group-btn${here ? ' active' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}><Icon size={17} aria-hidden /><span>{label}</span><ChevronRight size={15} className="arrow" aria-hidden /></button>
+    {open && <ul ref={list}>{subs.map(([to, name], i) => <li key={to}><NavLink to={to} end className={({ isActive }) => (isActive || (i === 0 && home) ? 'active' : '')}>{name}</NavLink></li>)}</ul>}
+  </>
+}
+// Yuqoridagi rangli tugma: lavozimning eng ko'p kerak bo'ladigan bo'limi.
+const SHORTCUT = { ceo: ['/reports/income', ChartColumn, 'Hisobotlar'], admin: ['/reports/income', ChartColumn, 'Hisobotlar'], accountant: ['/reports/income', ChartColumn, 'Hisobotlar'], reception: ['/clients', Contact, 'Mijozlar bazasi'], doctor: ['/injections', Syringe, 'Ukollar'], manager: ['/leads', Target, 'Lidlar'] }
+
 // "Qildim"dan keyin: nima belgilangani va qaytarish tugmasi.
 function Undo() {
   const [last, setLast] = useState(null)
@@ -193,12 +214,14 @@ export default function Layout() {
   return (
     <div className={`shell tabbed${menu ? ' menu-open' : ''}${narrow ? ' narrow' : ''}`}>
       <aside className="sidebar">
-        <div className="brand"><Link to="/"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Med Soft</span></Link><button type="button" className="collapse" onClick={collapse} aria-label={narrow ? 'Menyuni yoyish' : "Menyuni yig'ish"}><PanelLeft size={18} /></button></div>
+        <div className="brand"><Link to="/"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Med Soft</span></Link><button type="button" className="collapse" onClick={collapse} aria-label={narrow ? 'Menyuni yoyish' : "Menyuni yig'ish"}><ArrowLeft size={14} /></button></div>
         <div className="side-scroll">
-          <div className="clinic"><span aria-hidden><HeartPulse size={20} /></span><div><b>{settings.clinicName ?? ' '}</b><small>{settings.address}</small></div></div>
+          <div className="clinic"><span aria-hidden><HeartPulse size={20} /></span><div><b>{settings.clinicName ?? ' '}</b><small>{settings.address}</small></div><ChevronsUpDown size={15} aria-hidden /></div>
           <nav>{NAV.map(([group, items]) => {
             const mine = items.filter(([to, , , roles]) => (!roles || roles.includes(user.role)) && !(books && to === '/'))
-            const links = mine.map(([to, icon, label, , tone]) => <NavLink key={to} to={to} end={['/', '/settings', '/finance'].includes(to)} title={label} className={({ isActive }) => (isActive || (to === '/finance' && (/^\/finance\/(?!pay)/.test(pathname) || (books && pathname === '/'))) ? 'active' : '')}><Tile icon={icon} tone={tone} /><span>{label}</span></NavLink>)
+            const links = mine.map(([to, Icon, label, , , subs]) => (subs
+              ? <NavGroup key={to} icon={Icon} label={label} subs={subs.filter(([, , roles]) => !roles || roles.includes(user.role))} home={books && to === '/finance' && pathname === '/'} narrow={narrow} />
+              : <NavLink key={to} to={to} end={to === '/'} title={label}><Icon size={17} aria-hidden /><span>{label}</span></NavLink>))
             if (!mine.length) return null
             // Dasturchi bo'limi kundalik ishda kerak emas, shuning uchun yig'ilgan turadi.
             return group === 'Dasturchi' ? <details key={group} open={mine.some(([to]) => to === pathname) || undefined}><summary>{group}</summary>{links}</details> : <div key={group}>{group !== 'Asosiy menyu' && <h2>{group}</h2>}{links}</div>
@@ -212,8 +235,11 @@ export default function Layout() {
           {!root && <button type="button" className="bar-back" aria-label="Orqaga" onClick={() => (history.state?.idx === 0 ? go('/') : go(-1))}><ChevronLeft size={27} /></button>}
           <span className="bar-title" aria-hidden>{title}</span>
           {allowed('/patients') && !tabs.some(([to]) => to === '/patients') && <Link to="/patients" className="bar-search" aria-label="Bemorni qidirish"><Search size={21} /></Link>}
-          {allowed('/patients') ? <form className="search" onSubmit={(e) => { e.preventDefault(); go(`/patients?q=${encodeURIComponent(q)}`) }}><Search size={15} aria-hidden /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Bemorni qidirish" aria-label="Bemorni qidirish" /></form> : <span className="push" />}
+          {allowed('/patients') ? <form className="search" onSubmit={(e) => { e.preventDefault(); go(`/patients?q=${encodeURIComponent(q)}`) }}><Search size={15} aria-hidden /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Bemorni qidirish" aria-label="Bemorni qidirish" /><kbd>⌘ K</kbd></form> : <span className="push" />}
+          {SHORTCUT[user.role] && (([to, Icon, label]) => <Link className="btn gradient" to={to}><Icon size={15} aria-hidden />{label}</Link>)(SHORTCUT[user.role])}
           <LanguageSelect />
+          {allowed('/appointments') && <Link className="icon-btn round" to="/appointments" title="Qabullar" aria-label="Qabullar"><CalendarDays size={15} /></Link>}
+          {allowed('/settings') && <Link className="icon-btn round" to="/settings" title="Sozlamalar" aria-label="Sozlamalar"><Settings size={15} /></Link>}
           <Notifications />
           <div className="me" ref={me}><button type="button" onClick={() => setProfile(!profile)} aria-expanded={profile} aria-label={`${user.name}, profil`}><Avatar name={user.name} size={32} /><i className={online ? '' : 'off'} /></button>
             {profile && <div className="menu"><p><b>{user.name}</b><small>{ROLES[user.role]}</small></p>{!DEMO && <button type="button" onClick={() => { setProfile(false); setPasswords(true) }}>Parolni almashtirish</button>}{DEMO && <button type="button" onClick={logout}>Boshqa lavozimga o'tish</button>}<button type="button" className="danger" onClick={logout}>Chiqish</button></div>}</div>

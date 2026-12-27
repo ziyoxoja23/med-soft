@@ -17,7 +17,13 @@ export const Tile = ({ icon: Icon, tone = 'blue', size = 17, big }) => <span cla
 export const Badge = ({ tone = 'gray', outline, children }) => <span className={`badge ${tone}${outline ? ' outline' : ''}`}>{children}</span>
 const TINTS = ['blue', 'cyan', 'orange', 'teal', 'purple', 'rose']
 const tint = (name = '') => TINTS[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % TINTS.length]
-export const Avatar = ({ name, size = 36, square }) => <span className={`avatar ${tint(name)}${square ? ' square' : ''}`} style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden>{initials(name)}</span>
+// Xodimning rasmi bo'lsa rasm, bo'lmasa ismining bosh harflari chiqadi.
+export const Avatar = ({ name, size = 36, square }) => {
+  const photo = useApp()?.photos?.[name]
+  return <span className={`avatar ${tint(name)}${square ? ' square' : ''}`} style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden>{photo ? <img src={photo} alt="" width={size} height={size} /> : initials(name)}</span>
+}
+// Bemor va doktor sahifasi tepasidagi rangli yo'l-yo'l bezak
+export const Banner = () => <svg className="banner" viewBox="0 0 330 160" preserveAspectRatio="xMidYMid slice" aria-hidden><defs><linearGradient id="b1" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#2E37A4" /><stop offset="1" stopColor="#2E37A4" stopOpacity=".08" /></linearGradient><linearGradient id="b2" x1="1" y1="0" x2="0" y2="1"><stop stopColor="#00D3C7" /><stop offset="1" stopColor="#00D3C7" stopOpacity=".08" /></linearGradient></defs><path d="M0 0H110L190 105 160 130z" fill="url(#b1)" /><path d="M215 0H300L210 160H120z" fill="url(#b2)" /></svg>
 export const Person = ({ name, sub }) => <span className="person"><Avatar name={name} /><span><b>{name}</b>{sub && <small>{sub}</small>}</span></span>
 // Telefonda sahifa nomi yuqori to'q qatorda turadi, uni Layout chizadi.
 let barTitle = ''
@@ -31,18 +37,20 @@ export function PageHead({ title, sub, count, children }) {
   useTitle(title)
   return <header className="page-head"><div><h1>{title}{count && <span className="count">{count}</span>}</h1>{sub && <p>{sub}</p>}</div><div className="actions">{children}</div></header>
 }
+export const Facts = ({ items, square }) => <dl className={`facts${square ? ' square' : ''}`}>{items.map(([Icon, label, value, ok]) => <div key={label}><span aria-hidden><Icon size={16} /></span><div><dt>{label}</dt><dd>{ok !== undefined && value !== '-' && <i className={ok ? 'ok' : 'bad'} title={ok ? "Me'yorda" : "Me'yordan tashqarida"} />}{value}</dd></div></div>)}</dl>
 export const Card = ({ title, action, children, className = '' }) => (
   <section className={`card ${className}`}>{(title || action) && <div className="card-head"><h2>{title}</h2>{action}</div>}{children}</section>
 )
 export const Stat = ({ icon: Icon, label, value, note, tone = 'blue' }) => (
-  <div className="card stat"><span className={`stat-icon ${tone}`}><Icon size={18} aria-hidden /></span><p>{label}</p><strong>{value}</strong>{note && <small>{note}</small>}</div>
+  <div className={`card stat ${tone}`}><span className={`stat-icon ${tone}`}><Icon size={19} aria-hidden /></span><div><p>{label}</p><strong>{value}</strong>{note && <small>{note}</small>}</div></div>
 )
-const COLORS = { blue: '#0071e3', orange: '#e86f00', cyan: '#1c93ab', teal: '#1f9d4d' }
+const COLORS = { blue: '#2E37A4', orange: '#E04F16', cyan: '#06AED4', teal: '#0E9384' }
 export const TrendCard = ({ icon: Icon, label, value, change, series, tone = 'blue', good = 1 }) => (
-  <div className="card trend">
-    <div className="trend-top"><span className={`stat-icon ${tone}`}><Icon size={18} aria-hidden /></span><p>{label}</p></div>
-    <div className="trend-value"><strong>{value}</strong><Spark series={series} color={COLORS[tone]} kind={{ blue: 'accent', orange: 'area', cyan: 'bars', teal: 'area' }[tone]} /></div>
-    <small>{change !== null && <><span className={`pill ${change * good >= 0 ? 'up' : 'down'}`}>{change > 0 ? '+' : ''}{change}%</span> </>}oxirgi 7 kunda</small>
+  <div className={`card trend ${tone}`}>
+    <svg className="deco" viewBox="0 0 120 124" aria-hidden><path d="M0 0H62L108 124H0z" opacity=".5" /><path d="M0 0H40L62 70 0 96z" opacity=".5" /></svg>
+    <div className="trend-top"><span className={`stat-icon round ${tone}`}><Icon size={20} aria-hidden /></span>
+      <div>{change !== null && <span className={`pill ${change * good >= 0 ? 'up' : 'down'}`}>{change > 0 ? '+' : ''}{change}%</span>}<small>oxirgi 7 kunda</small></div></div>
+    <p>{label}</p><div className="trend-value"><strong>{value}</strong><Spark series={series} color={COLORS[tone]} kind={{ blue: 'accent', orange: 'area', cyan: 'bars', teal: 'area' }[tone]} /></div>
   </div>
 )
 
@@ -60,7 +68,7 @@ export function Kebab({ items, label = 'Amallar', text }) {
   }, [at])
   if (!list.length) return null
   const open = (e) => { const r = e.currentTarget.getBoundingClientRect(); setAt(at ? null : { right: innerWidth - r.right, ...(r.bottom + 44 * list.length + 20 > innerHeight ? { bottom: innerHeight - r.top + 4 } : { top: r.bottom + 4 }) }) }
-  return <span className="kebab" ref={box} onClick={(e) => e.stopPropagation()}><button type="button" className={text ? 'btn light' : 'icon-btn small'} aria-label={text ? undefined : label} aria-expanded={!!at} onClick={open}><MoreVertical size={15} aria-hidden />{text}</button>
+  return <span className="kebab" ref={box} onClick={(e) => e.stopPropagation()}><button type="button" className={text ? 'btn light' : 'icon-btn small'} aria-label={text ? undefined : label} aria-expanded={!!at} onClick={open}>{text ? <>{text}<ChevronDown size={14} aria-hidden /></> : <MoreVertical size={15} aria-hidden />}</button>
     {at && <span className="menu" style={at}>{list.map(([name, run, danger]) => <button key={name} type="button" className={danger ? 'danger' : ''} onClick={() => { setAt(null); run() }}>{name}</button>)}</span>}</span>
 }
 
@@ -115,8 +123,9 @@ export const Table = ({ head, children }) => {
   }, [])
   return <div className="table-wrap"><table ref={ref}><thead><tr>{head.map((h, i) => <th key={i} className={h?.right ? 'right' : undefined}>{h?.right ?? h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>
 }
-export const Tabs = ({ value, onChange, options }) => (
-  <div className="tabs" role="tablist">{options.map(([key, label, count]) => (
+// sub: kompyuterda shu bo'limlar yon menyuda turadi, shuning uchun tepada takrorlanmaydi.
+export const Tabs = ({ value, onChange, options, sub }) => (
+  <div className={`tabs${sub ? ' sub' : ''}`} role="tablist">{options.map(([key, label, count]) => (
     <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}>{label}{count > 0 && <span>{count}</span>}</button>
   ))}</div>
 )

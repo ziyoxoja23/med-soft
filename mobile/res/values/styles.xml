@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#0069D9</color>
-    <color name="danger">#D0021B</color>
-    <color name="dark">#F2F2F7</color>
-    <color name="cream">#F2F2F7</color>
-    <color name="lavender">#E6F1FD</color>
-    <color name="ink">#1D1D1F</color>
-    <color name="muted">#66666B</color>
+    <color name="primary">#2E37A4</color>
+    <color name="danger">#CF1717</color>
+    <color name="dark">#FFFFFF</color>
+    <color name="cream">#F5F6F8</color>
+    <color name="lavender">#EEEFFB</color>
+    <color name="ink">#0A1B39</color>
+    <color name="muted">#5F6B7D</color>
     <style name="App" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorPrimary">@color/primary</item>
         <item name="android:colorAccent">@color/primary</item>

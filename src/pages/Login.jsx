@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Banknote, BriefcaseBusiness, ChartPie, ClipboardCheck, ClipboardList, Code2, FlaskConical, Pill, Eye, EyeOff, LockKeyhole, RotateCcw, Server, Stethoscope, Syringe, UserRound, Warehouse } from 'lucide-react'
 import { DEMO, query, resetDemo } from '../lib/client.js'
 import { native } from '../lib/native.js'
-import { LanguageSelect, Tile } from '../ui.jsx'
+import { LanguageSelect } from '../ui.jsx'
+import art from '../login.jpg'
 
 const DEMO_ROLES = [
-  ['reception', 'Qabulxona', ClipboardList, 'blue', 'Bemorni kutib oladi'], ['doktor', 'Doktor', Stethoscope, 'teal', "Ko'radi va ukol tayinlaydi"], ['hamshira', 'Hamshira', Syringe, 'purple', 'Ukolni vaqtida qiladi'],
-  ['kassa', 'Kassa', Banknote, 'green', "To'lovni qabul qiladi"], ['buxgalter', 'Buxgalter', ChartPie, 'blue', 'Oylik va hisobot'], ['apteka', 'Apteka', Pill, 'pink', 'Dori beradi'], ['ombor', 'Ombor', Warehouse, 'gray', 'Kirim va chiqim'], ['laborant', 'Laboratoriya', FlaskConical, 'indigo', 'Tahlil natijalari'], ['menejer', 'Menejer', ClipboardCheck, 'orange', 'Ish topshiradi'], ['ceo', 'CEO', BriefcaseBusiness, 'red', 'Hisobot va smenalar'], ['admin', 'Admin', Code2, 'gray', "Hamma bo'limlar"],
+  ['reception', 'Qabulxona', ClipboardList], ['doktor', 'Doktor', Stethoscope], ['hamshira', 'Hamshira', Syringe], ['kassa', 'Kassa', Banknote], ['buxgalter', 'Buxgalter', ChartPie], ['apteka', 'Apteka', Pill],
+  ['ombor', 'Ombor', Warehouse], ['laborant', 'Laboratoriya', FlaskConical], ['menejer', 'Menejer', ClipboardCheck], ['ceo', 'CEO', BriefcaseBusiness], ['admin', 'Admin', Code2],
 ]
 
 const roles = native ? DEMO_ROLES.filter(([login]) => ['doktor', 'hamshira'].includes(login)) : DEMO_ROLES
@@ -25,9 +26,9 @@ export default function Login({ onLogin }) {
   }
   return (
     <div className={`login${native ? ' connect' : ''}`}>
-      <div className={`login-form${DEMO ? ' duo' : ''}`}><LanguageSelect />
-        <h1 className="login-logo"><img src="./favicon.svg" alt="" width="76" height="76" />Med Soft</h1>
-        <p className="lead-text">Zamonaviy klinika uchun yagona aqlli tizim</p>
+      {!native && <div className="login-art"><img src={art} alt="" /><div><h1>Zamonaviy klinika uchun yagona aqlli tizim</h1><p>Qabulxona, shifokorlar, hamshiralar va kassa ishini bitta joyda, tez va xavfsiz boshqaring.</p></div></div>}
+      <div className="login-form"><LanguageSelect />
+        <p className="login-logo"><img src="./favicon.svg" alt="" width="34" height="34" />Med Soft</p>
         <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.target); enter(f.get('login'), f.get('password')) }}>
           <h2>Tizimga kirish</h2><p className="muted">Davom etish uchun login va parolingizni kiriting</p>
           <label htmlFor="login">Login</label>
@@ -37,8 +38,8 @@ export default function Login({ onLogin }) {
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="btn primary" disabled={busy}>Kirish</button>
         </form>
-        {DEMO && <section><h2>Sinab ko'rish</h2><p className="muted">Sinab ko'rish uchun lavozimni tanlang</p>
-          <div className="roles">{roles.map(([login, title, icon, tone, about]) => <button key={login} type="button" disabled={busy} onClick={() => enter(login, 'demo123')}><Tile icon={icon} tone={tone} size={19} /><span><b>{title}</b><small>{about}</small></span></button>)}</div>
+        {DEMO && <section><p className="or"><span>Sinab ko'rish uchun lavozimni tanlang</span></p>
+          <div className="roles">{roles.map(([login, title, Icon]) => <button key={login} type="button" disabled={busy} onClick={() => enter(login, 'demo123')}><Icon size={18} aria-hidden />{title}</button>)}</div>
           <p className="hint">{native ? "Avval doktor bo'lib kirib ukol tayinlang, keyin hamshira bo'lib kiring: ukol vaqtida telefon jiringlaydi." : "Ikki oynada ikki xil lavozim bilan kirsangiz, doktor tayinlagan ukol hamshiraga qanday borishini ko'rasiz."}</p>
           <button type="button" className="link" onClick={resetDemo}><RotateCcw size={14} aria-hidden /> Sinov ma'lumotlarini boshidan yaratish</button></section>}
         {native && <button type="button" className="link" onClick={() => native.disconnect()}><Server size={14} aria-hidden /> {DEMO ? 'Klinika serveriga ulanish' : 'Boshqa serverga ulanish'}</button>}

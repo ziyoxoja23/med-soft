@@ -6,7 +6,7 @@ import { DEPARTMENTS, fieldsOf } from '../../core/specialties.js'
 import { today } from '../../core/time.js'
 import { EMBEDDED, send, useData } from '../lib/client.js'
 import { age, day, fullDay, hour, stamp } from '../lib/format.js'
-import { Avatar, Badge, Button, Card, Empty, Form, Kebab, Loaded, Modal, Person, Table, Tabs, useApp, usePrint, useTitle } from '../ui.jsx'
+import { Avatar, Banner, Facts, Badge, Button, Card, Empty, Form, Kebab, Loaded, Modal, Person, Table, Tabs, useApp, usePrint, useTitle } from '../ui.jsx'
 import History from './History.jsx'
 import { FileForm, FileList } from './Files.jsx'
 import { OrderForm, ResultForm, Results } from './Lab.jsx'
@@ -30,7 +30,6 @@ function CourseGrid({ doses, onMark }) {
   )
 }
 
-const Facts = ({ items, square }) => <dl className={`facts${square ? ' square' : ''}`}>{items.map(([Icon, label, value, ok]) => <div key={label}><span aria-hidden><Icon size={16} /></span><div><dt>{label}</dt><dd>{ok !== undefined && value !== '-' && <i className={ok ? 'ok' : 'bad'} title={ok ? "Me'yorda" : "Me'yordan tashqarida"} />}{value}</dd></div></div>)}</dl>
 const within = (text, min, max) => { const n = parseFloat(String(text).replace(',', '.')); return Number.isNaN(n) ? undefined : n >= min && n <= max }
 // Har bir ko'rsatkichning oxirgi yozilgan qiymati. Me'yor: kattalar uchun tinch holatdagi oraliq.
 function vitals(records) {
@@ -88,9 +87,9 @@ export default function Patient() {
       const printRecord = (r) => print(<><h1>Kasallik varaqasi</h1>{who}<p>{stamp(r.createdAt)}, doktor {r.doctor}</p><h2>{r.diagnosis}{r.icd && ` (${r.icd})`}</h2><RecordBody r={r} /><p className="sign">Imzo: ____________________</p></>)
       return (
         <>
-          <button type="button" className="back" onClick={() => go('/patients')}><ChevronLeft size={20} aria-hidden /> Bemorlar</button>
+          <button type="button" className="back" onClick={() => go('/patients')}><ChevronLeft size={16} aria-hidden /> Bemorlar</button>
           <section className="card profile">
-            <Avatar name={p.name} size={96} />
+            <Banner /><Avatar name={p.name} size={118} square />
             <div className="who"><span className="ref">#{p.cardNo}</span><h1>{p.name}</h1>{p.address && <p>{p.address}</p>}
               <div className="tags">{stay && <Badge outline tone="blue">Palatada: {stay.ward}, {stay.bed}-joy</Badge>}{p.allergies && <Badge outline tone="red">Allergiya: {p.allergies}</Badge>}{['reception', 'doctor', 'nurse', 'admin'].includes(user.role) && <button type="button" className="link" onClick={() => setModal({ type: 'allergy' })}>{p.allergies ? "Allergiyani o'zgartirish" : "Allergiya qo'shish"}</button>}{p.chronic && <Badge outline tone="amber">{p.chronic}</Badge>}</div>
               <p className="contact"><Phone size={14} aria-hidden /> Telefon: <b>{p.phone}</b>{appointments && <><CalendarCheck size={14} aria-hidden /> Oxirgi qabul: <b>{fullDay(appointments.find((a) => a.status === 'done')?.date)}</b></>}</p></div>

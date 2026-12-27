@@ -13,7 +13,7 @@ export function Spark({ series, kind = 'bars', color }) {
     return <svg className="spark" viewBox={`0 0 ${W} ${H}`} aria-hidden><path d={`${line}L${W},${H}L0,${H}z`} fill={color} opacity=".2" /><path d={line} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" /></svg>
   }
   const top = series.indexOf(Math.max(...series))
-  return <svg className="spark" viewBox={`0 0 ${W} ${H}`} aria-hidden>{series.map((v, i) => { const h = Math.max(5, (Math.max(0, v) / max) * H); return <rect key={i} x={i * 10.6} y={H - h} width="7" height={h} rx="3" fill={kind === 'accent' && i === top ? '#e86f00' : color} /> })}</svg>
+  return <svg className="spark" viewBox={`0 0 ${W} ${H}`} aria-hidden>{series.map((v, i) => { const h = Math.max(5, (Math.max(0, v) / max) * H); return <rect key={i} x={i * 10.6} y={H - h} width="7" height={h} rx="3" fill={kind === 'accent' && i === top ? '#FF955A' : color} /> })}</svg>
 }
 
 // Kunlik ustunlar: series = [{ key, label, color }]. stacked: ustma-ust; line: ustun ustidan chiziq.
@@ -66,7 +66,7 @@ export function Donut({ items, label, total }) {
   return (
     <div className="donut">
       <svg viewBox="0 0 190 190" role="img" aria-label={items.map((i) => `${t(i.label)}: ${i.value}`).join(', ')}>
-        {!sum && <circle cx="95" cy="95" r={R} fill="none" stroke="#e9e9ee" strokeWidth="28" />}
+        {!sum && <circle cx="95" cy="95" r={R} fill="none" stroke="#E7E8EB" strokeWidth="28" />}
         {items.map((i) => { const len = sum ? (i.value / sum) * C : 0, from = at; at += len; return len > 0 && <circle key={i.label} cx="95" cy="95" r={R} fill="none" stroke={i.color} strokeWidth="28" strokeDasharray={`${Math.max(len - (len < C ? 2 : 0), 1)} ${C}`} strokeDashoffset={-from} transform="rotate(-90 95 95)"><title>{`${i.label}: ${num(i.value)}`}</title></circle> })}
         <text x="95" y="89" textAnchor="middle" className="donut-label">{label}</text><text x="95" y="112" textAnchor="middle" className="donut-total">{num(total ?? sum)}</text>
       </svg>

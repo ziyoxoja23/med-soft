@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { Download, PhoneCall, Search, UserPlus } from 'lucide-react'
 import { addDays, today } from '../../core/time.js'
 import { EMBEDDED, useData } from '../lib/client.js'
+import { saveCsv } from '../lib/csv.js'
 import { fullDay, money } from '../lib/format.js'
-import { t } from '../lib/i18n.js'
 import { Badge, Button, Card, Empty, Kebab, Loaded, PageHead, Person, Table, useApp, usePages } from '../ui.jsx'
 import { AppointmentForm, PatientForm } from './shared.jsx'
 
@@ -18,15 +18,8 @@ const GROUPS = {
   debt: ['Qarzdor', (c) => c.debt > 0],
 }
 
-// Excel "=", "+", "-", "@" bilan boshlangan yozuvni formula deb o'qimasin.
-const cell = (v) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(s) && !/^\+[\d ()-]+$/.test(s) ? `'${s}` : s).replaceAll('"', '""')}"` }
-function download(rows) {
-  const head = ['Karta', 'Ism', 'Telefon', 'Manzil', "Tug'ilgan sana", 'Tashriflar', 'Oxirgi qabul', 'Doktor', "To'lagan puli", 'Qarzi'].map(t)
-  const lines = rows.map((c) => [c.cardNo, c.name, c.phone, c.address, c.birth, c.visits, c.lastVisit, c.doctor, c.spent, c.debt])
-  const url = URL.createObjectURL(new Blob(['\ufeff' + [head, ...lines].map((r) => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }))
-  Object.assign(document.createElement('a'), { href: url, download: `mijozlar-${today()}.csv` }).click()
-  setTimeout(() => URL.revokeObjectURL(url), 1e3)
-}
+const download = (rows) => saveCsv(`mijozlar-${today()}`, ['Karta', 'Ism', 'Telefon', 'Manzil', "Tug'ilgan sana", 'Tashriflar', 'Oxirgi qabul', 'Doktor', "To'lagan puli", 'Qarzi'],
+  rows.map((c) => [c.cardNo, c.name, c.phone, c.address, c.birth, c.visits, c.lastVisit, c.doctor, c.spent, c.debt]))
 
 function Rows({ rows, reset, onBook }) {
   const [shown, pager] = usePages(rows, reset)

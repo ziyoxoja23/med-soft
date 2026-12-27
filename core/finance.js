@@ -1,5 +1,6 @@
 // Moliya: oylik hisoblash, oy yakuni, kassani topshirish, qarzlar. api.js ichida ishlaydi.
 import { EXPENSES, INCOMES, METHODS } from './schema.js'
+import { reportActions } from './reports.js'
 import { addDays, now, today, weekday } from './time.js'
 
 const FINANCE = ['accountant', 'ceo', 'admin'], KEEPERS = ['accountant', 'ceo'], DRAWER = ['cashier', ...KEEPERS]
@@ -84,6 +85,7 @@ export function financeActions({ store, tools }) {
   const openBills = () => store.all('bills').filter((b) => b.status === 'open')
 
   return {
+    ...reportActions({ store, tools, report, lastMonths }),
     'finance.month': [FINANCE, (u, p) => {
       const month = monthOf(p.month), invoices = invoicesById(), now6 = lastMonths(month, 6).map((m) => report(m)), { payments, spent, ...r } = now6.at(-1)
       const people = debtors(), bills = openBills()

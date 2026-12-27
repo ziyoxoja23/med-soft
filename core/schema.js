@@ -4,6 +4,7 @@ export const SCHEMA = {
   users: {
     name: 'text', login: 'text', passHash: 'text', role: 'text', specialty: 'text', department: 'text',
     room: 'text', phone: 'text', price: 'int', active: 'bool', createdAt: 'text',
+    photo: 'text', // kichik rasm: data:image/jpeg yoki dastur ichidagi fayl manzili
     workDays: 'json', // doktor va hamshiraning ish kunlari: 1 dushanba ... 7 yakshanba, bo'sh bo'lsa har kuni
     // Oylik qoidasi: belgilangan maosh, qabuldan foiz, tayinlagan ukol va tahlildan foiz, har smenaga, har ukolga
     salary: 'int', share: 'int', shareOrders: 'int', perShift: 'int', perDose: 'int',

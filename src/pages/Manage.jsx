@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Check, Plus } from 'lucide-react'
+import { Check, Plus, UserRound } from 'lucide-react'
 import { ROLES } from '../../core/schema.js'
 import { DEPARTMENTS, PANELS } from '../../core/specialties.js'
 import { send, useData } from '../lib/client.js'
@@ -9,14 +9,29 @@ import { LANGS, lang, setLang } from '../lib/i18n.js'
 import { Badge, Button, Card, Form, Loaded, Modal, PageHead, Person, Table, Tabs, useApp } from '../ui.jsx'
 import Pharmacy from './Pharmacy.jsx'
 import { Rooms } from './Rooms.jsx'
+import { WEEK } from './shared.jsx'
 
-const WEEK = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya']
 const ACTIVE = { name: 'active', label: 'Holati', type: 'select', options: [['yes', 'Faol'], ['no', 'Bloklangan']], value: 'yes' }
 const withActive = (row) => row && { ...row, active: row.active ? 'yes' : 'no' }
 
 const SectionHead = ({ title, sub, children }) => <div className="section-head"><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div><div className="actions">{children}</div></div>
 // Adashtiradigan belgilarsiz (0/O, 1/l) 8 belgili parol
 const newPassword = () => [...crypto.getRandomValues(new Uint8Array(8))].map((n) => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('')
+
+// Rasm brauzerning o'zida 240x240 kvadratga kichraytiriladi, serverga faqat shu kichik nusxasi boradi.
+async function squarePhoto(file) {
+  const image = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new Error("Bu faylni rasm sifatida o'qib bo'lmadi") })
+  const side = Math.min(image.width, image.height), canvas = Object.assign(document.createElement('canvas'), { width: 240, height: 240 }), pen = canvas.getContext('2d')
+  pen.fillStyle = '#fff'; pen.fillRect(0, 0, 240, 240)
+  pen.drawImage(image, (image.width - side) / 2, (image.height - side) / 4, side, side, 0, 0, 240, 240) // yuz odatda rasmning yuqori qismida
+  return canvas.toDataURL('image/jpeg', 0.82)
+}
+function PhotoField({ value, onChange, id }) {
+  const [error, setError] = useState('')
+  const pick = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; setError(''); try { onChange(await squarePhoto(file)) } catch (x) { setError(x.message) } }
+  return <div className="photo-field"><span className="avatar square">{value ? <img src={value} alt="" width="72" height="72" /> : <UserRound size={28} aria-hidden />}</span>
+    <div><label className="btn light small">{value ? 'Boshqa rasm' : 'Rasm tanlash'}<input id={id} type="file" accept="image/*" className="sr" onChange={pick} /></label>{value && <button type="button" className="link" onClick={() => onChange('')}>Olib tashlash</button>}{error && <small className="neg">{error}</small>}</div></div>
+}
 
 function Staff() {
   const { user } = useApp()
@@ -25,6 +40,7 @@ function Staff() {
   const [given, setGiven] = useState(null)
   const roles = Object.entries(ROLES).filter(([r]) => user.role === 'admin' || r !== 'admin')
   const fields = [
+    { name: 'photo', label: 'Rasmi', type: 'custom', span: 'full', render: (v, set, all, id) => <PhotoField value={v} onChange={set} id={id} /> },
     { name: 'name', label: 'Ism va familiya', required: true, span: 'full' }, { name: 'role', label: 'Lavozim', type: 'select', value: 'doctor', options: roles },
     { name: 'phone', label: 'Telefon', type: 'tel' }, { name: 'login', label: 'Login', required: true, hint: 'Lotin harflari va raqamlar' },
     { name: 'password', label: edit?.id ? 'Yangi parol' : 'Parol', type: 'custom', required: !edit?.id, hint: edit?.id ? "Bo'sh qoldirsangiz, eski parol qoladi" : 'Kamida 6 belgi',
@@ -85,5 +101,5 @@ export function Settings() {
   const { tab } = useParams()
   const go = useNavigate()
   const current = Object.hasOwn(SECTIONS, tab ?? '') ? tab : 'clinic', Section = SECTIONS[current][1]
-  return <><PageHead title="Sozlamalar" /><Tabs value={current} onChange={(k) => go(`/settings/${k}`)} options={Object.entries(SECTIONS).map(([k, [label]]) => [k, label])} /><Section /></>
+  return <><PageHead title="Sozlamalar" /><Tabs sub value={current} onChange={(k) => go(`/settings/${k}`)} options={Object.entries(SECTIONS).map(([k, [label]]) => [k, label])} /><Section /></>
 }

@@ -341,6 +341,8 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     if (!Array.isArray(value) || !value.length) fail('Kamida bitta ish kunini belgilang')
     return [...new Set(value.map((d) => int(d, 'Ish kunlari', { min: 1, max: 7 })))].sort()
   }
+  // Rasm brauzerda kichraytirib yuboriladi. Boshqa ko'rinishdagi matn qabul qilinmaydi.
+  const photo = (value, old) => (!value ? '' : value === old?.photo || (String(value).length <= 90_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value)) ? String(value) : fail("Rasm noto'g'ri yoki juda katta"))
   const userFields = (actor, p, old) => {
     const role = oneOf(p.role, ROLES, 'Lavozim')
     if (actor.role !== 'admin' && (role === 'admin' || old?.role === 'admin')) fail("Admin hisobini faqat admin o'zgartira oladi", 403)
@@ -351,6 +353,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       name: str(p.name, 'Ism', { required: true, max: 120 }), login, role,
       specialty: str(p.specialty, 'Mutaxassislik', { max: 80 }), department: p.department ? oneOf(p.department, DEPARTMENTS, "Yo'nalish") : '', room: staffRoom(p.room),
       phone: str(p.phone, 'Telefon', { max: 30 }), price: int(p.price || 0, 'Qabul narxi'), active: p.active !== false,
+      photo: p.photo === undefined ? old?.photo ?? '' : photo(p.photo, old),
       workDays: !['doctor', 'nurse'].includes(role) ? null : p.workDays === undefined ? old?.workDays ?? null : p.workDays === null ? null : workDays(p.workDays),
     }
   }
@@ -370,6 +373,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     'staff.list': [ALL, (u, p) => store.all('users', { active: true })
       .filter((x) => !p.role || x.role === p.role)
       .map(({ id, name, role, specialty, department, room, price }) => ({ id, name, role, specialty, department, room, price }))],
+    'staff.photos': [ALL, () => Object.fromEntries(store.all('users').filter((x) => x.photo).map((x) => [x.name, x.photo]))],
     'services.list': [ALL, () => store.all('services')],
     'notifications.list': [ALL, (u) => {
       const rows = store.all('notifications', { userId: u.id })
@@ -453,6 +457,16 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
           waiting: own.filter((a) => a.status === 'waiting').length, busy: own.some((a) => a.status === 'in_progress'),
         }
       })
+    }],
+    'doctors.get': [['reception', 'admin', 'ceo'], (u, p) => {
+      const d = need('users', p.id, 'Doktor')
+      if (d.role !== 'doctor') fail('Doktor topilmadi', 404)
+      const visits = store.all('appointments', { doctorId: d.id }), done = visits.filter((a) => a.status === 'done'), patients = new Map(store.all('patients').map((x) => [x.id, x]))
+      return {
+        id: d.id, name: d.name, specialty: d.specialty, room: d.room, phone: d.phone, price: d.price, active: d.active, here: onDuty(d, today()), workDays: d.workDays?.length ? d.workDays : [1, 2, 3, 4, 5, 6, 7], since: d.createdAt,
+        done: done.length, people: new Set(done.map((a) => a.patientId)).size, waiting: visits.filter((a) => a.date === today() && a.status === 'waiting').length, top: topPatients(visits),
+        visits: visits.toSorted((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`)).slice(0, 50).map((a) => ({ id: a.id, date: a.date, time: a.time, reason: a.reason, status: a.status, patientId: a.patientId, patient: patients.get(a.patientId).name, phone: patients.get(a.patientId).phone })),
+      }
     }],
     // Smenani CEO qo'yadi. Qabulxona faqat doktor kelgan yoki kelmaganini belgilaydi.
     'shifts.week': [['ceo', 'admin'], (u, p) => {
@@ -1152,7 +1166,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     }],
 
     // ---- Xodimlar, xizmatlar, sozlamalar ----
-    'users.list': [['admin', 'ceo'], () => store.all('users').map(publicUser)],
+    'users.list': [['admin', 'ceo'], () => store.all('users').map((x) => ({ ...publicUser(x), photo: x.photo ?? '' }))],
     'users.create': [['admin', 'ceo'], (u, p) => publicUser(store.insert('users', { ...userFields(u, p), passHash: password(p.password), createdAt: now() })), true],
     'users.update': [['admin', 'ceo'], (u, p) => {
       const old = need('users', p.id, 'Xodim')
@@ -1190,7 +1204,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     'admin.rows': [['admin'], (u, p) => {
       const table = oneOf(p.table, SCHEMA, 'Jadval')
       const page = int(p.page ?? 0, 'Sahifa'), size = 25
-      const hide = ['passHash', 'tokenHash']
+      const hide = ['passHash', 'tokenHash', 'photo']
       const rows = store.all(table).reverse()
       return {
         total: rows.length, size, columns: ['id', ...Object.keys(SCHEMA[table]).filter((c) => !hide.includes(c))],

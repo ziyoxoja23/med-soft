@@ -1,6 +1,6 @@
 import { createApi } from '../../core/api.js'
 import { createMemoryStore } from '../../core/memory-store.js'
-import { seedDemo, seedDemoFinance, seedDemoManager, seedDemoStore } from '../../core/seed.js'
+import { seedDemo, seedDemoFinance, seedDemoManager, seedDemoPhotos, seedDemoStore } from '../../core/seed.js'
 
 const KEY = 'med-soft-demo-v6'
 const TOKEN = 'med-soft-demo-token'
@@ -23,6 +23,14 @@ const auth = {
   tokenHash: (t) => t,
 }
 const store = createMemoryStore(persist)
+// Avval sinov ma'lumotlari, keyin api: u ochilganda xodimlarning xonalarini ro'yxatga qo'shadi.
+if (!store.count('users')) seedDemo(store, auth)
+else {
+  if (!store.all('users', { login: 'ombor' }).length) seedDemoStore(store, auth)
+  if (!store.all('users', { login: 'menejer' }).length) seedDemoManager(store, auth)
+  if (!store.all('users', { login: 'buxgalter' }).length) seedDemoFinance(store, auth)
+  if (store.all('users', { login: 'doktor' })[0]?.photo === undefined) seedDemoPhotos(store)
+}
 const api = createApi({ store, auth, info: () => ({ mode: 'demo' }) })
 let token = null
 // sessionStorage: har bir oynada boshqa lavozim bilan kirib, tizimni birga sinash mumkin. Mobil ilovada esa yopilganda ham kirgan holda qoladi.
@@ -33,13 +41,6 @@ const setToken = (value) => {
   token = value
   try { value ? sessions.setItem(TOKEN, value) : sessions.removeItem(TOKEN) } catch { /* yo'q */ }
 }
-if (!store.count('users')) seedDemo(store, auth)
-else {
-  if (!store.all('users', { login: 'ombor' }).length) seedDemoStore(store, auth)
-  if (!store.all('users', { login: 'menejer' }).length) seedDemoManager(store, auth)
-  if (!store.all('users', { login: 'buxgalter' }).length) seedDemoFinance(store, auth)
-}
-
 export function start(onChange) {
   addEventListener('storage', (e) => { if (e.key === KEY) { store.invalidate(); onChange() } })
   const tick = () => { if (api.tick()) onChange() }

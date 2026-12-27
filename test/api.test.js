@@ -38,6 +38,48 @@ for (const [label, make] of Object.entries(stores)) {
     assert.ok(!JSON.stringify(as('admin')('admin.rows', { table: 'users' })).includes('passHash'))
   })
 
+  test(`${label}: hisobotlar moliya bilan mos keladi`, () => {
+    const { store, as } = setup()
+    const ceo = as('ceo'), range = { from: addDays(today(), -29), to: today() }, sum = (rows) => rows.reduce((n, r) => n + r.amount, 0)
+    const income = ceo('reports.income', range)
+    assert.equal(income.cards[0].amount, sum(income.rows.filter((r) => r.status !== 'waiting')))
+    assert.equal(income.cards[0].amount, ceo('stats.summary', range).income)
+    assert.equal(sum(income.rows.filter((r) => r.status === 'waiting' && r.source === 'appointment')) > 0, true)
+    const expenses = ceo('reports.expenses', range)
+    assert.equal(expenses.cards[0].amount, sum(expenses.rows))
+    const profit = ceo('reports.profit'), month = today().slice(0, 7), last = (l) => l.cells.at(-1), report = ceo('finance.month', { month })
+    assert.equal(profit.months.at(-1), month)
+    assert.equal(last(profit.totals.income), report.income)
+    assert.equal(last(profit.totals.profit), report.profit)
+    for (const kind of ['income', 'expense']) profit.months.forEach((_, i) => assert.equal(profit[kind].reduce((n, l) => n + l.cells[i], 0), profit.totals[kind].cells[i]))
+    const visits = ceo('reports.appointments', range)
+    assert.equal(visits.cards[0].count, store.all('appointments', { date: { gte: range.from, lte: range.to } }).length)
+    assert.equal(visits.cards[0].series.reduce((a, b) => a + b, 0), visits.cards[0].count)
+    assert.equal(ceo('reports.patients', range).cards[0].count, store.count('patients'))
+    assert.ok(as('buxgalter')('reports.income', range))
+    assert.throws(() => as('buxgalter')('reports.patients', range), { status: 403 })
+    assert.throws(() => as('reception')('reports.income', range), { status: 403 })
+    assert.throws(() => ceo('reports.income', { from: today(), to: addDays(today(), -1) }))
+  })
+
+  test(`${label}: xodim rasmi va doktor sahifasi`, () => {
+    const { store, as } = setup()
+    const ceo = as('ceo'), nurse = as('hamshira'), pic = 'data:image/jpeg;base64,/9j/4AAQ'
+    const person = { name: 'Rasmli Doktor', login: 'rasmli', role: 'doctor', password: 'secret1' }
+    for (const photo of ['https://example.com/a.jpg', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:image/jpeg;base64,"><script>', `data:image/jpeg;base64,${'A'.repeat(90_000)}`]) assert.throws(() => ceo('users.create', { ...person, photo }), /Rasm/)
+    const user = ceo('users.create', { ...person, photo: pic })
+    assert.equal(nurse('staff.photos')['Rasmli Doktor'], pic)
+    ceo('users.update', { ...person, id: user.id, password: '', room: '' })
+    assert.equal(store.get('users', user.id).photo, pic)
+    ceo('users.update', { ...person, id: user.id, password: '', photo: '' })
+    assert.equal(nurse('staff.photos')['Rasmli Doktor'], undefined)
+    const doctor = ceo('doctors.get', { id: 4 })
+    assert.equal(doctor.name, 'Jasur Toshmatov')
+    assert.ok(!('passHash' in doctor) && doctor.visits.every((a) => a.patient))
+    assert.throws(() => ceo('doctors.get', { id: 7 }), { status: 404 })
+    assert.throws(() => nurse('doctors.get', { id: 4 }), { status: 403 })
+  })
+
   test(`${label}: ukol kursi, eslatma va hisob`, () => {
     const { store, api, as } = setup()
     const doctor = as('doktor'), nurse = as('hamshira')

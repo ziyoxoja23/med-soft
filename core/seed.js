@@ -135,6 +135,11 @@ export function seedDemoFinance(store, auth) {
   })
 }
 
+// Sinov doktorlarining rasmlari dizayn faylidan olingan, public/people papkasida turadi.
+export const seedDemoPhotos = (store) => {
+  for (const [login, n] of [['doktor', 1], ['doktor2', 5], ['doktor3', 3], ['doktor4', 4], ['doktor5', 6], ['hamshira', 2], ['hamshira2', 7]]) for (const u of store.all('users', { login })) if (!u.photo) store.update('users', u.id, { photo: `./people/${n}.jpg` })
+}
+
 export function seedDemo(store, auth) {
   store.transaction(() => {
     const start = now(), day = today()
@@ -249,4 +254,5 @@ export function seedDemo(store, auth) {
     store.update('prescriptions', soon.id, { times: store.all('injections', { prescriptionId: soon.id }).map((x) => x.dueAt.slice(11, 16)) })
   })
   seedDemoFinance(store, auth)
+  seedDemoPhotos(store)
 }

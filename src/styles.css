@@ -218,7 +218,7 @@ dialog.alarm { width: min(620px, calc(100vw - 24px)); padding: 22px; text-align:
   .boxed:has(> .cards), .table-wrap.cards { overflow: visible; } :where(.table-wrap.cards) :is(table, tbody, tr, td) { display: block; width: auto; } :where(.table-wrap.cards) thead { display: none; }
   :where(.table-wrap.cards) tr { position: relative; padding: 12px 16px; border-bottom: 1px solid var(--line); } :where(.table-wrap.cards) tr:last-child { border-bottom: 0; }
   :where(.table-wrap.cards) :is(tr > td, tr > td:first-child, tr > td:last-child) { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 4px 0; border: 0; text-align: right; white-space: normal; background: none; } :where(.table-wrap.cards) tr > td:empty { display: none; }
-  :where(.table-wrap.cards) td::before { content: attr(data-th); flex: none; color: var(--muted); font-size: 13px; text-align: left; } :where(.table-wrap.cards) td:is([data-th=''], :not([data-th]))::before { content: none; } :where(.table-wrap.cards) td .person { text-align: left; } :where(.table-wrap.cards) td :is(.chips-row, .tags) { justify-content: flex-end; }
+  :where(.table-wrap.cards) td::before { content: attr(data-th); flex: none; max-width: 48%; color: var(--muted); font-size: 13px; text-align: left; } :where(.table-wrap.cards) td:is([data-th=''], :not([data-th]))::before { content: none; } :where(.table-wrap.cards) td .person { text-align: left; } :where(.table-wrap.cards) td :is(.chips-row, .tags) { justify-content: flex-end; }
   :where(.table-wrap.cards) td:last-child[data-th=''] { justify-content: flex-end; }
   .cards.wide tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 36px; }
 }
@@ -265,3 +265,4 @@ dialog.alarm { width: min(620px, calc(100vw - 24px)); padding: 22px; text-align:
 .facts > div > :not(span) { min-width: 0; overflow-wrap: anywhere; } .chart svg { max-width: 100%; } .grid-main > *, .grid-2 > *, .grid-next > *, .grid-about > * { min-width: 0; }
 .cards td > * { max-width: 100%; } .cards td .person { min-width: 0; } .cards td .person > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 400px) { .facts { grid-template-columns: minmax(0, 1fr); } }
+.room-kinds { margin-bottom: 16px; } .room-note { margin: 14px 0 0; }

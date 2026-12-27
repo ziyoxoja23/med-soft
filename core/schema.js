@@ -67,7 +67,8 @@ export const SCHEMA = {
     cashierId: 'int', createdAt: 'text',
   },
   expenses: { category: 'text', amount: 'int', note: 'text', createdBy: 'int', createdAt: 'text' },
-  wards: { name: 'text', type: 'text', floor: 'text', beds: 'int', price: 'int', active: 'bool' },
+  // Hamma xonalar shu jadvalda. kind: ward (palata), doctor (doktor xonasi), other. Bo'sh bo'lsa palata (eski yozuvlar).
+  wards: { name: 'text', kind: 'text', type: 'text', floor: 'text', beds: 'int', price: 'int', active: 'bool' },
   stays: {
     patientId: 'int', wardId: 'int', bed: 'int', doctorId: 'int', reason: 'text', status: 'text',
     admittedAt: 'text', since: 'text', charges: 'json', dischargedAt: 'text', invoiceId: 'int', createdBy: 'int',
@@ -97,6 +98,7 @@ export const ROLES = {
 }
 export const ROUTES = { im: 'Mushak ichiga', iv: 'Vena ichiga', sc: 'Teri ostiga', drip: 'Tomchilab' }
 export const METHODS = { cash: 'Naqd', card: 'Karta', click: 'Click', payme: 'Payme', transfer: "O'tkazma" }
+export const ROOMS = { doctor: 'Doktor xonasi', ward: 'Palata', other: 'Oddiy xona' }
 export const WARDS = { common: 'Umumiy', lux: 'Lyuks', intensive: 'Reanimatsiya', child: 'Bolalar', day: 'Kunduzgi' }
 export const KINDS = { drug: 'Dori', item: 'Mahsulot' }
 export const MOVES = { in: 'Kirim', out: 'Chiqim', sale: 'Bemorga berildi', return: 'Qaytdi' }

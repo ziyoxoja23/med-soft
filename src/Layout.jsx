@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, ArrowLeft, BedDouble, Banknote, Bell, CalendarClock, CalendarDays, CircleUserRound, ClipboardList, Contact, Database, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, X } from 'lucide-react'
+import { Activity, ArrowLeft, BedDouble, Banknote, Bell, CalendarClock, CalendarDays, CircleUserRound, ClipboardList, Contact, Database, DoorOpen, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, X } from 'lucide-react'
 import { ROLES } from '../core/schema.js'
 import { DEMO, live, query, send, useData, useLive } from './lib/client.js'
 import { stamp } from './lib/format.js'
@@ -33,6 +33,7 @@ export const NAV = [
   ]],
   ['Boshqaruv', [
     ['/shifts', CalendarClock, 'Smenalar', ['ceo', 'admin']],
+    ['/settings/rooms', DoorOpen, 'Xonalar', ['ceo', 'admin']],
     ['/settings/staff', UserCog, 'Xodimlar', ['ceo', 'admin']],
     ['/settings', Settings, 'Sozlamalar', ['ceo', 'admin']],
   ]],

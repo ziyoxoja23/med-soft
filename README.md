@@ -65,6 +65,8 @@ faqat baza brauzerning localStorage'ida turadi.
 ## Mobil ilova (Android)
 
 `mobile/` doktor va hamshiralar uchun Android ilovasi. Birinchi ochilganda server manzili so'raladi yoki sinov rejimi tanlanadi.
+Xonalar bitta jadvalda turadi (`wards.kind`: doktor xonasi, palata yoki oddiy xona). CEO va admin ularni Sozlamalar, Xonalar bo'limida qo'shadi va turini almashtiradi. Ichida bemor yotgan palatani o'zgartirib bo'lmaydi.
+
 Telefon ko'rinishi `src/phone.css` faylida (640 px gacha), kompyuter ko'rinishiga ta'sir qilmaydi. Smenadagi hamshirada `ShiftService` server bilan aloqani ushlab turadi: ko'chadan ukolga odam kelsa, ilova yopiq bo'lsa ham darhol eslatadi.
 
 Ilova bir kunlik ukol jadvalini telefonda saqlaydi va vaqti kelganda budilnik kabi jiringlaydi: ilova yopiq, ekran qulflangan yoki

@@ -1,6 +1,6 @@
 // Tizimning barcha qoidalari shu yerda: kim nima qila oladi, ukol jadvali, eslatmalar, hisob-kitob.
 // Server (SQLite) va brauzerdagi demo aynan shu kodni ishlatadi.
-import { APPT, KINDS, LEADS, METHODS, PAST, ROLES, ROUTES, SCHEMA, SOURCES, WARDS, FILES, FILE_LIMIT, FILE_TYPES } from './schema.js'
+import { APPT, KINDS, LEADS, METHODS, PAST, ROLES, ROOMS, ROUTES, SCHEMA, SOURCES, WARDS, FILES, FILE_LIMIT, FILE_TYPES } from './schema.js'
 import { visitBundle } from './fhir.js'
 import { DEPARTMENTS, PANELS, fieldsOf, flagOf } from './specialties.js'
 import { addDays, addMinutes, diffMinutes, now, today, weekday, epoch } from './time.js'
@@ -183,6 +183,31 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
   }
   const byStatus = (appointments) => Object.fromEntries(Object.keys(APPT).map((s) => [s, appointments.filter((a) => a.status === s).length]))
   // Palatalar: 24 soat bir kun hisoblanadi. Boshqa palataga o'tganda to'liq kunlar eski narxda qoladi.
+  const roomKind = (w) => w.kind || 'ward'
+  const roomFields = (p, old) => {
+    const kind = oneOf(p.kind, ROOMS, 'Xona turi'), ward = kind === 'ward', end = ward ? 'palata' : 'xona'
+    let name = str(p.name, 'Xona nomi', { required: true, max: 60 })
+    if (/^\d+$/.test(name)) name = `${name}-${end}`
+    // 5-xona palata bo'lsa, nomi 5-palata bo'ladi va aksincha.
+    else if (old && roomKind(old) !== kind && name === old.name) name = name.replace(/^(\d+)-(xona|palata)$/, `$1-${end}`)
+    return {
+      name, kind, floor: str(p.floor, 'Qavat', { max: 20 }), active: p.active !== false, type: ward ? oneOf(p.type, WARDS, 'Turi') : old?.type ?? '',
+      beds: ward ? int(p.beds, 'Joylar soni', { min: 1, max: 100 }) : 0, price: ward ? int(p.price || 0, 'Narx') : old?.price ?? 0,
+    }
+  }
+  const staffRoom = (value) => {
+    const name = str(value, 'Xona', { max: 60 }), room = name && store.all('wards', { name })[0]
+    if (name && (!room || roomKind(room) === 'ward')) fail("Bunday xona yo'q. Avval Xonalar bo'limida qo'shing")
+    return name
+  }
+  // Eski bazada xona faqat xodim kartasida yozilgan edi: har biri uchun xona ochiladi.
+  store.transaction(() => {
+    for (const x of store.all('users').filter((x) => x.room)) {
+      const name = /^\d+$/.test(x.room) ? `${x.room}-xona` : x.room, room = store.all('wards', { name })[0]
+      if (!room) store.insert('wards', { name, kind: x.role === 'doctor' ? 'doctor' : 'other', type: '', floor: '', beds: 0, price: 0, active: true })
+      if (name !== x.room) store.update('users', x.id, { room: name })
+    }
+  })
   const segment = (ward, days) => ({ name: `Palata: ${ward.name}`, price: ward.price, qty: days })
   const stayItems = (stay) => {
     const days = Math.max(Math.ceil(diffMinutes(now(), stay.since) / DAY), stay.charges.length ? 0 : 1)
@@ -191,6 +216,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
   const total = (items) => items.reduce((s, i) => s + i.price * i.qty, 0)
   const freeBed = (wardId, bed) => {
     const ward = need('wards', wardId, 'Palata')
+    if (roomKind(ward) !== 'ward') fail('Bu xona palata emas')
     if (!ward.active) fail('Bu palata yopilgan')
     const at = int(bed, "Joy", { min: 1 })
     if (at > ward.beds) fail("Bu palatada bunday joy yo'q")
@@ -288,7 +314,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     if (store.all('users', { login }).some((u) => u.id !== old?.id)) fail('Bu login band')
     return {
       name: str(p.name, 'Ism', { required: true, max: 120 }), login, role,
-      specialty: str(p.specialty, 'Mutaxassislik', { max: 80 }), department: p.department ? oneOf(p.department, DEPARTMENTS, "Yo'nalish") : '', room: str(p.room, 'Xona', { max: 20 }),
+      specialty: str(p.specialty, 'Mutaxassislik', { max: 80 }), department: p.department ? oneOf(p.department, DEPARTMENTS, "Yo'nalish") : '', room: staffRoom(p.room),
       phone: str(p.phone, 'Telefon', { max: 30 }), price: int(p.price || 0, 'Qabul narxi'), active: p.active !== false,
       workDays: !['doctor', 'nurse'].includes(role) ? null : p.workDays === undefined ? old?.workDays ?? null : p.workDays === null ? null : workDays(p.workDays),
     }
@@ -820,26 +846,46 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       return { ok: true }
     }, true],
 
-    // ---- Palatalar ----
+    // ---- Xonalar va palatalar ----
     'wards.list': [['reception', 'doctor', 'nurse', 'ceo', 'admin'], () => {
       const users = nameMap('users')
       const stays = store.all('stays', { status: 'active' }).map((s) => {
         const p = store.get('patients', s.patientId)
         return { ...s, patient: p.name, cardNo: p.cardNo, allergies: p.allergies, doctor: users.get(s.doctorId) ?? null, due: total(stayItems(s)) }
       })
-      return store.all('wards').map((w) => ({ ...w, stays: stays.filter((s) => s.wardId === w.id) }))
+      return store.all('wards').filter((w) => roomKind(w) === 'ward').map((w) => ({ ...w, stays: stays.filter((s) => s.wardId === w.id) }))
     }],
-    'wards.save': [['admin', 'ceo'], (u, p) => {
-      const fields = {
-        name: str(p.name, 'Palata nomi', { required: true, max: 60 }), type: oneOf(p.type, WARDS, 'Turi'), floor: str(p.floor, 'Qavat', { max: 20 }),
-        beds: int(p.beds, 'Joylar soni', { min: 1, max: 100 }), price: int(p.price || 0, 'Narx'), active: p.active !== false,
-      }
-      if (store.all('wards').some((w) => w.id !== Number(p.id) && w.name.toLowerCase() === fields.name.toLowerCase())) fail('Bunday nomli palata bor')
-      if (!p.id) return store.insert('wards', fields)
-      const ward = need('wards', p.id, 'Palata'), taken = store.all('stays', { wardId: ward.id, status: 'active' })
-      if (taken.length && !fields.active) fail('Palatada bemor bor. Avval bemorlarni chiqaring')
+    'rooms.list': [['admin', 'ceo'], () => {
+      const stays = store.all('stays', { status: 'active' }), users = store.all('users').filter((x) => x.active && x.room)
+      return store.all('wards').map((w) => ({ ...w, kind: roomKind(w), taken: stays.filter((s) => s.wardId === w.id).length, staff: users.filter((x) => x.room === w.name).map(({ id, name, role }) => ({ id, name, role })) }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'uz', { numeric: true }))
+    }],
+    'rooms.save': [['admin', 'ceo'], (u, p) => {
+      const old = p.id ? need('wards', p.id, 'Xona') : null, fields = roomFields(p, old)
+      if (store.all('wards').some((w) => w.id !== old?.id && w.name.toLowerCase() === fields.name.toLowerCase())) fail(`${fields.name} allaqachon bor. Boshqa raqam yoki nom yozing`)
+      const taken = old ? store.all('stays', { wardId: old.id, status: 'active' }) : []
+      if (taken.length && (!fields.active || fields.kind !== 'ward')) fail('Palatada bemor bor. Avval bemorlarni chiqaring')
       if (taken.some((s) => s.bed > fields.beds)) fail(`${Math.max(...taken.map((s) => s.bed))}-joyda bemor bor. Joylar sonini bundan kamaytirib bo'lmaydi`)
-      return store.update('wards', ward.id, fields)
+      const doctors = fields.kind === 'doctor' && Array.isArray(p.doctorIds) ? p.doctorIds.map((id) => activeUser(Number(id), 'doctor', 'Doktor').id) : null
+      const room = old ? store.update('wards', old.id, fields) : store.insert('wards', fields)
+      // Xona nomi o'zgarsa, xodim yangi nom bilan qoladi. Palataga aylansa, xodim xonasiz qoladi.
+      for (const x of old ? store.all('users', { room: old.name }) : []) store.update('users', x.id, { room: fields.kind === 'ward' || (doctors && x.role === 'doctor' && !doctors.includes(x.id)) ? '' : room.name })
+      for (const id of doctors ?? []) store.update('users', id, { room: room.name })
+      return room
+    }, true],
+    'rooms.addMany': [['admin', 'ceo'], (u, p) => {
+      const from = int(p.from, 'Birinchi raqami', { min: 1, max: 9999 }), count = int(p.count, 'Xonalar soni', { min: 1, max: 50 }), names = new Set(store.all('wards').map((w) => w.name.toLowerCase()))
+      const rows = Array.from({ length: count }, (_, i) => roomFields({ ...p, name: String(from + i), active: true }))
+      const taken = rows.find((r) => names.has(r.name.toLowerCase()))
+      if (taken) fail(`${taken.name} allaqachon bor. Boshqa raqamdan boshlang`)
+      return rows.map((r) => store.insert('wards', r))
+    }, true],
+    'rooms.remove': [['admin', 'ceo'], (u, p) => {
+      const room = need('wards', p.id, 'Xona')
+      if (store.all('stays', { wardId: room.id }).length) fail("Bu palatada bemor yotgan, tarixi saqlanadi. O'chirish o'rniga yopib qo'ying")
+      for (const x of store.all('users', { room: room.name })) store.update('users', x.id, { room: '' })
+      store.remove('wards', { id: room.id })
+      return { ok: true }
     }, true],
     'stays.admit': [['reception', 'admin'], (u, p) => {
       const patient = need('patients', p.patientId, 'Bemor')

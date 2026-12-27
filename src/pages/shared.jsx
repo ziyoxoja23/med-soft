@@ -57,7 +57,7 @@ export function DoctorPick({ value, onChange, date, id }) {
   useEffect(() => { if (value && here && !here.some((d) => d.id === Number(value))) onChange('') }, [value, data])
   if (!here) return null
   if (!here.length) return <p className="muted">Bu kuni ishda doktor yo'q</p>
-  return <div className="doctor-pick" id={id} role="group" aria-label="Doktor">{here.map((d) => <button key={d.id} type="button" aria-pressed={d.id === Number(value)} onClick={() => onChange(d.id)}><b>{d.name}</b><small>{d.specialty || 'Shifokor'}{d.room && `, ${d.room}-xona`}</small><small>{d.price ? money(d.price) : 'bepul'}{d.waiting > 0 && `, ${d.waiting} kutmoqda`}</small></button>)}</div>
+  return <div className="doctor-pick" id={id} role="group" aria-label="Doktor">{here.map((d) => <button key={d.id} type="button" aria-pressed={d.id === Number(value)} onClick={() => onChange(d.id)}><b>{d.name}</b><small>{d.specialty || 'Shifokor'}{d.room && `, ${d.room}`}</small><small>{d.price ? money(d.price) : 'bepul'}{d.waiting > 0 && `, ${d.waiting} kutmoqda`}</small></button>)}</div>
 }
 export const doctorField = (value = '', day) => ({ name: 'doctorId', label: 'Doktor', required: true, type: 'custom', span: 'full', value, render: (v, set, all, id) => <DoctorPick id={id} value={v} onChange={set} date={day ?? all.date} /> })
 export const needDoctor = (v) => { if (!v.doctorId) throw new Error('Doktorni tanlang') }

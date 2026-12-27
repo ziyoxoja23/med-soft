@@ -8,7 +8,7 @@ import { money } from '../lib/format.js'
 import { LANGS, lang, setLang } from '../lib/i18n.js'
 import { Badge, Button, Card, Form, Loaded, Modal, PageHead, Person, Table, Tabs, useApp } from '../ui.jsx'
 import Pharmacy from './Pharmacy.jsx'
-import { WardForm, WardType } from './Wards.jsx'
+import { Rooms } from './Rooms.jsx'
 
 const WEEK = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya']
 const ACTIVE = { name: 'active', label: 'Holati', type: 'select', options: [['yes', 'Faol'], ['no', 'Bloklangan']], value: 'yes' }
@@ -20,7 +20,7 @@ const newPassword = () => [...crypto.getRandomValues(new Uint8Array(8))].map((n)
 
 function Staff() {
   const { user } = useApp()
-  const list = useData('users.list')
+  const list = useData('users.list'), rooms = useData('rooms.list')
   const [edit, setEdit] = useState(null)
   const [given, setGiven] = useState(null)
   const roles = Object.entries(ROLES).filter(([r]) => user.role === 'admin' || r !== 'admin')
@@ -29,7 +29,7 @@ function Staff() {
     { name: 'phone', label: 'Telefon', type: 'tel' }, { name: 'login', label: 'Login', required: true, hint: 'Lotin harflari va raqamlar' },
     { name: 'password', label: edit?.id ? 'Yangi parol' : 'Parol', type: 'custom', required: !edit?.id, hint: edit?.id ? "Bo'sh qoldirsangiz, eski parol qoladi" : 'Kamida 6 belgi',
       render: (v, set, all, id) => <div className="with-button"><input id={id} type="text" minLength={6} required={!edit?.id} autoComplete="off" value={v} onChange={(e) => set(e.target.value)} /><Button kind="light" onClick={() => set(newPassword())}>Yaratish</Button></div> },
-    { name: 'specialty', label: 'Mutaxassislik' }, { name: 'department', label: "Yo'nalish (ko'rik varaqasi)", type: 'select', options: [['', 'Umumiy varaqa'], ...Object.entries(DEPARTMENTS)], show: (v) => v.role === 'doctor' }, { name: 'room', label: 'Xona' },
+    { name: 'specialty', label: 'Mutaxassislik' }, { name: 'department', label: "Yo'nalish (ko'rik varaqasi)", type: 'select', options: [['', 'Umumiy varaqa'], ...Object.entries(DEPARTMENTS)], show: (v) => v.role === 'doctor' }, { name: 'room', label: 'Xona', type: 'select', options: [['', 'Tanlanmagan'], ...(rooms.data ?? []).filter((r) => r.kind !== 'ward' && (r.active || r.name === edit?.room)).map((r) => [r.name, r.name])], hint: "Ro'yxatda yo'q bo'lsa, Xonalar bo'limida qo'shing" },
     { name: 'price', label: "Qabul narxi, so'm", type: 'number', min: 0, value: 0, show: (v) => v.role === 'doctor' },
     { name: 'workDays', label: 'Ish kunlari', type: 'custom', span: 'full', value: [1, 2, 3, 4, 5, 6, 7], show: (v) => ['doctor', 'nurse'].includes(v.role), hint: "Dam olish kuni doktor qabulxonada ko'rinmaydi, hamshiraga ukol eslatmasi bormaydi",
       render: (v, set) => <div className="chips">{WEEK.map((name, i) => <button key={name} type="button" aria-pressed={v.includes(i + 1)} onClick={() => set(v.includes(i + 1) ? v.filter((d) => d !== i + 1) : [...v, i + 1])}>{name}</button>)}</div> }, ACTIVE,
@@ -73,18 +73,6 @@ function Clinic() {
   )
 }
 
-function WardList() {
-  const list = useData('wards.list')
-  const [edit, setEdit] = useState(null)
-  return (
-    <>
-      <SectionHead title="Palatalar" sub="Nechta joy borligi va bir kunlik narxi"><Button icon={Plus} onClick={() => setEdit({})}>Yangi palata</Button></SectionHead>
-      <Card><Loaded state={list} empty="Hali palata qo'shilmagan">{(rows) => <Table head={['Nomi', 'Turi', 'Qavat', { right: 'Joylar soni' }, { right: 'Band' }, { right: 'Bir kunlik narxi' }, 'Holati', '']}>{rows.map((w) => <tr key={w.id}><td><b>{w.name}</b></td><td><WardType type={w.type} /></td><td>{w.floor || '-'}</td><td className="right">{w.beds}</td><td className="right">{w.stays.length}</td><td className="right nowrap">{money(w.price)}</td><td><Badge outline tone={w.active ? 'green' : 'gray'}>{w.active ? 'Ochiq' : 'Yopilgan'}</Badge></td><td className="right"><Button small kind="light" onClick={() => setEdit(w)}>Tahrirlash</Button></td></tr>)}</Table>}</Loaded></Card>
-      {edit && <WardForm ward={edit.id ? edit : null} onClose={() => setEdit(null)} />}
-    </>
-  )
-}
-
 const Language = () => (
   <>
     <SectionHead title="Dastur tili" sub="Til shu qurilmada saqlanadi, har bir xodim o'zinikini tanlaydi" />
@@ -92,7 +80,7 @@ const Language = () => (
   </>
 )
 
-const SECTIONS = { clinic: ['Klinika', Clinic], staff: ['Xodimlar va parollar', Staff], services: ['Xizmatlar', Services], products: ['Dori va mahsulotlar', () => <Pharmacy plain />], wards: ['Palatalar', WardList], language: ['Til', Language] }
+const SECTIONS = { clinic: ['Klinika', Clinic], rooms: ['Xonalar', Rooms], staff: ['Xodimlar va parollar', Staff], services: ['Xizmatlar', Services], products: ['Dori va mahsulotlar', () => <Pharmacy plain />], language: ['Til', Language] }
 export function Settings() {
   const { tab } = useParams()
   const go = useNavigate()

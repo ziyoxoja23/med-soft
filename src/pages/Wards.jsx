@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BedDouble, BedSingle, DoorOpen, Percent, Plus } from 'lucide-react'
-import { WARDS } from '../../core/schema.js'
 import { send, useData } from '../lib/client.js'
 import { fullDay, money, num, stamp } from '../lib/format.js'
 import { Badge, Button, Card, Empty, Form, Kebab, Loaded, Modal, PageHead, PatientPicker, Stat, useApp } from '../ui.jsx'
+import { RoomForm, WardType } from './Rooms.jsx'
 
-const WARD_TONE = { common: 'blue', lux: 'amber', intensive: 'red', child: 'green', day: 'gray' }
-export const WardType = ({ type }) => <Badge outline tone={WARD_TONE[type]}>{WARDS[type]}</Badge>
 const free = (w) => Array.from({ length: w.beds }, (_, i) => i + 1).filter((bed) => !w.stays.some((s) => s.bed === bed))
 const bedOptions = (wards) => wards.filter((w) => w.active).flatMap((w) => free(w).map((bed) => [`${w.id}:${bed}`, `${w.name}, ${bed}-joy${w.price ? ` (${money(w.price)})` : ''}`]))
 const place = (value) => { const [wardId, bed] = value.split(':').map(Number); return { wardId, bed } }
@@ -40,16 +38,6 @@ function MoveForm({ stay, wards, onClose }) {
     onSubmit={async (v) => { await send('stays.move', { id: stay.id, ...place(v.place) }); onClose() }} /></Modal>
 }
 
-export function WardForm({ ward, onClose }) {
-  const fields = [
-    { name: 'name', label: 'Palata nomi', required: true, placeholder: '7-palata' }, { name: 'type', label: 'Turi', type: 'select', value: 'common', options: Object.entries(WARDS) },
-    { name: 'beds', label: 'Joylar soni', type: 'number', min: 1, max: 100, required: true, value: 4 }, { name: 'floor', label: 'Qavat' },
-    { name: 'price', label: "Bir kunlik narxi, so'm", type: 'number', min: 0, value: 0 }, { name: 'active', label: 'Holati', type: 'select', value: 'yes', options: [['yes', 'Ochiq'], ['no', 'Yopilgan']] },
-  ]
-  return <Modal title={ward ? 'Palatani tahrirlash' : 'Yangi palata'} onClose={onClose}><Form fields={fields} initial={ward && { ...ward, active: ward.active ? 'yes' : 'no' }} onCancel={onClose}
-    onSubmit={async (v) => { await send('wards.save', { ...v, id: ward?.id, active: v.active === 'yes' }); onClose() }} /></Modal>
-}
-
 export default function Wards() {
   const { user } = useApp()
   const state = useData('wards.list')
@@ -70,7 +58,7 @@ export default function Wards() {
           <div className="toolbar"><div className="chips">{[['', 'Hammasi'], ['free', "Bo'sh joyi bor"], ['taken', 'Bemor bor']].map(([k, label]) => <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)}>{label}</button>)}</div></div>
           {!rows.length && <Card><Empty>{all.length ? 'Bunday palata topilmadi' : "Hali palata qo'shilmagan"}</Empty></Card>}
           <div className="wards">{rows.map((w) => (
-            <Card key={w.id} className={w.active ? '' : 'closed'} title={<>{w.name} <WardType type={w.type} /></>} action={<div className="actions"><Badge outline tone={!w.active ? 'gray' : free(w).length ? 'green' : 'red'}>{!w.active ? 'Yopilgan' : `Band: ${w.stays.length} / ${w.beds}`}</Badge>{manage && <Kebab items={[['Tahrirlash', () => setModal({ type: 'ward', ward: w })]]} />}</div>}>
+            <Card key={w.id} className={w.active ? '' : 'closed'} title={<>{w.name} <WardType type={w.type} /></>} action={<div className="actions"><Badge outline tone={!w.active ? 'gray' : free(w).length ? 'green' : 'red'}>{!w.active ? 'Yopilgan' : `Band: ${w.stays.length} / ${w.beds}`}</Badge>{manage && <Kebab items={[['Tahrirlash', () => setModal({ type: 'ward', ward: { ...w, kind: 'ward' } })], ['Doktor xonasi qilish', () => setModal({ type: 'ward', ward: w, kind: 'doctor' })], ['Oddiy xona qilish', () => setModal({ type: 'ward', ward: w, kind: 'other' })]]} />}</div>}>
               <p className="muted ward-info">{w.floor && <>{w.floor}-qavat, </>}{w.price ? <>bir kuni {money(w.price)}</> : 'bepul'}</p>
               <ul className="beds">{Array.from({ length: w.beds }, (_, i) => i + 1).map((bed) => {
                 const s = w.stays.find((x) => x.bed === bed)
@@ -83,7 +71,7 @@ export default function Wards() {
       }}</Loaded>
       {modal?.type === 'in' && <AdmitForm bed={modal.bed} onClose={close} />}
       {modal?.type === 'out' && <DischargeForm stay={modal.stay} onClose={close} />}
-      {modal?.type === 'ward' && <WardForm ward={modal.ward} onClose={close} />}
+      {modal?.type === 'ward' && <RoomForm room={modal.ward} kind={modal.kind ?? 'ward'} onClose={close} />}
     </>
   )
 }

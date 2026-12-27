@@ -155,16 +155,16 @@ for (const [label, make] of Object.entries(stores)) {
   test(`${label}: palatalar`, () => {
     const { store, as } = setup()
     const reception = as('reception'), admin = as('admin')
-    const room = admin('wards.save', { name: '9-palata', type: 'common', floor: '1', beds: 2, price: 100000 })
-    assert.throws(() => reception('wards.save', { name: 'x', type: 'common', beds: 1 }), { status: 403 })
+    const room = admin('rooms.save', { kind: 'ward', name: '9', type: 'common', floor: '1', beds: 2, price: 100000 })
+    assert.throws(() => reception('rooms.save', { name: 'x', type: 'common', beds: 1 }), { status: 403 })
     for (const who of ['doktor', 'hamshira']) assert.throws(() => as(who)('stays.admit', { patientId: 10, wardId: room.id, bed: 2 }), { status: 403 })
     const stay = reception('stays.admit', { patientId: 10, wardId: room.id, bed: 2, doctorId: 4, reason: 'Kuzatuv' })
     assert.equal(as('hamshira')('notifications.list').items[0].title, 'Palataga bemor yotqizildi')
     assert.throws(() => reception('stays.admit', { patientId: 10, wardId: room.id, bed: 1 }), /allaqachon/)
     assert.throws(() => reception('stays.admit', { patientId: 9, wardId: room.id, bed: 2 }), /band/)
     assert.throws(() => reception('stays.admit', { patientId: 9, wardId: room.id, bed: 3 }), /bunday joy/)
-    assert.throws(() => admin('wards.save', { ...room, beds: 1 }), /2-joyda bemor bor/)
-    assert.throws(() => admin('wards.save', { ...room, active: false }), /bemor bor/)
+    assert.throws(() => admin('rooms.save', { ...room, beds: 1 }), /2-joyda bemor bor/)
+    assert.throws(() => admin('rooms.save', { ...room, active: false }), /bemor bor/)
     assert.equal(as('doktor')('patients.get', { id: 10 }).stay.ward, '9-palata')
     // 2 kun-u 1 soat yotdi, keyin 4-palataga (250 000) o'tdi: 2 kun eski narxda, qolgani yangi narxda.
     store.update('stays', stay.id, { since: addMinutes(now(), -(2 * 1440 + 60)) })
@@ -174,6 +174,39 @@ for (const [label, make] of Object.entries(stores)) {
     assert.equal(store.get('invoices', done.invoiceId).total, 2 * 100000 + 250000)
     assert.throws(() => reception('stays.discharge', { id: stay.id }), { status: 409 })
     assert.equal(admin('wards.list').find((w) => w.id === 4).stays.length, 1)
+  })
+
+  test(`${label}: xonalar va turini almashtirish`, () => {
+    const { as } = setup()
+    const admin = as('admin'), room = (name) => admin('rooms.list').find((r) => r.name === name), staff = (login) => admin('users.list').find((x) => x.login === login)
+    for (const who of ['doktor', 'reception', 'hamshira']) assert.throws(() => as(who)('rooms.save', { kind: 'doctor', name: '1' }), { status: 403 })
+    // Xodim kartasidagi eski raqamlardan xonalar ochilgan.
+    assert.deepEqual([room('101-xona').kind, room('101-xona').staff[0].name, room('110-xona').kind], ['doctor', 'Jasur Toshmatov', 'other'])
+    assert.equal(admin('wards.list').some((w) => w.name === '101-xona'), false)
+    assert.throws(() => as('reception')('stays.admit', { patientId: 10, wardId: room('101-xona').id, bed: 1 }), /palata emas/)
+    // Doktor xonasi palataga aylanadi: nomi almashadi, doktor xonasiz qoladi, bemor yotqizish mumkin.
+    const ward = admin('rooms.save', { ...room('101-xona'), kind: 'ward', type: 'common', beds: 3, price: 50000 })
+    assert.equal(ward.name, '101-palata')
+    assert.equal(staff('doktor').room, '')
+    const stay = as('reception')('stays.admit', { patientId: 10, wardId: ward.id, bed: 3 })
+    assert.throws(() => admin('rooms.save', { ...ward, kind: 'doctor' }), /bemor bor/)
+    as('reception')('stays.discharge', { id: stay.id })
+    // Palata yana doktor xonasiga qaytadi va doktor biriktiriladi.
+    const back = admin('rooms.save', { ...ward, kind: 'doctor', doctorIds: [staff('doktor').id] })
+    assert.deepEqual([back.name, staff('doktor').room], ['101-xona', '101-xona'])
+    assert.throws(() => admin('rooms.remove', { id: back.id }), /yopib qo'ying/)
+    // Nomi o'zgarsa, doktor bilan birga o'zgaradi. Ro'yxatdan olinsa, xonasiz qoladi.
+    admin('rooms.save', { ...back, name: 'Terapevt xonasi', doctorIds: [staff('doktor').id] })
+    assert.equal(as('reception')('doctors.day', { date: today() }).find((d) => d.name === 'Jasur Toshmatov').room, 'Terapevt xonasi')
+    admin('rooms.save', { ...back, name: 'Terapevt xonasi', doctorIds: [] })
+    assert.equal(staff('doktor').room, '')
+    // Bir nechta xona birdan.
+    assert.equal(admin('rooms.addMany', { kind: 'ward', from: 201, count: 5, type: 'common', beds: 4 }).length, 5)
+    assert.throws(() => admin('rooms.addMany', { kind: 'ward', from: 205, count: 2, type: 'common', beds: 4 }), /205-palata allaqachon bor/)
+    assert.equal(room('206-palata'), undefined)
+    admin('rooms.remove', { id: room('201-palata').id })
+    assert.throws(() => admin('rooms.save', { kind: 'other', name: '110' }), /110-xona allaqachon bor/)
+    assert.throws(() => admin('users.update', { ...staff('doktor'), room: '202-palata' }), /Bunday xona yo'q/)
   })
 
   test(`${label}: smenaga doktor va bemorlar`, () => {

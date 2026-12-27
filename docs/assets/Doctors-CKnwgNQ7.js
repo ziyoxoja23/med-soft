@@ -1,1 +1,0 @@
-export{t as Attendance,n as Doctor,i as TodayDoctors,r as default,a as useToday}from"./Doctors-CxQts6D2.js";

@@ -6,6 +6,8 @@ import { lang } from './i18n.js'
 import { markDone } from './mark.js'
 
 export const native = globalThis.MedApp ?? null
+// Ilovaning veb-sayti (ilova.html): doktor va hamshira uchun shu ilovaning o'zi, istalgan brauzerda.
+export const webapp = document.documentElement.classList.contains('webapp')
 
 // Ukol jadvalini telefonga berib turadi. Jiringlashni telefonning o'zi bajaradi, shuning uchun ilova yopiq bo'lsa ham ishlaydi.
 export function NativeSync() {

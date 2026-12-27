@@ -4,10 +4,10 @@ import { BedDouble, BellRing, Check, ClipboardList, Clock, PartyPopper, Play, Pl
 import { ROUTES } from '../../core/schema.js'
 import { addMinutes, diffMinutes, now, today } from '../../core/time.js'
 import { useData } from '../lib/client.js'
-import { hour } from '../lib/format.js'
+import { fullDay, hour } from '../lib/format.js'
 import { markDone, markTask } from '../lib/mark.js'
-import { native, useAlertsReady } from '../lib/native.js'
-import { Avatar, Badge, Button, Kebab, Loaded, Modal, PageHead, Tile, useApp } from '../ui.jsx'
+import { native, useAlertsReady, webapp } from '../lib/native.js'
+import { Avatar, Badge, Button, Kebab, Loaded, Modal, PageHead, Tile, useApp, usePhone } from '../ui.jsx'
 import { Sections, sectionsOf } from './Sections.jsx'
 import { useVisitActions } from './Appointments.jsx'
 import { TaskForm } from './Tasks.jsx'
@@ -75,22 +75,42 @@ function Screen({ all, done, sub, extra, quiet }) {
   // Hozir qilinadigan ish bo'lmasa, ko'k kartada eng yaqin eslatma turadi.
   const due = items.filter((i) => status(i, time)[0] !== 'later'), near = due.length ? due : items.slice(0, 1), rest = items.slice(near.length), total = items.length + done.length
   const sections = [user.role === 'nurse' && ['/injections', Syringe, 'Ukollar'], ...sectionsOf(user.role)].filter(Boolean)
+  const board = webapp && !usePhone(), shown = board ? 8 : SHOWN, nurse = user.role === 'nurse', add = () => setSheet(nurse ? 'menu' : 'task')
+  const parts = {
+    now: <><div className="head-row"><h2>Eslatmalar{due.length > 1 && <i>{due.length}</i>}</h2>{!board && <button type="button" className="link" onClick={add}><Plus size={18} aria-hidden />Qo'shish</button>}</div>
+      {near.length ? <div className="upnext">{near.map((i) => <Item key={i.key} as="article" item={i} time={time} act={act} />)}</div> : <section className="all-done"><PartyPopper size={40} aria-hidden /><h2>Hammasi bajarilgan</h2><p>{quiet ?? "Yangi ish chiqsa, shu yerda ko'rinadi"}</p></section>}</>,
+    next: rest.length > 0 && <><div className="head-row"><h2>Navbatda</h2>{rest.length > shown && <button type="button" className="link" onClick={() => setFull(!full)}>{full ? 'Kamroq' : 'Barchasi'}</button>}</div><ul className="lineup">{(full ? rest : rest.slice(0, shown)).map((i) => <Item key={i.key} item={i} time={time} act={act} />)}</ul></>,
+    done: done.length > 0 && <details className="finished" open={board || undefined}><summary>{`Bajarilgan: ${done.length}`}</summary><ul>{done.map((i) => <li key={i.key}><Check size={18} aria-hidden /><span><b>{i.title}</b><small>{i.text}</small></span><time>{hour(i.raw.doneAt ?? i.at)}</time></li>)}</ul></details>,
+  }
   return (
     <>
       <PageHead title="Eslatma" />
       <Permission />{visits.node}
-      <div className="head-row"><h2>Eslatmalar{due.length > 1 && <i>{due.length}</i>}</h2><button type="button" className="link" onClick={() => setSheet(user.role === 'nurse' ? 'menu' : 'task')}><Plus size={18} aria-hidden />Qo'shish</button></div>
-      {near.length ? <div className="upnext">{near.map((i) => <Item key={i.key} as="article" item={i} time={time} act={act} />)}</div> : <section className="all-done"><PartyPopper size={40} aria-hidden /><h2>Hammasi bajarilgan</h2><p>{quiet ?? "Yangi ish chiqsa, shu yerda ko'rinadi"}</p></section>}
-      {(total > 0 || sub) && <div className="day-line"><span>{[sub, total > 0 && `Bugun ${total} tadan ${done.length} tasi bajarildi`].filter(Boolean).map((x) => <b key={x}>{x}</b>)}</span>{total > 0 && <progress max={total} value={done.length} aria-label="Bugungi ishlar" />}</div>}
-      {extra}
-      <Sections items={sections} />
-      {rest.length > 0 && <><div className="head-row"><h2>Navbatda</h2>{rest.length > SHOWN && <button type="button" className="link" onClick={() => setFull(!full)}>{full ? 'Kamroq' : 'Barchasi'}</button>}</div><ul className="lineup">{(full ? rest : rest.slice(0, SHOWN)).map((i) => <Item key={i.key} item={i} time={time} act={act} />)}</ul></>}
-      {done.length > 0 && <details className="finished"><summary>{`Bajarilgan: ${done.length}`}</summary><ul>{done.map((i) => <li key={i.key}><Check size={18} aria-hidden /><span><b>{i.title}</b><small>{i.text}</small></span><time>{hour(i.raw.doneAt ?? i.at)}</time></li>)}</ul></details>}
+      {board ? <div className="board">
+        <div>{parts.now}{parts.next}</div>
+        <aside><DayRing total={total} done={done.length} sub={sub} />{extra}<div className="board-adds">{nurse && <Button kind="light" icon={Syringe} onClick={() => setSheet('walkin')}>Ukolga keldi</Button>}<Button kind="light" icon={Plus} onClick={() => setSheet('task')}>Eslatma qo'shish</Button></div>{parts.done}</aside>
+      </div> : <>
+        {parts.now}
+        {(total > 0 || sub) && <div className="day-line"><span>{[sub, total > 0 && `Bugun ${total} tadan ${done.length} tasi bajarildi`].filter(Boolean).map((x) => <b key={x}>{x}</b>)}</span>{total > 0 && <progress max={total} value={done.length} aria-label="Bugungi ishlar" />}</div>}
+        {extra}
+        <Sections items={sections} />
+        {parts.next}{parts.done}
+      </>}
       {sheet === 'menu' && <Modal title="Nima qo'shamiz?" onClose={() => setSheet('')}><div className="adds"><button type="button" onClick={() => setSheet('walkin')}><Tile icon={Syringe} tone="purple" size={23} big /><span><b>Ukolga keldi</b><small>Ko'chadan kelgan bemorga ukol</small></span></button><button type="button" onClick={() => setSheet('task')}><Tile icon={ClipboardList} tone="green" size={23} big /><span><b>Eslatma qo'shish</b><small>O'zim uchun ish va vaqti</small></span></button></div></Modal>}
       {sheet === 'walkin' && <InjectionWalkInForm onClose={() => setSheet('')} />}
       {sheet === 'task' && <TaskForm onClose={() => setSheet('')} />}
       {mark && <MarkDose {...mark} onClose={() => setMark(null)} />}
     </>
+  )
+}
+
+// Ilova saytida o'ngda turadigan kunlik natija: bajarilgani halqada.
+function DayRing({ total, done, sub }) {
+  const share = total ? done / total : 0, length = 2 * Math.PI * 52
+  return (
+    <section className="card day-ring"><h2>{fullDay(today())}</h2>
+      <div><svg viewBox="0 0 120 120" aria-hidden><circle cx="60" cy="60" r="52" />{done > 0 && <circle cx="60" cy="60" r="52" strokeDasharray={`${share * length} ${length}`} />}</svg><strong>{`${done}/${total}`}</strong></div>
+      <p>{`Bugun ${total} tadan ${done} tasi bajarildi`}</p>{sub && <small>{sub}</small>}</section>
   )
 }
 

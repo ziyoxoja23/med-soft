@@ -4,9 +4,10 @@ import { Activity, BedDouble, Banknote, Bell, BellRing, ChartPie, CalendarClock,
 import { ROLES } from '../core/schema.js'
 import { DEMO, live, query, send, useData, useLive } from './lib/client.js'
 import { stamp } from './lib/format.js'
-import { NativeSync, native } from './lib/native.js'
+import { NativeSync, native, webapp } from './lib/native.js'
 import { t } from './lib/i18n.js'
 import { Alarm } from './Alarm.jsx'
+import { AppRail } from './AppRail.jsx'
 import { Guard } from './Guard.jsx'
 import { onMarked } from './lib/mark.js'
 import { Avatar, Form, LanguageSelect, Modal, Tile, useApp, useBarTitle, usePhone } from './ui.jsx'
@@ -94,7 +95,7 @@ function Notifications() {
   const [toasts, setToasts] = useState([])
   const last = useRef(null)
   const box = useRef(null)
-  const go = useNavigate(), phone = usePhone()
+  const go = useNavigate(), phone = usePhone() || webapp
 
   useEffect(() => {
     if (!data) return
@@ -213,7 +214,7 @@ export default function Layout() {
   const root = pathname === '/profile' || tabs.some(([to]) => to === pathname)
   return (
     <div className={`shell tabbed${menu ? ' menu-open' : ''}${narrow ? ' narrow' : ''}`}>
-      <aside className="sidebar">
+      {webapp ? <AppRail /> : <aside className="sidebar">
         <div className="brand"><Link to="/"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Med Soft</span></Link><button type="button" className="collapse" onClick={collapse} aria-label={narrow ? 'Menyuni yoyish' : "Menyuni yig'ish"}><ArrowLeft size={14} /></button></div>
         <div className="side-scroll">
           <div className="clinic"><span aria-hidden><HeartPulse size={20} /></span><div><b>{settings.clinicName ?? ' '}</b><small>{settings.address}</small></div><ChevronsUpDown size={15} aria-hidden /></div>
@@ -227,7 +228,7 @@ export default function Layout() {
             return group === 'Dasturchi' ? <details key={group} open={mine.some(([to]) => to === pathname) || undefined}><summary>{group}</summary>{links}</details> : <div key={group}>{group !== 'Asosiy menyu' && <h2>{group}</h2>}{links}</div>
           })}</nav>
         </div>
-      </aside>
+      </aside>}
       <button type="button" className="scrim" aria-label="Menyuni yopish" onClick={() => setMenu(false)} />
       <div className="main">
         <header className={`topbar${root ? ' root' : ''}${pathname === '/' ? ' home' : ''}`}>

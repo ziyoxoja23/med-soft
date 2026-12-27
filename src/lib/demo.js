@@ -3,9 +3,7 @@ import { createMemoryStore } from '../../core/memory-store.js'
 import { seedDemo, seedDemoFinance, seedDemoManager, seedDemoPhotos, seedDemoStore } from '../../core/seed.js'
 
 const KEY = 'med-soft-demo-v6'
-// Telefon ko'rinishidagi sahifada har bir telefon o'z lavozimi bilan ochiladi: <iframe name="med-hamshira">.
-const AS = globalThis.name?.startsWith('med-') ? globalThis.name.slice(4) : ''
-const TOKEN = `med-soft-demo-token${AS && `-${AS}`}`
+const TOKEN = 'med-soft-demo-token'
 let fallback = null // localStorage yopiq bo'lsa, baza sahifa xotirasida turadi
 
 const persist = {
@@ -54,7 +52,6 @@ export async function voice(params) {
     return response.ok && /audio|octet/.test(response.headers.get('content-type') ?? 'audio') ? await response.arrayBuffer() : null
   } catch { return null }
 }
-if (AS && !token) try { if (!sessions.getItem(`${TOKEN}-in`)) { sessions.setItem(`${TOKEN}-in`, '1'); setToken(api.login(AS, 'demo123').token) } } catch { /* o'zi kiradi */ }
 export function start(onChange) {
   addEventListener('storage', (e) => { if (e.key === KEY) { store.invalidate(); onChange() } })
   const tick = () => { if (api.tick()) onChange() }
@@ -68,7 +65,8 @@ export async function request(action, params) {
     return result.user
   }
   if (action === 'dhp.send') throw new Error("Sinov rejimida ma'lumot tashqariga yuborilmaydi")
-  if (action === 'logout') { api.logout(token); return setToken(null) }
+  // claude.ai ichida ikki oyna bitta kirishni bo'lishadi: birida chiqilsa, ikkinchisi yopilib qolmaydi.
+  if (action === 'logout') { if (!KEEP) api.logout(token); return setToken(null) }
   return structuredClone(api.call(token, action, params))
 }
 // Hujjatlarning o'zi IndexedDB da turadi. U yopiq bo'lsa, sahifa yopilguncha xotirada.

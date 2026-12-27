@@ -4,14 +4,16 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import '@fontsource-variable/inter'
 import './fonts.css'
 import './styles.css'
+import './today.css'
 import './phone.css'
+import './webapp.css'
 import { EMBEDDED, query, useBus, useData } from './lib/client.js'
 import { lang, loadLang, onLang } from './lib/i18n.js'
-import { native } from './lib/native.js'
+import { native, webapp } from './lib/native.js'
 import { App } from './ui.jsx'
 import { FrameRouter } from './lib/router.jsx'
 import { Guard } from './Guard.jsx'
-import Layout from './Layout.jsx'
+import Layout, { MOBILE } from './Layout.jsx'
 import Login from './pages/Login.jsx'
 import Connect from './pages/Connect.jsx'
 import Dashboard from './pages/Dashboard.jsx'
@@ -111,7 +113,8 @@ function Root() {
   useBus('signedout', () => { native?.signOut(); setUser(null) })
   if (CONNECT) return <Connect key={language} lost={CONNECT === 'lost'} />
   if (user === undefined) return offline ? <div className="empty" role="status"><p>Server bilan aloqa yo'q, qayta ulanmoqda</p></div> : null
-  return user ? <Main key={`${user.id}-${language}`} user={user} setUser={setUser} /> : <Login key={language} onLogin={setUser} />
+  // Ilova saytida boshqa lavozim (masalan, admin) ochiq bo'lsa ham doktor yoki hamshira bo'lib kiriladi.
+  return user && (!webapp || MOBILE.includes(user.role)) ? <Main key={`${user.id}-${language}`} user={user} setUser={setUser} /> : <Login key={language} onLogin={setUser} />
 }
 
 const Router = EMBEDDED ? FrameRouter : HashRouter

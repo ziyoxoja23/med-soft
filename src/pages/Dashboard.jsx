@@ -4,6 +4,7 @@ import { Ban, Banknote, CalendarCheck, CalendarClock, CalendarDays, CalendarHear
 import { METHODS, ROUTES } from '../../core/schema.js'
 import { addDays, today } from '../../core/time.js'
 import { Bars, Donut } from '../charts.jsx'
+import { webapp } from '../lib/native.js'
 import { useData } from '../lib/client.js'
 import { currency, day, fullDay, hour, money, monthName, num, short, stamp } from '../lib/format.js'
 import { Avatar, Badge, Button, Card, Empty, Kebab, Loaded, PageHead, Person, Table, Tabs, Tile, TrendCard, useApp, usePhone } from '../ui.jsx'
@@ -157,7 +158,7 @@ function Cashier() {
 }
 
 export default function Dashboard() {
-  const { user } = useApp(), phone = usePhone()
+  const { user } = useApp(), phone = usePhone() || webapp
   if (phone && user.role === 'nurse') return <NurseToday />
   if (phone && user.role === 'doctor') return <DoctorToday />
   const Page = { manager: Tasks, reception: Reception, doctor: Doctor, nurse: Injections, cashier: Cashier, accountant: Finance, pharmacist: Pharmacy, storekeeper: Store, lab: Lab, ceo: Management, admin: Management }[user.role]

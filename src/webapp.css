@@ -1,0 +1,60 @@
+/* Ilovaning veb-sayti (ilova.html). Telefonda phone.css ko'rinishi, kengroq oynada shu yerdagi: yonda ko'k menyu, o'rtada eslatmalar, o'ngda kunlik natija. */
+.rail { display: none; }
+@media screen and (min-width: 641px) {
+  .webapp { --primary: #2e6ff3; --primary-dark: #1f5bd8; --primary-soft: #e9f0ff; --bg: #eef3fc; --fill: #f0f4fc; --gray: #f0f4fc; --line: #e8edf6; --ink: #2b3145; --muted: #5f6b7a; --shadow: 0 2px 4px rgb(38 62 120 / 3%), 0 8px 26px rgb(38 62 120 / 6%); --soft: var(--shadow); font-family: 'Open Sans Variable', system-ui, sans-serif; font-size: 15px; }
+
+  /* Yuqori qator: chapda salom, o'ngda qidiruv, xabarlar va rasm */
+  .webapp .topbar { height: 84px; padding: 0 32px; gap: 14px; background: linear-gradient(var(--bg) 72%, transparent); backdrop-filter: none; } .webapp .topbar > :is(.language, .btn.gradient, a.round, .burger, .me, .bar-title, .bar-back, .bar-search) { display: none; }
+  .webapp .topbar > .search { order: 1; flex: 0 1 330px; width: auto; margin: 0 0 0 auto; border-radius: 99px; background: var(--card); } .webapp .topbar .search input { height: 46px; font-size: 15px; } .webapp kbd { display: none; } .webapp .topbar > .bell { order: 2; }
+  .webapp .topbar .icon-btn.round { width: 48px; height: 48px; border-radius: 50%; } .webapp .icon-btn.round svg { width: 21px; height: 21px; }
+  .webapp .hello { display: flex; align-items: center; gap: 13px; } .webapp .hello :is(small, b) { display: block; line-height: 1.35; } .webapp .hello small { color: var(--muted); font-size: 14px; } .webapp .hello b { font-size: 19px; font-weight: 700; }
+  .webapp .main { width: 100%; max-width: 1400px; margin: 0 auto; } .webapp main { max-width: none; padding: 6px 32px 40px; } .webapp .main > footer { display: none; } .webapp .demo-bar { width: fit-content; margin: 0 32px 12px; padding: 6px 16px; border-radius: 99px; } .webapp .sound-off { width: auto; margin: 0 32px 14px; min-height: 46px; border-radius: 16px; }
+
+  .webapp .toasts { top: 90px; right: 32px; }
+
+  /* Umumiy qismlar ilovadagidek yumaloq */
+  .webapp .page-head h1 { font-size: 26px; } .webapp :is(.btn, .badge, .chips button) { border-radius: 99px; } .webapp .btn { min-height: 44px; padding: 0 20px; font-weight: 600; } .webapp .btn.small { min-height: 36px; padding: 0 15px; } .webapp .card { border-radius: 20px; } .webapp .btn:is(.light, .soft) { border: 0; background: var(--primary-soft); color: #1f5bd8; } .webapp .btn:is(.light, .soft):hover:not(:disabled) { background: #dbe6ff; } .webapp .icon-btn { border-radius: 14px; } .webapp dialog:not(.alarm) { border-radius: 24px; }
+  .webapp :where(input:not([type='file'], [type='checkbox'], [type='radio']), select, textarea) { min-height: 46px; border-radius: 14px; } .webapp .page-head .search { border-radius: 99px; background: var(--card); } .webapp .page-head .search input { min-height: 44px; }
+
+  /* Eslatmalar */
+  .webapp main:has(> .board) > .page-head { display: none; } .board { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 0 28px; align-items: start; } .board h2 { font-size: 20px; } .board aside { position: sticky; top: 90px; }
+  .board .upnext { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin: 0 0 30px; padding: 0; overflow: visible; } .board .upnext > * { padding: 20px; border-radius: 22px; } .board .upnext > :only-child { grid-column: 1 / -1; } .board .upnext h3 { font-size: 18px; } .board .upnext .btn { min-height: 50px; }
+  .board .lineup { gap: 10px; } .board .lineup li { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; align-items: center; gap: 4px 18px; padding: 14px 16px 14px 20px; border-radius: 20px; } .board .lineup header { grid-area: 1 / 2; align-items: center; } .board .lineup .tags { grid-area: 2 / 2; padding-left: 56px; } .board .lineup .at { grid-area: 1 / 1 / 3; display: grid; justify-items: start; gap: 1px; margin: 0; font-size: 13px; line-height: 1.35; } .board .lineup .at b { font-size: 20px; font-weight: 700; } .board .lineup .at svg { display: none; } .board .lineup .btn { grid-area: 1 / 3 / 3; width: auto; min-width: 176px; min-height: 44px; font-size: 15px; } .board .lineup .kebab .icon-btn { margin: 0; order: 2; } .board .lineup .late .at b { color: var(--red); }
+  .day-ring { text-align: center; } .day-ring h2 { font-size: 16px !important; font-weight: 600; color: var(--muted); } .day-ring div { position: relative; width: 148px; margin: 16px auto 12px; } .day-ring svg { display: block; rotate: -90deg; } .day-ring circle { fill: none; stroke: var(--primary-soft); stroke-width: 11; } .day-ring circle + circle { stroke: var(--primary); stroke-linecap: round; transition: stroke-dasharray .5s; } .day-ring strong { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; } .day-ring p { font-weight: 600; } .day-ring small { color: var(--muted); font-size: 14px; }
+  .board-adds { display: grid; gap: 10px; margin-bottom: 20px; } .webapp .board-adds .btn { width: 100%; min-height: 50px; background: var(--card); box-shadow: var(--shadow); } .board .finished summary { cursor: pointer; } .board .finished ul { max-height: 340px; overflow-y: auto; border-radius: 20px; } .board .all-done { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); padding: 48px 20px; }
+
+  /* Sozlamalar: ikki ustun */
+  .webapp main:has(> .account) { columns: 2 380px; column-gap: 24px; max-width: 1080px; margin: 0; } .webapp main:has(> .account) > * { break-inside: avoid; } .webapp main:has(> .account) > :is(.sections, .head-row) { display: none; }
+  .webapp .card.rows { padding: 12px 20px; }
+  .webapp .rows h2, .webapp .tune h2 { font-size: 19px; } .webapp .rows .language { box-shadow: none; } .webapp .tune > p { margin: 6px 0 14px; } .webapp .tune h3 { font-size: 15px; margin: 18px 0 8px; } .webapp .tune > .btn { width: 100%; margin-top: 16px; } .webapp .picks { display: grid; gap: 8px; } .webapp .picks button, .webapp .tune .levels { border-radius: 14px; } .webapp .levels button { border-radius: 11px; }
+
+  /* Kirish */
+  .webapp .login { background: var(--card); } .webapp .login-art { background: linear-gradient(150deg, #3f80ff, #2059da); } .webapp .login-art > div { inset: 0; display: grid; align-content: center; justify-items: center; } .webapp .login-form form { border: 0; box-shadow: none; padding: 0; } .webapp .roles button { min-height: 52px; border-radius: 16px; font-weight: 600; }
+}
+.login-card { display: flex; align-items: center; gap: 14px; width: min(340px, 100%); padding: 18px 20px; border-radius: 22px; background: #fff; color: #2b3145; box-shadow: 0 24px 60px rgb(10 40 120 / 30%); text-align: left; } .login-card + .login-card { margin-top: 12px; } .login-art p + .login-card { margin-top: 40px; } .login-card span { flex: 1; } .login-card :is(b, small) { display: block; } .login-card b { font-size: 17px; } .login-card small { color: #5f6b7a; } .login-card svg { color: #2e6ff3; }
+/* Sinov saytida lavozim tugmalari birinchi turadi */
+.webapp .login-form > section { order: 1; } .webapp .login-form > form { order: 2; } .webapp .login-form > .copy { order: 3; }
+.webapp .roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) { .login-card { display: none; } }
+
+/* Kompyuter: ko'k yon menyu */
+@media screen and (min-width: 861px) {
+  .webapp .shell, .webapp .shell.narrow { grid-template-columns: 252px minmax(0, 1fr); background: var(--bg); }
+  .rail { position: sticky; top: 0; display: flex; flex-direction: column; gap: 6px; height: 100vh; padding: 22px 16px 18px; background: linear-gradient(170deg, #3a7bfb, #1f5bd8); color: #fff; border-radius: 0 30px 30px 0; overflow-y: auto; scrollbar-width: none; }
+  .rail-logo { display: flex; align-items: center; gap: 11px; padding: 0 10px 18px; font-size: 20px; } .rail-logo img { border-radius: 10px; background: #fff; }
+  .rail nav { display: grid; gap: 4px; } .rail nav + nav:not(.rail-foot) { margin-top: 8px; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / 20%); } .rail nav a { display: flex; align-items: center; gap: 13px; min-height: 48px; padding: 0 14px; border-radius: 16px; color: #e6eeff; font-weight: 500; transition: background .15s; } .rail nav a:hover { background: rgb(255 255 255 / 12%); } .rail nav a.active { background: #fff; color: #1f5bd8; font-weight: 700; } .rail svg { flex: none; } .rail :focus-visible { outline-color: #fff; }
+  .rail-foot { margin-top: auto; padding-top: 12px; } .rail-me { display: flex; align-items: center; gap: 11px; margin-top: 8px; padding: 10px; border-radius: 18px; background: rgb(255 255 255 / 14%); } .rail-me span:not(.avatar) { flex: 1; } .rail-me :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; } .rail-me b { font-size: 14px; font-weight: 600; } .rail-me small { font-size: 13px; color: #dbe6ff; } .rail-me button { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 13px; background: none; color: #fff; } .rail-me button:hover { background: rgb(255 255 255 / 16%); }
+}
+/* Tor kompyuter va yotiq planshet: menyu ixcham, natija tepada */
+@media screen and (min-width: 861px) and (max-width: 1180px) {
+  .webapp .shell, .webapp .shell.narrow { grid-template-columns: 104px minmax(0, 1fr); } .rail { padding: 18px 10px; border-radius: 0 26px 26px 0; } .rail-logo { justify-content: center; padding: 0 0 12px; } .rail-logo b, .rail-me span:not(.avatar) { display: none; } .rail nav a { flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 6px 2px; font-size: 12px; text-align: center; } .rail nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .rail-me { flex-direction: column; gap: 4px; padding: 8px 4px; }
+}
+@media screen and (min-width: 641px) and (max-width: 1080px) {
+  .board { grid-template-columns: minmax(0, 1fr); } .board aside { position: static; order: -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: stretch; margin-bottom: 22px; } .board aside > * { margin-bottom: 0; } .board aside > .permit, .board aside > .finished { grid-column: 1 / -1; margin-top: 12px; } .board-adds { align-content: center; }
+  .day-ring { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: 16px; align-content: center; align-items: center; text-align: left; padding: 16px; } .day-ring div { grid-row: 1 / 4; width: 84px; margin: 0; } .day-ring strong { font-size: 19px; }
+}
+/* Planshet tik holatda: pastda ko'k menyu */
+@media screen and (min-width: 641px) and (max-width: 860px) {
+  .webapp .topbar { padding: 0 24px; } .webapp main { padding: 6px 24px 28px; } .webapp :is(.sound-off, .demo-bar) { margin-left: 24px; margin-right: 24px; }
+  .webapp .tabbar { background: var(--primary); border: 0; border-radius: 26px 26px 0 0; } .webapp .tabbar a { padding: 12px 2px 10px; font-size: 13px; color: #dbe6ff; } .webapp .tabbar a svg { width: 25px; height: 25px; } .webapp .tabbar a.active { color: #fff; font-weight: 700; box-shadow: none; }
+}

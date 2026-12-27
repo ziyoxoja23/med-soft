@@ -1333,7 +1333,7 @@ export const DICTIONARY = {
   "Eslatmaga ruxsat berish": ["Разрешить напоминания", "Allow reminders"],
   "Klinika serveriga ulanish": ["Подключиться к серверу клиники", "Connect to the clinic server"],
   "Boshqa serverga ulanish": ["Подключиться к другому серверу", "Connect to another server"],
-  "Avval doktor bo'lib kirib ukol tayinlang, keyin hamshira bo'lib kiring: ukol vaqtida telefon jiringlaydi.": ["Сначала войдите как врач и назначьте укол, затем войдите как медсестра: во время укола телефон зазвонит.", "Sign in as the doctor and prescribe an injection, then sign in as the nurse: the phone rings at injection time."],
+  "Avval doktor bo'lib kirib ukol tayinlang, keyin hamshira bo'lib kiring: ukol vaqtida eslatma jiringlaydi.": ["Сначала войдите как врач и назначьте укол, затем войдите как медсестра: во время укола телефон зазвонит.", "Sign in as the doctor and prescribe an injection, then sign in as the nurse: the phone rings at injection time."],
   "Bu ilova faqat doktor va hamshiralar uchun. Boshqa lavozimlar saytdan kiradi": ["Это приложение только для врачей и медсестёр. Остальные сотрудники входят через сайт", "This app is only for doctors and nurses. Other staff sign in on the website"],
   "Manzil noto'g'ri. Namuna: klinika.uz yoki 192.168.1.10:3000": ["Неверный адрес. Пример: klinika.uz или 192.168.1.10:3000", "Invalid address. Example: klinika.uz or 192.168.1.10:3000"],
   "Internetdagi server faqat https bilan ishlaydi. Manzilni https:// bilan yozing": ["Сервер в интернете работает только через https. Введите адрес с https://", "A server on the internet must use https. Enter the address with https://"],
@@ -1669,4 +1669,6 @@ export const DICTIONARY = {
   "Bu faylni rasm sifatida o'qib bo'lmadi": ["Не удалось открыть этот файл как фото", "This file could not be read as a photo"],
   "Rasm noto'g'ri yoki juda katta": ["Фото не подходит или слишком большое", "The photo is invalid or too large"],
   "Doktor topilmadi": ["Врач не найден", "Doctor not found"],
+  "Ukol va ishlar vaqtida eslatiladi": ["Напоминает об уколах и делах вовремя", "Reminds you of injections and tasks on time"],
+  "Bemorlar, ukollar va vazifalar bitta oynada: telefonda ham, kompyuterda ham.": ["Пациенты, уколы и задачи в одном окне: на телефоне и на компьютере.", "Patients, injections and tasks in one place, on your phone and computer."],
 }

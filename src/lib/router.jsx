@@ -3,7 +3,7 @@
 import { useLayoutEffect, useState } from 'react'
 import { Router, createPath, parsePath } from 'react-router-dom'
 
-const KEEP = `med-soft-path${globalThis.name?.startsWith('med-') ? `-${globalThis.name}` : ''}` // bitta sahifada ikkita telefon turganda aralashmaydi
+const KEEP = 'med-soft-path'
 const saved = () => { try { return sessionStorage.getItem(KEEP) } catch { return null } }
 const keep = (path) => { try { sessionStorage.setItem(KEEP, path) } catch { /* saqlanmaydi */ } }
 const read = () => {

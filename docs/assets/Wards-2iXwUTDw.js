@@ -1,1 +1,0 @@
-export{t as AdmitForm,n as DischargeForm,r as default}from"./Wards-B7KazzVt.js";

@@ -124,6 +124,7 @@ export function createApp({ api, distDir, filesDir = resolve('data/files'), voic
   if (existsSync(distDir)) {
     app.use('/assets', express.static(join(distDir, 'assets'), { immutable: true, maxAge: '1y' })) // nomida xesh bor, shuning uchun qayta so'ralmaydi
     app.use(express.static(distDir))
+    app.get('/ilova', (req, res) => res.sendFile(join(distDir, 'ilova.html'))) // doktor va hamshira ilovasining veb-sayti
     app.get('/{*path}', (req, res) => res.sendFile(join(distDir, 'index.html')))
   }
   app.use((error, req, res, next) => {

@@ -81,6 +81,11 @@ internet uzilgan bo'lsa ham. Yopiq turganda jadvalni har 10 daqiqada serverdan y
 
 Yig'ish: `mobile/build.sh` (kerakli dasturlar fayl boshida yozilgan). Imzo kalitini yo'qotmang: u bo'lmasa, yangi versiya eskisining ustiga o'rnatilmaydi.
 
+## Mobil ilovaning veb-sayti
+
+Doktor va hamshira ilovani brauzerda ham ochadi: serverda `/ilova` manzili, sinov versiyasida `ilova.html`. Bu o'sha kodning o'zi, faqat `<html class="webapp">` bilan ochiladi.
+Telefonda ko'rinishi Android ilovasi bilan bir xil. Kengroq oynada ko'k yon menyu (`src/AppRail.jsx`) va keng eslatma sahifasi chiqadi, uslubi `src/webapp.css` da. Boshqa lavozimlar bu manzildan kira olmaydi.
+
 ## Tuzilishi
 
 - `core/` qoidalar: ruxsatlar, ukol jadvali, eslatma, hisob-kitob, baza sxemasi. Server ham, demo ham shuni ishlatadi

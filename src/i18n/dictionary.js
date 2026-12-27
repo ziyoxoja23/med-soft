@@ -1,6 +1,9 @@
 // "o'zbekcha": [ruscha, inglizcha]. {0}, {1}: o'zgaruvchi qism, {0n}: faqat son, {0|год|года|лет}: son va unga mos so'z. Yangi matn qo'shilsa, tarjimasi shu yerga yoziladi.
 export const DICTIONARY = {
   "oxirgi 7 kunda": ["за 7 дней", "last 7 days"],
+  "Profil": ["Профиль", "Profile"],
+  "Orqaga": ["Назад", "Back"],
+  "Yordam kerakmi?": ["Нужна помощь?", "Need help?"],
   "Amallar": ["Действия", "Actions"],
   "Ko'rsatish": ["Показать", "Show"],
   "ta natija": ["записей", "results"],

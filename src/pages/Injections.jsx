@@ -16,8 +16,8 @@ const GROUPS = [['late', 'Kechikkan'], ['due', 'Hozir qilinadi'], ['later', 'Key
 
 const DoseCard = ({ d, state, onMark }) => (
   <article className={`dose-card ${DOSE[state][0]}`}>
-    <div className="when"><strong>{hour(d.dueAt)}</strong>{d.dueAt.slice(0, 10) !== today() && <small>{day(d.dueAt)}</small>}<Badge tone={DOSE[state][0]}>{DOSE[state][1]}</Badge>{d.walkIn && <Badge tone="blue">Ko'chadan</Badge>}</div>
-    <div className="what"><Link to={`/patients/${d.patientId}/injections`}>{d.patient}</Link><p><b>{d.drug}, {d.dose}</b> {ROUTES[d.route]}</p>
+    <div className="when"><strong>{hour(d.dueAt)}</strong>{d.dueAt.slice(0, 10) !== today() && <small>{day(d.dueAt)}</small>}<Badge tone={DOSE[state][0]}>{DOSE[state][1]}</Badge></div>
+    <div className="what"><Link to={`/patients/${d.patientId}/injections`}>{d.patient}</Link>{d.walkIn && <> <Badge tone="blue">Ko'chadan</Badge></>}<p><b>{d.drug}, {d.dose}</b> {ROUTES[d.route]}</p>
       {d.courseNote && <p className="muted">{d.courseNote}</p>}{d.allergies && <p className="allergy">Allergiya: {d.allergies}</p>}
       <small>Doktor {d.doctor}{d.nurse && `, hamshira ${d.nurse}`}{d.doneAt && `. ${d.doneByName}, soat ${hour(d.doneAt)}${d.note ? `: ${d.note}` : ''}`}</small></div>
     {onMark && d.status === 'pending' && <div className="actions"><Button icon={Check} onClick={() => onMark(d, 'done')}>Qildim</Button><Button kind="light" icon={X} onClick={() => onMark(d, 'skipped')}>Qilinmadi</Button></div>}

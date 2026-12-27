@@ -1,1 +1,0 @@
-export{t as AdmitForm,n as DischargeForm,r as WardForm,i as WardType,a as default}from"./Wards-CJa44gJI.js";

@@ -56,6 +56,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         web.setFitsSystemWindows(true);
+        web.setBackgroundColor(getColor(R.color.cream));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

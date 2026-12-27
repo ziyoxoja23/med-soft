@@ -2,7 +2,11 @@ import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import '@fontsource-variable/inter'
+import '@fontsource/lato/latin-400.css'
+import '@fontsource/lato/latin-700.css'
+import '@fontsource/lato/latin-900.css'
 import './styles.css'
+import './phone.css'
 import { EMBEDDED, query, useBus, useData } from './lib/client.js'
 import { lang, loadLang, onLang } from './lib/i18n.js'
 import { native } from './lib/native.js'
@@ -17,6 +21,7 @@ import Injections from './pages/Injections.jsx'
 import Tasks from './pages/Tasks.jsx'
 import Shifts from './pages/Shifts.jsx'
 import Lab from './pages/Lab.jsx'
+import Profile from './pages/Profile.jsx'
 import Pharmacy from './pages/Pharmacy.jsx'
 
 // Kerak bo'lgandagina yuklanadigan sahifalar: ilova telefonda tezroq ochiladi.
@@ -63,6 +68,7 @@ function Main({ user, setUser }) {
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           {PAGES.filter(([, , roles]) => roles.includes(user.role)).map(([path, Page]) => <Route key={path} path={path} element={<Suspense fallback={<div className="skeleton" aria-label="Yuklanmoqda"><i /><i /><i /></div>}><Page /></Suspense>} />)}
+          <Route path="/profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, Globe, Inbox, MoreVertical, Search, X } from 'lucide-react'
 import { initials, num } from './lib/format.js'
@@ -17,9 +17,15 @@ const TINTS = ['blue', 'cyan', 'orange', 'teal', 'purple', 'rose']
 const tint = (name = '') => TINTS[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % TINTS.length]
 export const Avatar = ({ name, size = 36, square }) => <span className={`avatar ${tint(name)}${square ? ' square' : ''}`} style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden>{initials(name)}</span>
 export const Person = ({ name, sub }) => <span className="person"><Avatar name={name} /><span><b>{name}</b>{sub && <small>{sub}</small>}</span></span>
-export const PageHead = ({ title, sub, count, children }) => (
-  <header className="page-head"><div><h1>{title}{count && <span className="count">{count}</span>}</h1>{sub && <p>{sub}</p>}</div><div className="actions">{children}</div></header>
-)
+// Telefonda sahifa nomi yuqori to'q qatorda turadi, uni Layout chizadi.
+let barTitle = ''
+const barWatch = new Set()
+export const useBarTitle = () => useSyncExternalStore((run) => { barWatch.add(run); return () => barWatch.delete(run) }, () => barTitle)
+export function useTitle(title) { useLayoutEffect(() => { barTitle = title; barWatch.forEach((run) => run()) }, [title]) }
+export function PageHead({ title, sub, count, children }) {
+  useTitle(title)
+  return <header className="page-head"><div><h1>{title}{count && <span className="count">{count}</span>}</h1>{sub && <p>{sub}</p>}</div><div className="actions">{children}</div></header>
+}
 export const Card = ({ title, action, children, className = '' }) => (
   <section className={`card ${className}`}>{(title || action) && <div className="card-head"><h2>{title}</h2>{action}</div>}{children}</section>
 )

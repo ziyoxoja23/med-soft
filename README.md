@@ -65,6 +65,8 @@ faqat baza brauzerning localStorage'ida turadi.
 ## Mobil ilova (Android)
 
 `mobile/` doktor va hamshiralar uchun Android ilovasi. Birinchi ochilganda server manzili so'raladi yoki sinov rejimi tanlanadi.
+Telefon ko'rinishi `src/phone.css` faylida (640 px gacha), kompyuter ko'rinishiga ta'sir qilmaydi. Smenadagi hamshirada `ShiftService` server bilan aloqani ushlab turadi: ko'chadan ukolga odam kelsa, ilova yopiq bo'lsa ham darhol eslatadi.
+
 Ilova bir kunlik ukol jadvalini telefonda saqlaydi va vaqti kelganda budilnik kabi jiringlaydi: ilova yopiq, ekran qulflangan yoki
 internet uzilgan bo'lsa ham. Yopiq turganda jadvalni har 10 daqiqada serverdan yangilaydi.
 

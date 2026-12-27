@@ -6,7 +6,7 @@ import { DEPARTMENTS, fieldsOf } from '../../core/specialties.js'
 import { today } from '../../core/time.js'
 import { EMBEDDED, send, useData } from '../lib/client.js'
 import { age, day, fullDay, hour, stamp } from '../lib/format.js'
-import { Avatar, Badge, Button, Card, Empty, Form, Kebab, Loaded, Modal, Person, Table, Tabs, useApp, usePrint } from '../ui.jsx'
+import { Avatar, Badge, Button, Card, Empty, Form, Kebab, Loaded, Modal, Person, Table, Tabs, useApp, usePrint, useTitle } from '../ui.jsx'
 import History from './History.jsx'
 import { FileForm, FileList } from './Files.jsx'
 import { OrderForm, ResultForm, Results } from './Lab.jsx'
@@ -59,6 +59,7 @@ export default function Patient() {
   const { user } = useApp()
   const [search, setSearch] = useSearchParams()
   const state = useData('patients.get', { id: Number(id) })
+  useTitle('Bemor kartasi')
   const [modal, setModal] = useState(null)
   const [print, sheet] = usePrint()
   const go = useNavigate()

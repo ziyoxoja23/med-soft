@@ -5,7 +5,7 @@ import { METHODS } from '../../core/schema.js'
 import { addDays, today } from '../../core/time.js'
 import { EMBEDDED, send, useData } from '../lib/client.js'
 import { fullDay, money, stamp } from '../lib/format.js'
-import { Button, Card, Empty, Kebab, Loaded, PageHead, Person, Table, Tabs, useApp, useConfirm, usePages, usePrint } from '../ui.jsx'
+import { Button, Card, Empty, Kebab, Loaded, PageHead, Person, Table, Tabs, useApp, useConfirm, usePages, usePrint, useTitle } from '../ui.jsx'
 import { DateRange, InvoiceBadge, InvoiceForm, PaymentForm } from './shared.jsx'
 
 export const invoiceNo = (id) => `HS-${String(id).padStart(5, '0')}`
@@ -54,6 +54,7 @@ export function Invoice() {
   const { id } = useParams()
   const { user, settings } = useApp()
   const state = useData('invoices.get', { id: Number(id) })
+  useTitle('Hisob')
   const [pay, setPay] = useState(null)
   const [print, sheet] = usePrint()
   const go = useNavigate()

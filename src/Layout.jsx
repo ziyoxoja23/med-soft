@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, ArrowLeft, BedDouble, Bell, CalendarClock, CalendarDays, ClipboardList, Contact, Database, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, X } from 'lucide-react'
+import { Activity, ArrowLeft, BedDouble, Banknote, Bell, CalendarClock, CalendarDays, CircleUserRound, ClipboardList, Contact, Database, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, X } from 'lucide-react'
 import { ROLES } from '../core/schema.js'
 import { DEMO, live, query, send, useData, useLive } from './lib/client.js'
 import { stamp } from './lib/format.js'
 import { NativeSync, native } from './lib/native.js'
 import { t } from './lib/i18n.js'
 import { Alarm } from './Alarm.jsx'
-import { Avatar, Form, LanguageSelect, Modal, useApp } from './ui.jsx'
+import { Avatar, Form, LanguageSelect, Modal, useApp, useBarTitle } from './ui.jsx'
 
-const NAV = [
+export const NAV = [
   ['Asosiy menyu', [
     ['/', LayoutDashboard, 'Bosh sahifa', null],
   ]],
@@ -44,10 +44,16 @@ const NAV = [
   ]],
 ]
 
-// Telefonda pastda turadigan bo'limlar: hamshira va doktor bir qo'lda ishlaydi.
-const TABS = {
+// Telefonda pastda turadigan bo'limlar. Qolganlari Profil sahifasida.
+export const TABS = {
   nurse: [['/', Syringe, 'Ukollar'], ['/tasks', ClipboardList, 'Ishlar'], ['/patients', UserRound, 'Bemorlar'], ['/wards', BedDouble, 'Palatalar']],
   doctor: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/tasks', ClipboardList, 'Ishlar'], ['/injections', Syringe, 'Ukollar']],
+  reception: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/appointments', CalendarDays, 'Qabullar'], ['/leads', Target, 'Lidlar']],
+  cashier: [['/', Banknote, 'Kassa'], ['/invoices', Receipt, 'Hisoblar'], ['/patients', UserRound, 'Bemorlar']],
+  pharmacist: [['/', Pill, 'Apteka']],
+  lab: [['/', FlaskConical, 'Laboratoriya']],
+  ceo: [['/', LayoutDashboard, 'Bugun'], ['/invoices', Receipt, 'Hisoblar'], ['/shifts', CalendarClock, 'Smenalar'], ['/tasks', ClipboardList, 'Ishlar']],
+  admin: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/injections', Syringe, 'Ukollar'], ['/tasks', ClipboardList, 'Ishlar']],
 }
 
 let audio
@@ -123,8 +129,16 @@ function Notifications() {
   )
 }
 
+export function useLogout() {
+  const { setUser } = useApp()
+  const go = useNavigate()
+  return async () => { await query('logout').catch(() => {}); native?.signOut(); go('/'); setUser(null) }
+}
+export const PasswordModal = ({ onClose }) => <Modal title="Parolni almashtirish" onClose={onClose}><Form fields={[{ name: 'current', label: 'Joriy parol', type: 'password', required: true, span: 'full' }, { name: 'next', label: 'Yangi parol', type: 'password', required: true, span: 'full', hint: 'Kamida 6 belgi' }]}
+  onCancel={onClose} onSubmit={async (v) => { await send('auth.changePassword', v); onClose() }} /></Modal>
+
 export default function Layout() {
-  const { user, setUser, settings } = useApp()
+  const { user, settings } = useApp()
   const [menu, setMenu] = useState(false)
   const [q, setQ] = useState('')
   const [passwords, setPasswords] = useState(false)
@@ -151,9 +165,10 @@ export default function Layout() {
   useEffect(() => { if (online) return setLost(false); const wait = setTimeout(() => setLost(true), 5000); return () => clearTimeout(wait) }, [online])
   const { pathname } = useLocation()
   useEffect(() => { setMenu(false); scrollTo(0, 0) }, [pathname])
-  const logout = async () => { await query('logout').catch(() => {}); native?.signOut(); go('/'); setUser(null) }
+  const logout = useLogout(), title = useBarTitle()
+  const root = pathname === '/profile' || tabs.some(([to]) => to === pathname)
   return (
-    <div className={`shell${tabs ? ' tabbed' : ''}${menu ? ' menu-open' : ''}${narrow ? ' narrow' : ''}`}>
+    <div className={`shell tabbed${menu ? ' menu-open' : ''}${narrow ? ' narrow' : ''}`}>
       <aside className="sidebar">
         <div className="brand"><Link to="/"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Med Soft</span></Link><button type="button" className="collapse" onClick={collapse} aria-label={narrow ? 'Menyuni yoyish' : "Menyuni yig'ish"}><ArrowLeft size={14} /></button></div>
         <div className="side-scroll">
@@ -171,6 +186,9 @@ export default function Layout() {
       <div className="main">
         <header className="topbar">
           <button type="button" className="icon-btn burger" onClick={() => setMenu(true)} aria-label="Menyu"><Menu size={18} /></button>
+          {root ? <span className="bar-brand"><img src="./favicon.svg" alt="" width="24" height="24" /></span> : <button type="button" className="bar-back" aria-label="Orqaga" onClick={() => (history.state?.idx === 0 ? go('/') : go(-1))}><ArrowLeft size={22} /></button>}
+          <span className="bar-title" aria-hidden>{title}</span>
+          {allowed('/patients') && pathname !== '/patients' && <Link to="/patients" className="bar-search" aria-label="Bemorni qidirish"><Search size={21} /></Link>}
           {allowed('/patients') ? <form className="search" onSubmit={(e) => { e.preventDefault(); go(`/patients?q=${encodeURIComponent(q)}`) }}><Search size={15} aria-hidden /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Bemorni qidirish" aria-label="Bemorni qidirish" /></form> : <span className="push" />}
           <LanguageSelect />
           <Notifications />
@@ -181,11 +199,10 @@ export default function Layout() {
         {lost && <p className="offline" role="status">Jonli aloqa uzildi, qayta ulanmoqda. Ma'lumotlar sekinroq yangilanadi</p>}
         {native ? <NativeSync /> : user.role === 'nurse' && <Alarm />}
         <main><Outlet /></main>
-        {tabs && <nav className="tabbar" aria-label="Asosiy bo'limlar">{tabs.map(([to, Icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon size={21} aria-hidden /><span>{label}</span></NavLink>)}<button type="button" onClick={() => setMenu(true)}><Menu size={21} aria-hidden /><span>Menyu</span></button></nav>}
+        <nav className="tabbar" aria-label="Asosiy bo'limlar">{tabs.map(([to, Icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon size={21} aria-hidden /><span>{label}</span></NavLink>)}<NavLink to="/profile"><CircleUserRound size={21} aria-hidden /><span>Profil</span></NavLink></nav>
         <footer>{new Date().getFullYear()} © <b>Med Soft</b>, barcha huquqlar himoyalangan</footer>
       </div>
-      {passwords && <Modal title="Parolni almashtirish" onClose={() => setPasswords(false)}><Form fields={[{ name: 'current', label: 'Joriy parol', type: 'password', required: true, span: 'full' }, { name: 'next', label: 'Yangi parol', type: 'password', required: true, span: 'full', hint: 'Kamida 6 belgi' }]}
-        onCancel={() => setPasswords(false)} onSubmit={async (v) => { await send('auth.changePassword', v); setPasswords(false) }} /></Modal>}
+      {passwords && <PasswordModal onClose={() => setPasswords(false)} />}
     </div>
   )
 }

@@ -1,0 +1,86 @@
+/* Telefon va mobil ilova ko'rinishi: to'q sarlavha, krem fon, yumaloq kartalar, pastel kvadratlar, pastki menyu. Kompyuterda ishlamaydi. */
+.bar-title, .bar-back, .bar-search, .bar-brand { display: none; }
+.account { display: flex; align-items: center; gap: 16px; } .account b { display: block; font-size: 18px; } .account small { display: block; color: var(--muted); } .account .role { color: var(--green); font-weight: 500; }
+.rows { padding: 4px 20px; } .rows :is(a, button), .rows .row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font-weight: 500; } .rows > :last-child { border-bottom: 0; } .rows .row .select { margin-left: auto; } .rows .row .select svg:first-child, .rows .danger { color: var(--red); } .rows .row .select svg:first-child { display: none; } .rows .select svg:first-child + select { padding-left: 11px; }
+.help { display: grid; gap: 4px; background: var(--primary-soft); } .help a { font-size: 18px; font-weight: 700; }
+
+@media screen and (max-width: 640px) {
+  :root {
+    --dark: #1c1f2e; --lavender: #c2b5fd; --pink: #ffb9da; --yellow: #ffdb8a; --mint: #b9ecd6;
+    --primary: #0a8055; --primary-dark: #086a46; --primary-soft: #e3f5ec; --teal: #0a8055; --bg: #fdfbf4; --card: #fffdf8; --line: #ece8dc; --ink: #191b28; --muted: #6a6b77;
+    --green: #0a7a50; --green-soft: #dcf5e9; --red: #c3195a; --red-soft: #ffe3ef; --amber: #7d5400; --amber-soft: #fff0cc; --cyan: #5b44c4; --cyan-soft: #ebe6ff;
+    --shadow: none; font-family: 'Lato', 'Inter Variable', system-ui, sans-serif; font-size: 15px;
+  }
+  html:lang(ru) { font-family: 'Inter Variable', system-ui, sans-serif; font-size: 14px; }
+  body { background: var(--bg); } button, input, select, textarea { letter-spacing: 0; }
+
+  /* Sarlavha */
+  .topbar { height: 56px; padding: 0 14px; gap: 6px; background: var(--dark); color: #fff; border: 0; } .topbar > :is(.burger, .search, .push, .language, .me) { display: none; }
+  .bar-brand { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: #fff; } .bar-brand img { display: block; }
+  .bar-back { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin-left: -8px; border: 0; background: none; padding: 0; }
+  .bar-title { display: block; flex: 1; margin-left: 6px; font-size: 18px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-search, .topbar .bell > .icon-btn { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border: 0; background: none; color: #fff; } .topbar .bell > .icon-btn svg { width: 21px; height: 21px; } .bell > .icon-btn i { top: 2px; right: 0; background: var(--lavender); color: var(--dark); font-family: inherit; }
+  .bell .panel { position: fixed; left: 12px; right: 12px; top: 62px; width: auto; max-width: none; color: var(--ink); border-radius: 20px; overflow: hidden; } .panel ul { max-height: 60vh; } .panel li button.unread { background: #f3efff; }
+  .demo-bar { background: var(--dark); color: #a9abbb; padding: 0 16px 10px; } .demo-bar .link { color: #7fe0b8; font-weight: 700; } .offline { top: 56px; padding: 7px 16px; }
+
+  main { display: flex; flex-direction: column; padding: 0 16px 24px; } main > * { flex: none; }
+  main::before { content: ''; order: -1; flex: none; height: 24px; margin: -1px -16px 14px; background: var(--dark); border-radius: 0 0 50% 50% / 0 0 20px 20px; }
+  main > .page-head { order: -3; margin: 0 -16px; padding: 0 16px 14px; border: 0; background: var(--dark); color: #fff; gap: 10px; } main > .page-head:not(:has(.actions > *, p)) { padding: 0; }
+  main > .page-head > div:first-child { flex: 1 1 100%; } .page-head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } main > .page-head p { color: #a9abbb; } .page-head > .actions:empty { display: none; } .page-head > .actions { width: 100%; }
+  main > .page-head ~ .toolbar:not(.toolbar ~ .toolbar), main > .page-head + .tabs { order: -2; margin: 0 -16px; padding: 0 16px 4px; background: var(--dark); }
+  /* Birinchi karta sarlavhaga biroz chiqib turadi */
+  main:has(> .page-head + :is(.card, .stats, .toolbar + .tasks, .grid-3)):not(:has(> .empty))::before, main:has(> .page-head + .toolbar + :is(.card, .tasks, .stats))::before, main:has(> :is(.account, .back) + *)::before { height: 46px; margin-bottom: -34px; }
+  main > * { position: relative; } main > :is(.card, .stats):is(.page-head + *, .page-head + .toolbar + *) { box-shadow: 0 10px 24px rgb(28 31 46 / 12%); } main > .stats:is(.page-head + *, .page-head + .toolbar + *) { box-shadow: none; }
+
+  main > :is(.page-head, .toolbar:not(.toolbar ~ .toolbar)) :is(.btn.light, .icon-btn, select, input, .search, .switch, .range input) { background: #2a2e40; border-color: #4a4e62; color: #fff; color-scheme: dark; } main > .toolbar:not(.toolbar ~ .toolbar) .search input, main > .page-head .search input { background: none; border: 0; } main > :is(.page-head, .toolbar:not(.toolbar ~ .toolbar)) :is(.select svg, .search svg) { color: #c9cad6; }
+  main > .page-head .btn.primary { background: #0d8f60; } main > .page-head .switch button[aria-pressed='true'] { background: #0d8f60; color: #fff; } main > .page-head :is(.day-picker > b) { color: #fff; }
+
+  /* Tanlagichlar */
+  .tabs, .card-head .tabs, .toolbar .tabs, .toolbar .tabs + .tabs { gap: 8px; border: 0; background: none; padding: 2px 0; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; max-width: none; } .toolbar .tabs, .toolbar .tabs + .tabs { flex: 1 0 100%; width: auto; margin: 0 -16px; } .card-head .tabs { margin: 0; padding: 0; }
+  .tabs button, .card-head .tabs button, .toolbar .tabs + .tabs button { min-height: 36px; padding: 0 14px; border: 1px solid #c9c6bb; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; } .tabs button[aria-selected='true'], .toolbar .tabs + .tabs button[aria-selected='true'] { background: #0d8f60; border-color: #0d8f60; color: #fff; font-weight: 700; }
+  main > .toolbar:not(.toolbar ~ .toolbar) .tabs button:not([aria-selected='true']), main > .page-head + .tabs button:not([aria-selected='true']) { border-color: #777a8c; color: #fff; } main > .toolbar { gap: 8px; }
+  .chips button { border-radius: 8px; min-height: 38px; }
+
+  /* Kartalar */
+  .card, .dose-card { border-radius: 20px; } .card { margin-bottom: 14px; } .card-head { border-bottom: 1px dashed #dedaca; } .card-head h2 { font-size: 17px; } .section, .section-head h2 { font-size: 18px; font-weight: 900; } .queue-head { margin: 6px 0 10px; }
+  .btn { min-height: 42px; border-radius: 10px; font-weight: 700; } .btn.small { min-height: 38px; border-radius: 9px; } .btn.light { border-color: #d9d5c7; } .btn.soft { background: #f3efe3; } .icon-btn { border-radius: 10px; } .icon-btn.small { width: 36px; height: 36px; border-radius: 50%; border-color: #bdbab0; }
+  :where(input:not([type='file']), select, textarea) { min-height: 44px; border-radius: 10px; border-color: #d9d5c7; } main > :is(.page-head, .toolbar:not(.toolbar ~ .toolbar)) :is(select, input) { min-height: 40px; } .badge { border-radius: 7px; font-weight: 700; padding: 3px 9px; } .boxed, .picker ul, .picked, .checks, .summary, .beds li, .popular > div, .boxes div, .course-grid > div { border-radius: 14px; } .boxes div, .cal-list li, .vitals span { background: #f7f3e7; } .person b { font-weight: 700; }
+  .avatar { border-radius: 14px; color: var(--ink); font-weight: 900; background: var(--lavender); } .avatar:is(.orange, .cyan) { background: var(--yellow); color: var(--ink); } .avatar.rose { background: var(--pink); color: var(--ink); } .avatar.teal { background: var(--mint); color: var(--ink); } .avatar.purple { background: var(--lavender); color: var(--ink); }
+  .stat-icon { color: var(--ink) !important; border-radius: 14px; background: var(--lavender) !important; width: 44px; height: 44px; } .stat-icon:is(.red, .purple) { background: var(--pink) !important; } .stat-icon.orange { background: var(--yellow) !important; } .stat-icon:is(.teal, .green, .cyan) { background: var(--mint) !important; } .stat strong { font-weight: 900; font-size: 18px; } .bed-no { border-radius: 10px; background: var(--lavender); color: var(--ink); } .now { border-left: 1px solid var(--line); } tbody tr:hover { background: none; } .card > .table-wrap:first-child, .card > .db:first-child > .table-wrap { border-radius: 20px 20px 0 0; } .column { background: #f5f1e5; border-radius: 20px; border-top: 0; } .deco { fill: #f5f1e5 !important; }
+  .dose-group { margin-bottom: 14px; } .dose-group h2 { font-size: 18px; font-weight: 900; }
+
+  /* Ukol kartasi: chapda pastel kvadrat ichida vaqt, pastda ikki tugma */
+  .dose-card, .dose-card:is(.red, .amber) { position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: start; gap: 0 14px; padding: 16px 16px 6px; margin-bottom: 14px; background: var(--card); border-color: var(--line); } .dose-card:not(:has(.actions)) { padding-bottom: 16px; }
+  .dose-card .when { width: 84px; min-height: 84px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; padding: 6px 4px; text-align: center; border-radius: 14px; background: var(--lavender); } .dose-card.red .when { background: var(--pink); } .dose-card.amber .when { background: var(--yellow); } .dose-card.green .when { background: var(--mint); } .dose-card.gray .when { background: #e8e4d8; }
+  .dose-card .when strong { font-size: 25px; font-weight: 900; line-height: 1.1; } .dose-card .when small { color: var(--ink); font-size: 12px; } .dose-card .when .badge { padding: 0; background: none; color: var(--ink); font-size: 11px; line-height: 1.2; white-space: normal; }
+  .dose-card .what { padding-right: 36px; } .dose-card .what a { font-size: 17px; font-weight: 700; line-height: 1.25; } .dose-card .what p { margin-top: 3px; } .dose-card .what small { display: block; margin-top: 3px; }
+  .dose-card .what > a::after { content: ''; position: absolute; right: 14px; top: 16px; width: 28px; height: 28px; border-radius: 50%; border: 1.6px solid var(--ink); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23191b28' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 7 5 5-5 5'/%3E%3C/svg%3E") center / 20px no-repeat; }
+  .dose-card .actions { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; justify-content: space-between; margin-top: 14px; padding-top: 4px; border-top: 1px dashed #d8d4c4; } .dose-card .actions .btn { flex: 0 1 auto; min-width: 46%; min-height: 46px; border: 0; background: none; padding: 0; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; color: var(--ink); justify-content: flex-start; } .dose-card .actions .btn.primary { color: var(--primary); justify-content: flex-end; }
+
+  /* Ishlar va bemorlar */
+  .tasks li { border-radius: 20px; padding: 16px; margin-bottom: 14px; gap: 10px; } .tasks li.late { background: var(--card); border-color: var(--line); } .tasks .what { flex: 1 1 100%; } .tasks .what > b { font-size: 16px; } .tasks li:has(.actions > *) > .badge { order: 2; } .tasks .actions { order: 3; } .tasks .actions .btn.primary { background: none; color: var(--primary); padding: 0 4px; font-weight: 900; text-transform: uppercase; } .tasks li::after { content: ''; order: 1; flex: 1 0 100%; border-top: 1px dashed #d8d4c4; }
+  .card.patient { padding: 14px 16px; margin: 0; } .grid-3, .grid-3:has(> .patient) { gap: 12px; } .patient header a { font-size: 16px; } .task-note { border-radius: 16px; }
+  .profile { min-height: 0; gap: 12px 14px; align-items: flex-start; } .profile > .avatar { width: 76px !important; height: 76px !important; font-size: 26px !important; } .profile .who { flex: 1 1 200px; } .back { display: none; } .course-grid > .today { box-shadow: none; }
+
+  /* Oyna, eslatma, pastki menyu */
+  dialog { border-radius: 24px; background: var(--card); } dialog::backdrop { background: rgb(28 31 46 / 62%); } .modal-head { padding: 18px 20px 14px; } .modal-head h2 { font-size: 18px; font-weight: 900; } .form-foot .btn { flex: 1; }
+  .toast { background: var(--dark); border-radius: 16px; } .toast.warning { background: #8d1246; } .menu { border-radius: 14px; } .menu button { min-height: 42px; }
+  .tabbed .tabbar { background: #fdf9f3; border-top: 1px solid var(--line); } .tabbar :is(a, button) { color: #6f707c; font-size: 11px; font-weight: 700; letter-spacing: .01em; text-transform: uppercase; } .tabbar a.active { color: var(--ink); font-weight: 900; box-shadow: none; } .tabbar a.active svg { color: #6f55e8; fill: rgb(194 181 253 / 45%); } .main > footer { display: none; }
+
+  /* Profil */
+  main > .account { order: -2; margin: 0 -16px; padding: 6px 20px 0; border: 0; border-radius: 0; background: var(--dark); color: #fff; } .account .avatar { border-radius: 50%; border: 3px solid var(--dark); box-shadow: 0 0 0 2px var(--lavender); margin: 4px; } .account b { font-size: 20px; } .account small { color: #a9abbb; } .account .role { color: #5fd3a5; }
+  main:has(> .account)::before { margin-bottom: 0; height: 40px; } .rows { border: 0; background: none; padding: 0 4px; } .rows svg { color: var(--ink); } .rows .danger svg { color: inherit; } .help { background: #d9d0ff; border: 0; }
+
+  /* Kirish */
+  .login { background: linear-gradient(var(--dark) 250px, transparent 0), var(--bg); align-content: start; } .login-art { background: var(--dark); } .login-art > div { padding: 24px 24px 0; background: none; } .login-art h1 { font-size: 21px; } .login-art p { display: none; } .login { background: var(--bg); } .login-form { position: relative; padding: 16px 16px 28px; gap: 16px; } .login-form::before { content: ''; position: absolute; inset: 0 0 auto; height: 190px; background: var(--dark); border-radius: 0 0 50% 50% / 0 0 24px 24px; } .login-form > * { position: relative; } .login-form > .language select { background: #2a2e40; border-color: #4a4e62; color: #fff; } .login-form > .language svg { color: #fff; z-index: 1; } .login-logo { color: #fff; } .login-logo img { background: #fff; border-radius: 10px; padding: 3px; }
+  .login-form form, .login-form .card { border-radius: 24px; background: var(--card); box-shadow: 0 10px 24px rgb(28 31 46 / 12%); } .login-form form .btn { min-height: 48px; } .with-icon input { min-height: 48px; } .roles button { border-radius: 14px; min-height: 52px; }
+
+  /* Ukol vaqti oynasi */
+  dialog.alarm { border: 0; padding: 22px 20px; } dialog.alarm::backdrop { background: rgb(28 31 46 / 92%); } .alarm header { flex-direction: column; color: var(--ink); } .alarm header svg { width: 76px; height: 76px; padding: 18px; border-radius: 20px; background: var(--lavender); } .alarm h2 { font-weight: 900; } .alarm li { border-top: 1px dashed #d8d4c4; }
+
+  /* Alohida holatlar */
+  .invoice-page { width: 100%; margin: 0; } .panel .card-head { margin: 0; } .toolbar .search { width: 100%; }
+  main > .toolbar:not(.toolbar ~ .toolbar) .chips button { background: none; border-color: #777a8c; color: #fff; font-weight: 700; } main > .toolbar:not(.toolbar ~ .toolbar) .chips button[aria-pressed='true'] { background: #0d8f60; border-color: #0d8f60; }
+  .page-head .day-picker { flex-wrap: nowrap; gap: 6px; } .page-head .day-picker input { width: 128px; padding: 0 8px; font-size: 14px; } .invoice > header .badge { flex: none; }
+}
+@media screen and (max-width: 370px) { .stat .stat-icon { width: 34px; height: 34px; border-radius: 10px; } .stat strong { font-size: 16px; } .tabbar :is(a, button) { font-size: 9.5px; } }

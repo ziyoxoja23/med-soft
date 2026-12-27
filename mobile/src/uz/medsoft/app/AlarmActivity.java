@@ -9,16 +9,16 @@ import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.List;
 
-/** Ekran qulflangan bo'lsa ham ustidan chiqadigan qizil oyna. */
+/** Ekran qulflangan bo'lsa ham ustidan chiqadigan eslatma oynasi. */
 public final class AlarmActivity extends Activity {
     private static AlarmActivity current;
 
@@ -40,31 +40,42 @@ public final class AlarmActivity extends Activity {
         Context text = Store.localized(this);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(24), dp(32), dp(24), dp(24));
+        page.setPadding(dp(20), dp(32), dp(20), dp(24));
         page.setFitsSystemWindows(true);
-        page.addView(line(text.getString(R.string.alarm_title), 30, true, Gravity.CENTER));
+        ImageView bell = new ImageView(this);
+        bell.setImageResource(R.drawable.icon_alert);
+        bell.setColorFilter(getColor(R.color.ink));
+        bell.setBackgroundResource(R.drawable.tile);
+        bell.setPadding(dp(18), dp(18), dp(18), dp(18));
+        LinearLayout.LayoutParams tile = new LinearLayout.LayoutParams(dp(76), dp(76));
+        tile.gravity = Gravity.CENTER_HORIZONTAL;
+        page.addView(bell, tile);
+        TextView title = line(text.getString(R.string.alarm_title), 26, true, Gravity.CENTER);
+        title.setTextColor(Color.WHITE);
+        title.setPadding(0, dp(14), 0, dp(18));
+        page.addView(title);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         for (Dose d : doses) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.VERTICAL);
-            row.setPadding(0, dp(18), 0, dp(18));
-            row.addView(line(d.patient, 28, true, Gravity.START));
-            row.addView(line(d.hour + "  " + d.what, 19, false, Gravity.START));
-            if (!d.place.isEmpty()) row.addView(line(d.place, 19, false, Gravity.START));
+            row.setPadding(dp(20), dp(18), dp(20), dp(18));
+            row.setBackgroundResource(R.drawable.card);
+            row.addView(line(d.patient, 26, true, Gravity.START));
+            row.addView(line(d.hour + "  " + d.what, 18, false, Gravity.START));
+            if (!d.place.isEmpty()) { TextView place = line(d.place, 17, false, Gravity.START); place.setTextColor(getColor(R.color.muted)); row.addView(place); }
             if (!d.allergies.isEmpty()) {
                 TextView allergy = line(text.getString(R.string.allergy, d.allergies), 18, true, Gravity.START);
                 allergy.setTextColor(getColor(R.color.danger));
-                allergy.setBackgroundColor(Color.WHITE);
+                allergy.setBackgroundResource(R.drawable.pill);
                 allergy.setPadding(dp(10), dp(6), dp(10), dp(6));
                 LinearLayout.LayoutParams wrap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 wrap.topMargin = dp(8);
                 row.addView(allergy, wrap);
             }
-            list.addView(row);
-            View rule = new View(this);
-            rule.setBackgroundColor(0x55FFFFFF);
-            list.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+            LinearLayout.LayoutParams card = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            card.bottomMargin = dp(12);
+            list.addView(row, card);
         }
         ScrollView scroll = new ScrollView(this);
         scroll.addView(list);
@@ -72,13 +83,14 @@ public final class AlarmActivity extends Activity {
         Button heard = new Button(this);
         heard.setText(text.getString(R.string.alarm_heard));
         heard.setAllCaps(false);
-        heard.setTextSize(22);
+        heard.setTextSize(20);
         heard.setTypeface(Typeface.DEFAULT_BOLD);
-        heard.setTextColor(getColor(R.color.danger));
+        heard.setTextColor(Color.WHITE);
         heard.setBackgroundResource(R.drawable.button);
         heard.setOnClickListener(v -> heard());
-        page.addView(heard, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72)));
+        page.addView(heard, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
         TextView again = line(text.getString(R.string.alarm_again), 14, false, Gravity.CENTER);
+        again.setTextColor(0xFFA9ABBB);
         again.setPadding(0, dp(12), 0, 0);
         page.addView(again);
         setContentView(page);
@@ -97,7 +109,7 @@ public final class AlarmActivity extends Activity {
         TextView view = new TextView(this);
         view.setText(text);
         view.setTextSize(size);
-        view.setTextColor(Color.WHITE);
+        view.setTextColor(getColor(R.color.ink));
         view.setGravity(gravity);
         if (bold) view.setTypeface(Typeface.DEFAULT_BOLD);
         return view;

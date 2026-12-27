@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarm_title">Injection time</string>
+    <string name="alarm_heard">Got it, on my way</string>
+    <string name="alarm_again">If the injection is not marked, it rings again in 5 minutes</string>
+    <string name="alarm_checking">Checking the injection schedule</string>
+    <string name="alarm_test">Sound test</string>
+    <string name="allergy">Allergy: %s</string>
+    <string name="channel_alarm">Injection alarm</string>
+    <string name="channel_notice">Notifications</string>
+    <string name="signed_out_title">Sign in again</string>
+    <string name="signed_out_body">New injection reminders will not arrive until you sign in</string>
+    <string name="old_webview">"Android System WebView" on this phone is outdated. Update it in the Play Store, then open the app again.</string>
+    <string name="open">Open</string>
+</resources>

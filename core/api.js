@@ -1,9 +1,9 @@
 // Tizimning barcha qoidalari shu yerda: kim nima qila oladi, ukol jadvali, eslatmalar, hisob-kitob.
 // Server (SQLite) va brauzerdagi demo aynan shu kodni ishlatadi.
-import { APPT, KINDS, LEADS, METHODS, PAST, ROLES, ROUTES, SCHEMA, SOURCES, WARDS } from './schema.js'
+import { APPT, KINDS, LEADS, METHODS, PAST, ROLES, ROUTES, SCHEMA, SOURCES, WARDS, FILES, FILE_LIMIT, FILE_TYPES } from './schema.js'
 import { visitBundle } from './fhir.js'
 import { DEPARTMENTS, PANELS, fieldsOf, flagOf } from './specialties.js'
-import { addDays, addMinutes, diffMinutes, now, today, weekday } from './time.js'
+import { addDays, addMinutes, diffMinutes, now, today, weekday, epoch } from './time.js'
 
 export class ApiError extends Error {
   constructor(message, status = 400, code) {
@@ -43,6 +43,7 @@ const words = (text) => String(text ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u
 
 const ALL = Object.keys(ROLES)
 const CLINICAL = ['doctor', 'nurse', 'admin']
+const UPLOADERS = ['doctor', 'nurse', 'lab', 'reception', 'admin'] // bemorga hujjat biriktira oladiganlar
 const LIMITED = ['cashier', 'pharmacist', 'lab'] // tibbiy ma'lumotni ko'rmaydigan lavozimlar
 const DAY = 1440
 
@@ -211,6 +212,13 @@ export function createApi({ store, auth, info = () => ({}) }) {
     const row = store.insert('patients', { ...patientFields(p), createdAt: now(), createdBy: u.id })
     return store.update('patients', row.id, { cardNo: `MS-${String(row.id).padStart(5, '0')}` })
   }
+  // Laborant faqat buyurtmaga biriktirilgan, qabulxona faqat o'zi yuklagan hujjatni ko'radi.
+  const filesFor = (user, where) => {
+    const users = nameMap('users')
+    return store.all('files', where).reverse()
+      .filter((f) => CLINICAL.includes(user.role) || f.createdBy === user.id || (user.role === 'lab' && f.orderId))
+      .map(({ key, ...f }) => ({ ...f, author: users.get(f.createdBy), mine: f.createdBy === user.id || user.role === 'admin' }))
+  }
   const busy = (doctorId, day, at) => store.all('appointments', { doctorId, date: day }).some((a) => a.time === at && a.status !== 'cancelled')
   const sum = (rows, key = 'amount') => rows.reduce((s, r) => s + r[key], 0)
 
@@ -297,6 +305,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
         out.stay = stay ? { ...stay, ward: store.get('wards', stay.wardId).name } : null
         out.stays = store.all('stays', { patientId: patient.id }).reverse().map((s) => withDoctor({ ...s, ward: store.get('wards', s.wardId).name }))
       }
+      if (UPLOADERS.includes(u.role)) out.files = filesFor(u, { patientId: patient.id })
       if (CLINICAL.includes(u.role)) {
         out.orders = store.all('orders', { patientId: patient.id }).reverse().map((o) => ({ ...withDoctor(o), doneByName: users.get(o.doneBy) ?? null }))
         out.past = store.all('pastHistory', { patientId: patient.id }).reverse().map((h) => ({ ...h, author: users.get(h.createdBy) }))
@@ -460,6 +469,20 @@ export function createApi({ store, auth, info = () => ({}) }) {
       const stays = new Map(store.all('stays', { status: 'active' }).map((x) => [x.patientId, x])), wards = nameMap('wards')
       return { duty, rings, doses: injectionViews(rows).sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map((d) => { const x = stays.get(d.patientId); return { ...d, ward: x ? wards.get(x.wardId) : null, bed: x?.bed ?? null } }) }
     }],
+    // Mobil ilova: yopiq turganda ham jiringlashi uchun bir kunlik ukol jadvalini va o'qilmagan xabarlarni oladi.
+    'app.sync': [['nurse', 'doctor'], (u) => {
+      const time = now(), nurse = u.role === 'nurse'
+      const rings = nurse && shiftNurses().some((n) => n.id === u.id)
+      const rows = rings ? store.all('injections', { status: 'pending', dueAt: { gte: addMinutes(time, -12 * 60), lte: addMinutes(time, 24 * 60) } }) : []
+      const stays = new Map(store.all('stays', { status: 'active' }).map((x) => [x.patientId, x])), wards = nameMap('wards')
+      const place = (id) => { const x = stays.get(id); return x ? `${wards.get(x.wardId)}, ${x.bed}-joy` : '' }
+      return {
+        role: u.role, rings,
+        doses: injectionViews(rows).sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map((d) => ({ id: d.id, at: epoch(d.dueAt), hour: d.dueAt.slice(11, 16), patient: d.patient, what: `${d.drug}, ${d.dose}`, place: place(d.patientId), allergies: d.allergies || '' })),
+        // Ukol vaqti hamshirada budilnik bo'lib jiringlaydi, shuning uchun u haqdagi xabar takrorlanmaydi.
+        notices: store.all('notifications', { userId: u.id, read: false }).filter((n) => !nurse || !(n.type === 'injection' || n.title === 'Ukol kechikmoqda')).slice(-10).map((n) => ({ id: n.id, title: n.title, body: n.body })),
+      }
+    }],
     'injections.mark': [['nurse'], (u, p) => {
       const dose = need('injections', p.id, 'Ukol')
       if (dose.status !== 'pending') fail("Bu ukol allaqachon belgilangan. Ro'yxatni yangilang", 409)
@@ -581,7 +604,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
       const rows = store.all('orders', p.status === 'new' ? { status: 'new', ...own } : own).filter((o) => o.status !== 'cancelled')
       return (p.status === 'new' ? rows : rows.filter((o) => o.status === 'done').reverse().slice(0, 300)).map((o) => {
         const x = store.get('patients', o.patientId), invoice = o.invoiceId && store.get('invoices', o.invoiceId)
-        return { ...o, patient: x.name, cardNo: x.cardNo, birth: x.birth, gender: x.gender, doctor: users.get(o.doctorId), doneByName: users.get(o.doneBy) ?? null, paid: invoice ? invoice.status : null }
+        return { ...o, files: filesFor(u, { orderId: o.id }).map(({ thumb, ...f }) => f), patient: x.name, cardNo: x.cardNo, birth: x.birth, gender: x.gender, doctor: users.get(o.doctorId), doneByName: users.get(o.doneBy) ?? null, paid: invoice ? invoice.status : null }
       })
     }],
     'orders.result': [['lab', 'doctor'], (u, p) => {
@@ -598,6 +621,34 @@ export function createApi({ store, auth, info = () => ({}) }) {
       const patient = store.get('patients', order.patientId), doctor = store.get('users', order.doctorId)
       if (doctor.id !== u.id) notify([doctor], 'lab', results.some((r) => r.flag) ? "Tahlil tayyor, me'yordan chetga chiqish bor" : 'Tahlil tayyor', `${patient.name}: ${order.name}`, `/patients/${patient.id}/labs`)
       return store.update('orders', order.id, { results, conclusion, status: 'done', doneAt: now(), doneBy: u.id })
+    }, true],
+    // Fayl mazmunini server (server/app.js) yoki sinov bazasi (src/lib/demo.js) saqlaydi, bu yerda faqat ma'lumoti va ruxsatlar.
+    'files.add': [UPLOADERS, (u, p) => {
+      const patient = need('patients', p.patientId, 'Bemor'), order = p.orderId ? need('orders', p.orderId, 'Tahlil') : null
+      if (order && order.patientId !== patient.id) fail('Tahlil boshqa bemorga tegishli')
+      if (u.role === 'lab' && !order) fail('Tahlil buyurtmasini tanlang')
+      const name = str(p.name, 'Fayl nomi', { required: true, max: 160 })
+      const type = name.includes('.') ? name.split('.').at(-1).toLowerCase() : ''
+      if (!Object.hasOwn(FILE_TYPES, type)) fail('Bu turdagi fayl qabul qilinmaydi. Rasm, PDF, DICOM, Word yoki Excel yuklang')
+      const size = int(p.size, 'Fayl hajmi')
+      if (!size) fail("Fayl bo'sh")
+      if (size > FILE_LIMIT) fail('Fayl juda katta. Eng ko\'pi 30 MB')
+      if (!/^[\w-]{16,64}$/.test(p.key ?? '')) fail("So'rov noto'g'ri")
+      const thumb = typeof p.thumb === 'string' && p.thumb.length <= 60000 && /^data:image\/jpeg;base64,[\w+/=]+$/.test(p.thumb) ? p.thumb : ''
+      const row = store.insert('files', { patientId: patient.id, orderId: order?.id ?? null, kind: oneOf(p.kind, FILES, 'Turi'), name, type, size, note: str(p.note, 'Izoh', { max: 300 }), thumb, key: p.key, createdBy: u.id, createdAt: now() })
+      if (order && order.doctorId !== u.id) notify([store.get('users', order.doctorId)], 'lab', "Tahlilga fayl qo'shildi", `${patient.name}: ${order.name}`, `/patients/${patient.id}/files`)
+      return { id: row.id }
+    }, true],
+    'files.read': [UPLOADERS, (u, p) => {
+      const file = need('files', p.id, 'Fayl')
+      if (!filesFor(u, { id: file.id }).length) fail("Bu amal uchun ruxsatingiz yo'q", 403)
+      return file
+    }],
+    'files.remove': [UPLOADERS, (u, p) => {
+      const file = need('files', p.id, 'Fayl')
+      if (file.createdBy !== u.id && u.role !== 'admin') fail("Faylni faqat uni yuklagan xodim yoki admin o'chiradi", 403)
+      store.remove('files', { id: file.id })
+      return file
     }, true],
     'orders.cancel': [['doctor', 'admin'], (u, p) => {
       const order = need('orders', p.id, 'Buyurtma')

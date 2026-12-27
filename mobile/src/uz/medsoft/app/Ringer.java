@@ -1,0 +1,147 @@
+package uz.medsoft.app;
+
+import android.content.Context;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import java.util.List;
+import java.util.Locale;
+
+/** Qattiq jiringlaydi va bemorlar ismini o'qiydi. To'xtatilguncha takrorlanadi. Faqat asosiy oqimdan ishlatiladi. */
+final class Ringer {
+    private static final AudioAttributes AS_ALARM = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+    private static final int RATE = 22050, RING_MS = 2600;
+    private static short[] tone;
+
+    private final Context context;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final AudioManager audio;
+    private final Vibrator vibrator;
+    private final boolean once;
+    private final Runnable finished;
+    private List<String> names;
+    private TextToSpeech tts;
+    private String voice; // null: ovoz hali tayyor emas yoki yo'q
+    private AudioTrack track;
+    private Ringtone spare;
+    private int volumeBefore = -1, turn;
+    private boolean stopped;
+
+    Ringer(Context context, List<String> names, boolean once, Runnable finished) {
+        this.context = context; this.names = names; this.once = once; this.finished = finished;
+        audio = context.getSystemService(AudioManager.class);
+        vibrator = context.getSystemService(Vibrator.class);
+    }
+
+    void setNames(List<String> names) { this.names = names; }
+
+    void start() {
+        loud();
+        // Ovoz tayyor bo'lguncha jiringlash boshlanib turadi.
+        if (!Store.sound(context).equals("ring")) tts = new TextToSpeech(context, status -> handler.post(() -> { if (status == TextToSpeech.SUCCESS && !stopped) pickVoice(); }));
+        cycle();
+    }
+
+    private void loud() {
+        try {
+            volumeBefore = audio.getStreamVolume(AudioManager.STREAM_ALARM);
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0);
+        } catch (SecurityException silentMode) { volumeBefore = -1; }
+    }
+
+    private void pickVoice() {
+        for (String code : Speech.order(Store.plan(context).optString("lang", "uz"))) {
+            if (tts.setLanguage(new Locale(code)) >= TextToSpeech.LANG_AVAILABLE) { voice = code; break; }
+        }
+        if (voice == null) voice = "";
+        tts.setAudioAttributes(AS_ALARM);
+        tts.setSpeechRate(0.9f);
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String id) {}
+            @Override public void onDone(String id) { spoken(id); }
+            @Override public void onError(String id) { spoken(id); }
+        });
+    }
+
+    private void cycle() {
+        if (stopped) return;
+        String sound = Store.sound(context);
+        // Ovoz hali yuklanmagan yoki telefonda yo'q bo'lsa, "faqat ism" tanlangan bo'lsa ham jiringlaydi.
+        boolean ring = !sound.equals("voice") || voice == null;
+        if (ring) { play(); vibrate(); }
+        handler.postDelayed(() -> {
+            if (stopped) return;
+            int mine = ++turn;
+            if (spare != null) spare.stop();
+            if (sound.equals("ring") || voice == null) { next(mine); return; }
+            int result = tts.speak(Speech.text(names, voice, Store.plan(context).optString("lang", "uz")), TextToSpeech.QUEUE_FLUSH, null, String.valueOf(mine));
+            if (result == TextToSpeech.ERROR) next(mine);
+            else handler.postDelayed(() -> next(mine), 5000 + names.size() * 2500L); // ovoz javob bermasa ham davom etadi
+        }, ring ? RING_MS : 0);
+    }
+
+    private void spoken(String id) { handler.post(() -> next(Integer.parseInt(id))); }
+
+    private void next(int from) {
+        if (stopped || from != turn) return;
+        turn++;
+        if (once) { stop(); finished.run(); } else handler.postDelayed(this::cycle, 1500);
+    }
+
+    private void play() {
+        if (track != null) track.release();
+        track = null;
+        short[] pcm = tone();
+        AudioTrack next = null;
+        try {
+            next = new AudioTrack.Builder().setAudioAttributes(AS_ALARM).setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.length * 2)
+                .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).build();
+            next.write(pcm, 0, pcm.length);
+            next.play();
+            track = next;
+        } catch (IllegalStateException | UnsupportedOperationException noTrack) {
+            // Telefon tovush ochib bermasa, uning o'z budilnik ohangi chalinadi.
+            if (next != null) next.release();
+            if (spare == null) spare = RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM));
+            if (spare != null) { spare.setAudioAttributes(AS_ALARM); spare.play(); }
+        }
+    }
+
+    private void vibrate() {
+        if (vibrator != null && vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createWaveform(new long[] {0, 500, 200, 500, 200, 500}, -1));
+    }
+
+    /** Navbatma-navbat ikki xil baland tovush, 10 marta. */
+    static synchronized short[] tone() {
+        if (tone != null) return tone;
+        short[] pcm = new short[RATE * 5 / 2];
+        for (int i = 0; i < pcm.length; i++) {
+            double t = (double) i / RATE;
+            int beat = (int) (t / 0.25);
+            if (t % 0.25 > 0.19) continue;
+            double hz = beat % 2 == 0 ? 990 : 1320;
+            pcm[i] = (short) (Math.signum(Math.sin(2 * Math.PI * hz * t)) * 17000 + Math.sin(4 * Math.PI * hz * t) * 13000);
+        }
+        return tone = pcm;
+    }
+
+    void stop() {
+        if (stopped) return;
+        stopped = true;
+        handler.removeCallbacksAndMessages(null);
+        if (track != null) track.release();
+        if (spare != null) spare.stop();
+        if (tts != null) tts.shutdown();
+        if (vibrator != null) vibrator.cancel();
+        try { if (volumeBefore >= 0) audio.setStreamVolume(AudioManager.STREAM_ALARM, volumeBefore, 0); } catch (SecurityException silentMode) { /* o'zgartirib bo'lmaydi */ }
+    }
+}

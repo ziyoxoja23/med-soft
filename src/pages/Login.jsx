@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Banknote, BriefcaseBusiness, ClipboardList, Code2, FlaskConical, Pill, Eye, EyeOff, LockKeyhole, RotateCcw, Stethoscope, Syringe, UserRound } from 'lucide-react'
+import { Banknote, BriefcaseBusiness, ClipboardList, Code2, FlaskConical, Pill, Eye, EyeOff, LockKeyhole, RotateCcw, Server, Stethoscope, Syringe, UserRound } from 'lucide-react'
 import { DEMO, query, resetDemo } from '../lib/client.js'
+import { native } from '../lib/native.js'
 import { LanguageSelect } from '../ui.jsx'
 import art from '../login.jpg'
 
@@ -9,17 +10,23 @@ const DEMO_ROLES = [
   ['kassa', 'Kassa', Banknote], ['apteka', 'Apteka', Pill], ['laborant', 'Laboratoriya', FlaskConical], ['ceo', 'CEO', BriefcaseBusiness], ['admin', 'Admin', Code2],
 ]
 
+const roles = native ? DEMO_ROLES.filter(([login]) => ['doktor', 'hamshira'].includes(login)) : DEMO_ROLES
+
 export default function Login({ onLogin }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [visible, setVisible] = useState(false)
   const enter = async (login, password) => {
     setBusy(true); setError('')
-    try { onLogin(await query('login', { login, password })) } catch (e) { setError(e.message); setBusy(false) }
+    try {
+      const user = await query('login', { login, password })
+      if (native && !['doctor', 'nurse'].includes(user.role)) { await query('logout'); throw new Error('Bu ilova faqat doktor va hamshiralar uchun. Boshqa lavozimlar saytdan kiradi') }
+      onLogin(user)
+    } catch (e) { setError(e.message); setBusy(false) }
   }
   return (
-    <div className="login">
-      <div className="login-art"><img src={art} alt="" /><div><h1>Zamonaviy klinika uchun yagona aqlli tizim</h1><p>Qabulxona, shifokorlar, hamshiralar va kassa ishini bitta joyda, tez va xavfsiz boshqaring.</p></div></div>
+    <div className={`login${native ? ' connect' : ''}`}>
+      {!native && <div className="login-art"><img src={art} alt="" /><div><h1>Zamonaviy klinika uchun yagona aqlli tizim</h1><p>Qabulxona, shifokorlar, hamshiralar va kassa ishini bitta joyda, tez va xavfsiz boshqaring.</p></div></div>}
       <div className="login-form"><LanguageSelect />
         <p className="login-logo"><img src="./favicon.svg" alt="" width="34" height="34" />Med Soft</p>
         <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.target); enter(f.get('login'), f.get('password')) }}>
@@ -32,9 +39,10 @@ export default function Login({ onLogin }) {
           <button className="btn primary" disabled={busy}>Kirish</button>
         </form>
         {DEMO && <section><p className="or"><span>Sinab ko'rish uchun lavozimni tanlang</span></p>
-          <div className="roles">{DEMO_ROLES.map(([login, title, Icon]) => <button key={login} type="button" disabled={busy} onClick={() => enter(login, 'demo123')}><Icon size={18} aria-hidden />{title}</button>)}</div>
-          <p className="hint">Ikki oynada ikki xil lavozim bilan kirsangiz, doktor tayinlagan ukol hamshiraga qanday borishini ko'rasiz.</p>
+          <div className="roles">{roles.map(([login, title, Icon]) => <button key={login} type="button" disabled={busy} onClick={() => enter(login, 'demo123')}><Icon size={18} aria-hidden />{title}</button>)}</div>
+          <p className="hint">{native ? "Avval doktor bo'lib kirib ukol tayinlang, keyin hamshira bo'lib kiring: ukol vaqtida telefon jiringlaydi." : "Ikki oynada ikki xil lavozim bilan kirsangiz, doktor tayinlagan ukol hamshiraga qanday borishini ko'rasiz."}</p>
           <button type="button" className="link" onClick={resetDemo}><RotateCcw size={14} aria-hidden /> Sinov ma'lumotlarini boshidan yaratish</button></section>}
+        {native && <button type="button" className="link" onClick={() => native.disconnect()}><Server size={14} aria-hidden /> {DEMO ? 'Klinika serveriga ulanish' : 'Boshqa serverga ulanish'}</button>}
         <small className="copy">{new Date().getFullYear()} © Med Soft</small>
       </div>
     </div>

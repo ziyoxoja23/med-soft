@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, Globe, Inbox, MoreVertical, Search, X } from 'lucide-react'
 import { initials, num } from './lib/format.js'
@@ -80,9 +80,15 @@ export function Loaded({ state, children, empty }) {
   return children(state.data)
 }
 
-export const Table = ({ head, children }) => (
-  <div className="table-wrap"><table><thead><tr>{head.map((h, i) => <th key={i} className={h?.right ? 'right' : undefined}>{h?.right ?? h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>
-)
+// Telefonda har bir qator alohida kartochka bo'lib chiqadi, ustun nomi data-th dan olinadi.
+export const Table = ({ head, children }) => {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const names = [...ref.current.tHead.rows[0].cells].map((c) => c.textContent)
+    for (const row of ref.current.tBodies[0].rows) if (row.cells.length === names.length) [...row.cells].forEach((c, i) => { if (c.dataset.th !== names[i]) c.dataset.th = names[i] })
+  })
+  return <div className="table-wrap"><table ref={ref}><thead><tr>{head.map((h, i) => <th key={i} className={h?.right ? 'right' : undefined}>{h?.right ?? h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>
+}
 export const Tabs = ({ value, onChange, options }) => (
   <div className="tabs" role="tablist">{options.map(([key, label, count]) => (
     <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}>{label}{count > 0 && <span>{count}</span>}</button>
@@ -164,7 +170,10 @@ export function useConfirm() {
 export function usePrint() {
   const [sheet, setSheet] = useState(null)
   const { settings } = useApp()
-  const print = (node) => { flushSync(() => setSheet(node)); window.print(); setSheet(null) }
+  const print = (node) => {
+    flushSync(() => setSheet(node))
+    if (globalThis.MedApp) { globalThis.MedApp.print('Med Soft'); setTimeout(() => setSheet(null), 60e3) } else { window.print(); setSheet(null) }
+  }
   const portal = sheet && createPortal(
     <div className="print-sheet"><div className="print-head"><b>{settings.clinicName}</b><span>{[settings.address, settings.phone].filter(Boolean).join(', ')}</span></div>{sheet}</div>, document.body)
   return [print, portal]

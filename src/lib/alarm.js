@@ -1,12 +1,13 @@
 // Ukol eslatmasining ovozi: qattiq jiringlash va bemor ismini o'qish.
 import { lang } from './i18n.js'
+import { native } from './native.js'
 
 export const SOUNDS = { both: 'Jiringlash va ism', ring: 'Faqat jiringlash', voice: 'Faqat ism' }
 const KEY = 'med-soft-alarm'
 let sound = 'both'
 try { const saved = localStorage.getItem(KEY); if (Object.hasOwn(SOUNDS, saved ?? '')) sound = saved } catch { /* odatdagisi qoladi */ }
 export const getSound = () => sound
-export function setSound(next) { sound = next; try { localStorage.setItem(KEY, next) } catch { /* faqat shu safar */ } }
+export function setSound(next) { sound = next; native?.setSound(next); try { localStorage.setItem(KEY, next) } catch { /* faqat shu safar */ } }
 
 let context
 // Brauzer ovozga faqat sahifa bir marta bosilgandan keyin ruxsat beradi.

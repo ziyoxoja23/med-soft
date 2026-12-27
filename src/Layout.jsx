@@ -4,6 +4,7 @@ import { Activity, ArrowLeft, BedDouble, Bell, CalendarDays, Contact, Database, 
 import { ROLES } from '../core/schema.js'
 import { DEMO, query, send, useData } from './lib/client.js'
 import { stamp } from './lib/format.js'
+import { NativeSync, native } from './lib/native.js'
 import { t } from './lib/i18n.js'
 import { Alarm } from './Alarm.jsx'
 import { Avatar, Form, LanguageSelect, Modal, useApp } from './ui.jsx'
@@ -41,6 +42,12 @@ const NAV = [
   ]],
 ]
 
+// Telefonda pastda turadigan bo'limlar: hamshira va doktor bir qo'lda ishlaydi.
+const TABS = {
+  nurse: [['/', Syringe, 'Ukollar'], ['/patients', UserRound, 'Bemorlar'], ['/wards', BedDouble, 'Palatalar'], ['/lab', FlaskConical, 'Tahlillar']],
+  doctor: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/appointments', CalendarDays, 'Qabullar'], ['/injections', Syringe, 'Ukollar']],
+}
+
 let audio
 function beep() {
   try {
@@ -74,6 +81,9 @@ function Notifications() {
     if (!fresh.length) return
     const loud = user.role === 'nurse' // hamshirada ukol eslatmasini Alarm chiqaradi
     setToasts((t) => [...fresh.filter((f) => !t.some((x) => x.id === f.id)), ...t].slice(0, 4))
+    // Hamshirada vaqti kelganda baribir jiringlaydi, oldindan ogohlantirish ekranni to'sib turmaydi.
+    const soon = fresh.filter((n) => loud && n.type === 'injection').map((n) => n.id)
+    if (soon.length) setTimeout(() => setToasts((t) => t.filter((x) => !soon.includes(x.id))), 10e3)
     if (!loud && fresh.some((n) => ['injection', 'warning'].includes(n.type))) beep()
     if (document.hidden && globalThis.Notification?.permission === 'granted') {
       for (const n of fresh) try { new Notification(t(n.title), { body: t(n.body), tag: `med-${n.id}` }) } catch { /* mobil brauzer */ }
@@ -126,11 +136,12 @@ export default function Layout() {
   }, [])
   const collapse = () => { setNarrow(!narrow); try { localStorage.setItem('med-narrow', narrow ? '0' : '1') } catch { /* saqlanmaydi */ } }
   const allowed = (to) => NAV.some(([, items]) => items.some(([path, , , roles]) => path === to && (!roles || roles.includes(user.role))))
+  const tabs = TABS[user.role]
   const { pathname } = useLocation()
   useEffect(() => { setMenu(false); scrollTo(0, 0) }, [pathname])
-  const logout = async () => { await query('logout').catch(() => {}); go('/'); setUser(null) }
+  const logout = async () => { await query('logout').catch(() => {}); native?.signOut(); go('/'); setUser(null) }
   return (
-    <div className={`shell${menu ? ' menu-open' : ''}${narrow ? ' narrow' : ''}`}>
+    <div className={`shell${tabs ? ' tabbed' : ''}${menu ? ' menu-open' : ''}${narrow ? ' narrow' : ''}`}>
       <aside className="sidebar">
         <div className="brand"><Link to="/"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Med Soft</span></Link><button type="button" className="collapse" onClick={collapse} aria-label={narrow ? 'Menyuni yoyish' : "Menyuni yig'ish"}><ArrowLeft size={14} /></button></div>
         <div className="side-scroll">
@@ -155,8 +166,9 @@ export default function Layout() {
             {profile && <div className="menu"><p><b>{user.name}</b><small>{ROLES[user.role]}</small></p>{!DEMO && <button type="button" onClick={() => { setProfile(false); setPasswords(true) }}>Parolni almashtirish</button>}{DEMO && <button type="button" onClick={logout}>Boshqa lavozimga o'tish</button>}<button type="button" className="danger" onClick={logout}>Chiqish</button></div>}</div>
         </header>
         {DEMO && <p className="demo-bar">Sinov rejimi: ma'lumotlar faqat shu brauzerda turadi. Haqiqiy bemor ma'lumotini kiritmang. <button type="button" className="link" onClick={logout}>Boshqa lavozimga o'tish</button></p>}
-        {user.role === 'nurse' && <Alarm />}
+        {native ? <NativeSync /> : user.role === 'nurse' && <Alarm />}
         <main><Outlet /></main>
+        {tabs && <nav className="tabbar" aria-label="Asosiy bo'limlar">{tabs.map(([to, Icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon size={21} aria-hidden /><span>{label}</span></NavLink>)}<button type="button" onClick={() => setMenu(true)}><Menu size={21} aria-hidden /><span>Menyu</span></button></nav>}
         <footer>{new Date().getFullYear()} © <b>Med Soft</b>, barcha huquqlar himoyalangan</footer>
       </div>
       {passwords && <Modal title="Parolni almashtirish" onClose={() => setPasswords(false)}><Form fields={[{ name: 'current', label: 'Joriy parol', type: 'password', required: true, span: 'full' }, { name: 'next', label: 'Yangi parol', type: 'password', required: true, span: 'full', hint: 'Kamida 6 belgi' }]}

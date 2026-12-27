@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { BookOpen, CalendarCheck, CalendarPlus, Cake, Check, ChevronLeft, Droplet, FileText, FlaskConical, HeartPulse, Pencil, Phone, Printer, Receipt, Syringe, Thermometer, UserRound, VenusAndMars, Weight, X } from 'lucide-react'
+import { BookOpen, CalendarCheck, CalendarPlus, Cake, Check, ChevronLeft, Droplet, FileText, FlaskConical, HeartPulse, Pencil, Phone, Printer, Receipt, Syringe, Thermometer, Upload, UserRound, VenusAndMars, Weight, X } from 'lucide-react'
 import { ROUTES } from '../../core/schema.js'
 import { DEPARTMENTS, fieldsOf } from '../../core/specialties.js'
 import { today } from '../../core/time.js'
@@ -8,6 +8,7 @@ import { EMBEDDED, send, useData } from '../lib/client.js'
 import { age, day, fullDay, hour, stamp } from '../lib/format.js'
 import { Avatar, Badge, Button, Card, Empty, Form, Kebab, Loaded, Modal, Person, Table, Tabs, useApp, usePrint } from '../ui.jsx'
 import History from './History.jsx'
+import { FileForm, FileList } from './Files.jsx'
 import { OrderForm, ResultForm, Results } from './Lab.jsx'
 import { AdmitForm, DischargeForm } from './Wards.jsx'
 import { InvoiceRows } from './Invoices.jsx'
@@ -73,6 +74,7 @@ export default function Patient() {
         prescriptions && ['injections', 'Ukol jadvali', prescriptions.filter((c) => c.status === 'active').length],
         records && ['records', 'Kasallik varaqalari', records.length],
         orders && ['labs', 'Tahlillar', orders.filter((o) => o.status !== 'cancelled').length],
+        data.files && ['files', 'Hujjatlar', data.files.length],
         appointments && ['visits', 'Qabullar', appointments.length],
         invoices && ['invoices', 'Hisoblar', invoices.length],
       ].filter(Boolean)
@@ -107,8 +109,9 @@ export default function Patient() {
           {current === 'history' && <History data={data} print={print} who={who} />}
           {current === 'labs' && (orders.some((o) => o.status !== 'cancelled') ? orders.filter((o) => o.status !== 'cancelled').map((o) => (
             <Card key={o.id} title={<>{o.name} <Badge outline tone={o.status === 'done' ? 'green' : 'amber'}>{o.status === 'done' ? 'Tayyor' : 'Kutilmoqda'}</Badge></>} action={o.doctorId === user.id && o.status === 'new' && <Button small kind="light" onClick={() => setModal({ type: 'result', order: { ...o, patient: p.name } })}>Natija kiritish</Button>}>
-              <p className="muted ward-info">{stamp(o.doneAt ?? o.createdAt)}, doktor {o.doctor}{o.doneByName && <>, laborant {o.doneByName}</>}</p><Results order={o} /></Card>)) : <Card><Empty>Tahlil buyurilmagan</Empty></Card>)}
+              <p className="muted ward-info">{stamp(o.doneAt ?? o.createdAt)}, doktor {o.doctor}{o.doneByName && <>, laborant {o.doneByName}</>}</p><Results order={o} /><FileList bare files={data.files.filter((f) => f.orderId === o.id)} /></Card>)) : <Card><Empty>Tahlil buyurilmagan</Empty></Card>)}
 
+          {current === 'files' && <><div className="right-row"><Button icon={Upload} onClick={() => setModal({ type: 'file' })}>Hujjat yuklash</Button></div><FileList files={data.files} empty="Rentgen, tahlil va boshqa hujjatlar hali yuklanmagan" /></>}
           {current === 'injections' && (prescriptions.length ? <>
             {!EMBEDDED && <div className="right-row"><Button kind="light" small icon={Printer} onClick={printCourses}>Jadvalni chop etish</Button></div>}
             {prescriptions.map((c) => { const doses = dosesOf(c), done = doses.filter((d) => d.status === 'done').length; return (
@@ -128,6 +131,7 @@ export default function Patient() {
           {current === 'visits' && <Card>{appointments.length ? <Table head={['Sana va vaqt', 'Doktor', 'Sabab', 'Holat']}>{appointments.map((a) => <tr key={a.id}><td className="nowrap">{fullDay(a.date)} - {a.time}</td><td><Person name={a.doctor} sub={a.specialty} /></td><td>{a.reason || '-'}</td><td><ApptBadge status={a.status} /></td></tr>)}</Table> : <Empty>Qabullar yo'q</Empty>}</Card>}
           {current === 'invoices' && (invoices.length ? <InvoiceRows rows={invoices} /> : <Card><Empty>Hisoblar yo'q</Empty></Card>)}
 
+          {modal?.type === 'file' && <FileForm patientId={p.id} orders={orders} onClose={close} />}
           {modal?.type === 'order' && <OrderForm patientId={p.id} onClose={close} />}
           {modal?.type === 'result' && <ResultForm order={modal.order} onClose={close} />}
           {modal?.type === 'admit' && <AdmitForm patientId={p.id} onClose={close} />}

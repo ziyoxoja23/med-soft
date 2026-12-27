@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { statSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { createApi } from '../core/api.js'
 import { seedBase, seedDemo } from '../core/seed.js'
 import { createApp } from './app.js'
@@ -33,7 +33,7 @@ const api = createApi({
   }),
 })
 const timer = setInterval(() => { try { api.tick() } catch (error) { console.error(error) } }, 20e3)
-const server = createApp({ api, distDir: resolve(root, 'dist') }).listen(port, () => console.log(`med-soft: http://localhost:${port}`))
+const server = createApp({ api, distDir: resolve(root, 'dist'), filesDir: resolve(dirname(dbFile), 'files') }).listen(port, () => console.log(`med-soft: http://localhost:${port}`))
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => { clearInterval(timer); server.close(() => { store.close(); process.exit(0) }); server.closeIdleConnections() })

@@ -1,15 +1,15 @@
 import { useState } from 'react'
-import { Activity, BedDouble, FlaskConical, HeartPulse, History as Past, Pill, Plus, Printer, Syringe } from 'lucide-react'
-import { PAST, ROUTES } from '../../core/schema.js'
+import { Activity, BedDouble, FileImage, FlaskConical, HeartPulse, History as Past, Pill, Plus, Printer, Syringe } from 'lucide-react'
+import { FILES, PAST, ROUTES } from '../../core/schema.js'
 import { EMBEDDED, send } from '../lib/client.js'
 import { day, fullDay, num, stamp } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { Badge, Button, Card, Empty, Form, Modal, useApp, useConfirm } from '../ui.jsx'
 
-const KINDS = { disease: ['Kasalliklar', HeartPulse, 'blue'], injection: ['Ukollar', Syringe, 'cyan'], medicine: ['Dorilar', Pill, 'teal'], lab: ['Tahlillar', FlaskConical, 'purple'], stay: ['Palatada yotgani', BedDouble, 'orange'], past: ['Avvalgi tarix', Past, 'info'] }
+const KINDS = { disease: ['Kasalliklar', HeartPulse, 'blue'], injection: ['Ukollar', Syringe, 'cyan'], medicine: ['Dorilar', Pill, 'teal'], lab: ['Tahlillar', FlaskConical, 'purple'], file: ['Hujjatlar', FileImage, 'blue'], stay: ['Palatada yotgani', BedDouble, 'orange'], past: ['Avvalgi tarix', Past, 'info'] }
 
 // Bemor bo'yicha hamma yozuvni bitta vaqt chizig'iga yig'adi.
-function events({ records, prescriptions, injections, orders, stays, medicines }) {
+function events({ records, prescriptions, injections, orders, stays, medicines, files }) {
   return [
     ...records.map((r) => ({ kind: 'disease', at: r.createdAt, title: r.icd ? `${r.diagnosis} (${r.icd})` : r.diagnosis, text: r.treatment, who: r.doctor })),
     ...prescriptions.map((c) => {
@@ -17,6 +17,7 @@ function events({ records, prescriptions, injections, orders, stays, medicines }
       return { kind: 'injection', at: c.createdAt, title: `${c.drug}, ${c.dose}`, text: <>{ROUTES[c.route]}. {done.length} / {doses.length} ta qilindi{done.length > 0 && <>, {day(done[0].doneAt)} - {day(done.at(-1).doneAt)}</>}</>, who: c.doctor, tag: { active: ['blue', 'Davom etmoqda'], done: ['green', 'Tugagan'], cancelled: ['gray', "To'xtatilgan"] }[c.status] }
     }),
     ...orders.filter((o) => o.status === 'done').map((o) => ({ kind: 'lab', at: o.doneAt, title: o.name, text: [...o.results.map((r) => `${t(r.name)}: ${t(String(r.value))} ${t(r.unit ?? '')}`), o.conclusion].filter(Boolean).join('; '), who: o.doctor, tag: o.results.some((r) => r.flag) ? ['red', "Me'yordan chetda"] : null })),
+    ...files.map((f) => ({ kind: 'file', at: f.createdAt, title: f.name, text: <>{FILES[f.kind]}{f.note && `. ${f.note}`}</>, who: f.author })),
     ...stays.map((s) => ({ kind: 'stay', at: s.admittedAt, title: `${s.ward}, ${s.bed}-joy`, text: <>{s.reason && <>{s.reason}. </>}{fullDay(s.admittedAt)} - {s.dischargedAt ? fullDay(s.dischargedAt) : 'hozir ham yotibdi'}</>, who: s.doctor })),
     ...medicines.map((m) => ({ kind: 'medicine', at: m.createdAt, title: m.name, text: `${num(m.qty)} ${m.unit}`, tag: m.type === 'return' ? ['amber', 'Qaytarilgan'] : null })),
   ].sort((a, b) => b.at.localeCompare(a.at))

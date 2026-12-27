@@ -5,9 +5,11 @@ import '@fontsource-variable/inter'
 import './styles.css'
 import { EMBEDDED, query, useBus, useData } from './lib/client.js'
 import { lang, onLang } from './lib/i18n.js'
+import { native } from './lib/native.js'
 import { App } from './ui.jsx'
 import Layout from './Layout.jsx'
 import Login from './pages/Login.jsx'
+import Connect from './pages/Connect.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Patients from './pages/Patients.jsx'
 import Patient from './pages/Patient.jsx'
@@ -61,12 +63,16 @@ function Main({ user, setUser }) {
   )
 }
 
+// Mobil ilova server tanlanmaganda yoki aloqa uzilganda shu manzil bilan ochiladi.
+const CONNECT = native && new URLSearchParams(location.search).get('connect')
+
 function Root() {
   const [user, setUser] = useState(undefined)
   const [language, setLanguage] = useState(lang())
   useEffect(() => onLang(setLanguage), [])
   useEffect(() => { query('auth.me').then(setUser, () => setUser(null)) }, [])
-  useBus('signedout', () => setUser(null))
+  useBus('signedout', () => { native?.signOut(); setUser(null) })
+  if (CONNECT) return <Connect key={language} lost={CONNECT === 'lost'} />
   if (user === undefined) return null
   return user ? <Main key={`${user.id}-${language}`} user={user} setUser={setUser} /> : <Login key={language} onLogin={setUser} />
 }

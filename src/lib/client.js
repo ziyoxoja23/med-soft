@@ -27,6 +27,25 @@ export async function query(action, params) {
     throw error
   }
 }
+// Bemor hujjatlari: meta = { patientId, orderId, kind, name, note, thumb }, file = File.
+export async function upload(meta, file) {
+  if (demo) await demo.addFile(meta, file)
+  else {
+    const head = new TextEncoder().encode(JSON.stringify(meta)), size = new DataView(new ArrayBuffer(4))
+    size.setUint32(0, head.length)
+    let response
+    try { response = await fetch('api/files.add', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: new Blob([size, head, file]) }) } catch { throw new Error("Server bilan aloqa yo'q. Internetni tekshiring") }
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? (response.status === 413 ? "Fayl juda katta. Eng ko'pi 30 MB" : 'Xatolik yuz berdi'))
+  }
+  changed()
+}
+export async function readFile(id) {
+  if (demo) return demo.readFile(id)
+  let response
+  try { response = await fetch('api/files.read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }) } catch { throw new Error("Server bilan aloqa yo'q. Internetni tekshiring") }
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? 'Xatolik yuz berdi')
+  return response.blob()
+}
 export async function send(action, params) {
   const result = await query(action, params)
   changed()

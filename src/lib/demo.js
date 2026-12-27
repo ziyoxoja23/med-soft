@@ -25,11 +25,13 @@ const auth = {
 const store = createMemoryStore(persist)
 const api = createApi({ store, auth, info: () => ({ mode: 'demo' }) })
 let token = null
-// sessionStorage: har bir oynada boshqa lavozim bilan kirib, tizimni birga sinash mumkin.
-try { token = sessionStorage.getItem(TOKEN) } catch { /* yo'q */ }
+// sessionStorage: har bir oynada boshqa lavozim bilan kirib, tizimni birga sinash mumkin. Mobil ilovada esa yopilganda ham kirgan holda qoladi.
+let sessions = null
+try { sessions = globalThis.MedApp ? localStorage : sessionStorage } catch { /* yo'q */ }
+try { token = sessions.getItem(TOKEN) } catch { /* yo'q */ }
 const setToken = (value) => {
   token = value
-  try { value ? sessionStorage.setItem(TOKEN, value) : sessionStorage.removeItem(TOKEN) } catch { /* yo'q */ }
+  try { value ? sessions.setItem(TOKEN, value) : sessions.removeItem(TOKEN) } catch { /* yo'q */ }
 }
 if (!store.count('users')) seedDemo(store, auth)
 
@@ -49,7 +51,30 @@ export async function request(action, params) {
   if (action === 'logout') { api.logout(token); return setToken(null) }
   return structuredClone(api.call(token, action, params))
 }
+// Hujjatlarning o'zi IndexedDB da turadi. U yopiq bo'lsa, sahifa yopilguncha xotirada.
+const kept = new Map()
+const files = (run) => new Promise((done, failed) => {
+  const open = indexedDB.open('med-soft-files', 1)
+  open.onupgradeneeded = () => open.result.createObjectStore('files')
+  open.onerror = () => failed(open.error)
+  open.onsuccess = () => {
+    const work = open.result.transaction('files', 'readwrite'), request = run(work.objectStore('files'))
+    work.oncomplete = () => { open.result.close(); done(request.result) }
+    work.onerror = work.onabort = () => { open.result.close(); failed(work.error) }
+  }
+})
+export async function addFile(meta, file) {
+  const key = crypto.getRandomValues(new Uint32Array(4)).join('-')
+  api.call(token, 'files.add', { ...meta, size: file.size, key })
+  const blob = new Blob([await file.arrayBuffer()])
+  await files((store) => store.put(blob, key)).catch(() => kept.set(key, blob))
+}
+export async function readFile(id) {
+  const { key } = api.call(token, 'files.read', { id })
+  return kept.get(key) ?? (await files((store) => store.get(key)).catch(() => null)) ?? Promise.reject(new Error('Fayl topilmadi'))
+}
 export function resetDemo() {
+  try { indexedDB.deleteDatabase('med-soft-files') } catch { /* yo'q */ }
   try { localStorage.removeItem(KEY) } catch { /* yo'q */ }
   setToken(null)
   if (location.hash) location.hash = ''

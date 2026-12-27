@@ -45,18 +45,30 @@ Ishlab chiqishda ikki terminal: `DEMO=1 npm run dev:server` va `npm run dev`.
 
 Docker: `docker build -t med-soft . && docker run -p 3000:3000 -v med-data:/data -e ADMIN_PASSWORD=... med-soft`
 
-Internetga faqat HTTPS orqali chiqaring.
+Internetga faqat HTTPS orqali chiqaring. nginx ortida bo'lsa, hujjat yuklash uchun `client_max_body_size 32m;` yozing.
+
+Bemor hujjatlari (rentgen, tahlil) baza yonidagi `files/` papkada turadi (odatda `data/files/`). Admin panelidagi zaxira nusxaga
+fayllarning o'zi kirmaydi, shuning uchun `data/` papkasidan ham nusxa oling.
 
 ## Sinov versiyasi
 
 `npm run build:demo` serversiz versiyani `docs/` ga yig'adi (GitHub Pages uchun). U `core/` dagi o'sha qoidalarni ishlatadi,
 faqat baza brauzerning localStorage'ida turadi.
 
+## Mobil ilova (Android)
+
+`mobile/` doktor va hamshiralar uchun Android ilovasi. Birinchi ochilganda server manzili so'raladi yoki sinov rejimi tanlanadi.
+Ilova bir kunlik ukol jadvalini telefonda saqlaydi va vaqti kelganda budilnik kabi jiringlaydi: ilova yopiq, ekran qulflangan yoki
+internet uzilgan bo'lsa ham. Yopiq turganda jadvalni har 10 daqiqada serverdan yangilaydi.
+
+Yig'ish: `mobile/build.sh` (kerakli dasturlar fayl boshida yozilgan). Imzo kalitini yo'qotmang: u bo'lmasa, yangi versiya eskisining ustiga o'rnatilmaydi.
+
 ## Tuzilishi
 
 - `core/` qoidalar: ruxsatlar, ukol jadvali, eslatma, hisob-kitob, baza sxemasi. Server ham, demo ham shuni ishlatadi
 - `server/` Express API (`POST /api/<amal>`), SQLite, parollar (scrypt), sessiyalar
 - `src/` React interfeys
+- `mobile/` Android ilovasi (Java, kutubxonasiz)
 - `test/` testlar: `npm test`
 
 ## DMED / DHP bilan ulanish

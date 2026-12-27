@@ -29,6 +29,10 @@ export const SCHEMA = {
     patientId: 'int', doctorId: 'int', serviceId: 'int', invoiceId: 'int', name: 'text', panel: 'text', note: 'text', status: 'text',
     results: 'json', conclusion: 'text', createdAt: 'text', doneAt: 'text', doneBy: 'int',
   },
+  // Rentgen, UZI, tahlil qog'ozi va boshqa hujjatlar. Faylning o'zi bazada emas: serverda data/files/, sinovda brauzer xotirasida (key bo'yicha).
+  files: {
+    patientId: 'int', orderId: 'int', kind: 'text', name: 'text', type: 'text', size: 'int', note: 'text', thumb: 'text', key: 'text', createdBy: 'int', createdAt: 'text',
+  },
   leads: {
     name: 'text', phone: 'text', source: 'text', interest: 'text', status: 'text', note: 'text', nextAt: 'text',
     patientId: 'int', createdBy: 'int', createdAt: 'text', updatedAt: 'text',
@@ -75,7 +79,7 @@ export const INDEXES = [
   ['prescriptions', 'patientId'], ['injections', 'dueAt'], ['injections', 'prescriptionId'],
   ['injections', 'patientId'], ['notifications', 'userId'], ['invoices', 'patientId'],
   ['invoices', 'status'], ['payments', 'invoiceId'], ['payments', 'createdAt'],
-  ['orders', 'patientId'], ['orders', 'status'], ['pastHistory', 'patientId'], ['leads', 'status'],
+  ['orders', 'patientId'], ['files', 'patientId'], ['files', 'orderId'], ['orders', 'status'], ['pastHistory', 'patientId'], ['leads', 'status'],
   ['stays', 'status'], ['stays', 'patientId'], ['stockMoves', 'createdAt'], ['stockMoves', 'invoiceId'],
 ]
 
@@ -88,6 +92,14 @@ export const METHODS = { cash: 'Naqd', card: 'Karta', click: 'Click', payme: 'Pa
 export const WARDS = { common: 'Umumiy', lux: 'Lyuks', intensive: 'Reanimatsiya', child: 'Bolalar', day: 'Kunduzgi' }
 export const KINDS = { drug: 'Dori', item: 'Mahsulot' }
 export const MOVES = { in: 'Kirim', out: 'Chiqim', sale: 'Bemorga berildi', return: 'Qaytdi' }
+export const FILES = { xray: 'Rentgen', lab: 'Tahlil natijasi', ultrasound: 'UZI', ct: 'MRT yoki KT', ecg: 'EKG', other: 'Boshqa hujjat' }
+// Yuklash mumkin bo'lgan fayllar. Brauzer faylni faqat shu tur bilan ochadi, shuning uchun ichida kod bo'lgan sahifa ishga tushmaydi.
+export const FILE_TYPES = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', dcm: 'application/dicom',
+  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+}
+export const FILE_LIMIT = 30 * 1024 * 1024
 export const PAST = { disease: 'Kasallik', injection: 'Ukol yoki dori', surgery: 'Operatsiya', vaccine: 'Emlash', other: 'Boshqa' }
 export const LEADS = { new: 'Yangi', contacted: "Bog'lanildi", booked: 'Qabulga yozildi', came: 'Keldi', lost: "Yo'qotildi" }
 export const SOURCES = { instagram: 'Instagram', telegram: 'Telegram', facebook: 'Facebook', site: 'Sayt', call: "Qo'ng'iroq", friend: 'Tanishidan', other: 'Boshqa' }

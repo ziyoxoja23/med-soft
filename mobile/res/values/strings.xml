@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Med Soft</string>
+    <string name="alarm_title">Ukol vaqti keldi</string>
+    <string name="alarm_heard">Eshitdim, boraman</string>
+    <string name="alarm_again">Ukol belgilanmasa, 5 daqiqadan keyin yana jiringlaydi</string>
+    <string name="alarm_checking">Ukol jadvali tekshirilmoqda</string>
+    <string name="alarm_test">Ovoz sinovi</string>
+    <string name="allergy">Allergiya: %s</string>
+    <string name="channel_alarm">Ukol budilnigi</string>
+    <string name="channel_notice">Xabarlar</string>
+    <string name="signed_out_title">Ilovaga qayta kiring</string>
+    <string name="signed_out_body">Kirmaguningizcha yangi ukol eslatmalari kelmaydi</string>
+    <string name="old_webview">Telefondagi "Android System WebView" eskirgan. Uni Play Market orqali yangilang, keyin ilovani qayta oching.</string>
+    <string name="open">Ochish</string>
+</resources>

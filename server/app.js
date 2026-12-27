@@ -1,6 +1,8 @@
 import { dhpReady, sendBundle } from './dhp.js'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { FILE_LIMIT } from '../core/schema.js'
 import express from 'express'
 
 const COOKIE = 'med_session'
@@ -25,7 +27,7 @@ function createThrottle(limit = 10, windowMs = 15 * 60e3) {
   }
 }
 
-export function createApp({ api, distDir }) {
+export function createApp({ api, distDir, filesDir = resolve('data/files') }) {
   const app = express()
   const throttle = createThrottle()
   app.disable('x-powered-by')
@@ -33,11 +35,28 @@ export function createApp({ api, distDir }) {
   app.use((req, res, next) => {
     res.set({
       'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
-      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-src blob:; frame-ancestors 'none'",
     })
     next()
   })
   app.get('/api/health', (req, res) => res.json({ ok: true }))
+  // Fayl yuklash: 4 bayt uzunlik, keyin ma'lumotlar (JSON), keyin faylning o'zi. octet-stream so'rovini boshqa sayt yubora olmaydi.
+  app.post('/api/files.add', (req, res, next) => {
+    if (!req.is('application/octet-stream')) return res.status(415).json({ error: "So'rov noto'g'ri" })
+    api.call(readCookie(req), 'auth.me') // kirmagan odamdan katta fayl qabul qilinmaydi
+    next()
+  }, express.raw({ type: 'application/octet-stream', limit: FILE_LIMIT + 200_000 }), (req, res) => {
+    let meta, content
+    try {
+      const size = req.body.readUInt32BE(0)
+      meta = JSON.parse(req.body.subarray(4, 4 + size).toString('utf8'))
+      content = req.body.subarray(4 + size)
+    } catch { return res.status(400).json({ error: "So'rov noto'g'ri" }) }
+    const key = randomUUID(), path = join(filesDir, key)
+    mkdirSync(filesDir, { recursive: true })
+    writeFileSync(path, content, { mode: 0o600, flush: true })
+    try { res.json({ data: api.call(readCookie(req), 'files.add', { ...meta, size: content.length, key }) }) } catch (error) { rmSync(path, { force: true }); throw error }
+  })
   // Faqat JSON qabul qilinadi: SameSite cookie bilan birga bu boshqa saytdan yuborilgan so'rovlarni to'sadi.
   app.use('/api', (req, res, next) => {
     if (req.method !== 'POST' || !req.is('application/json')) return res.status(415).json({ error: "So'rov noto'g'ri" })
@@ -76,6 +95,17 @@ export function createApp({ api, distDir }) {
     api.synced(req.body.id, true, place)
     res.json({ data: { place } })
   })
+  app.post('/api/files.read', (req, res) => {
+    const file = api.call(readCookie(req), 'files.read', { id: req.body?.id }), path = join(filesDir, file.key)
+    if (!existsSync(path)) return res.status(404).json({ error: 'Fayl serverda topilmadi' })
+    res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment' })
+    res.sendFile(path, { dotfiles: 'allow', cacheControl: false })
+  })
+  app.post('/api/files.remove', (req, res) => {
+    const file = api.call(readCookie(req), 'files.remove', { id: req.body?.id })
+    rmSync(join(filesDir, file.key), { force: true })
+    res.json({ data: null })
+  })
   app.post('/api/:action', (req, res) => {
     res.json({ data: api.call(readCookie(req), req.params.action, req.body) ?? null })
   })
@@ -86,6 +116,7 @@ export function createApp({ api, distDir }) {
   }
   app.use((error, req, res, next) => {
     const status = error.status ?? 500
+    if (error.type === 'entity.too.large') return res.status(413).json({ error: "Fayl juda katta. Eng ko'pi 30 MB" })
     if (status >= 500) console.error(error)
     res.status(status).json({ error: status >= 500 ? 'Serverda xatolik yuz berdi' : error.message, code: error.code })
   })

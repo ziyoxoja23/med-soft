@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#2E37A4</color>
+    <color name="danger">#C81E1E</color>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/primary</item>
+        <item name="android:colorAccent">@color/primary</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+    <style name="Alarm" parent="App">
+        <item name="android:statusBarColor">@color/danger</item>
+        <item name="android:navigationBarColor">@color/danger</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/danger</item>
+    </style>
+</resources>

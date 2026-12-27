@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarm_title">Время укола</string>
+    <string name="alarm_heard">Слышу, иду</string>
+    <string name="alarm_again">Если укол не отметить, через 5 минут зазвонит снова</string>
+    <string name="alarm_checking">Проверяем график уколов</string>
+    <string name="alarm_test">Проверка звука</string>
+    <string name="allergy">Аллергия: %s</string>
+    <string name="channel_alarm">Будильник уколов</string>
+    <string name="channel_notice">Уведомления</string>
+    <string name="signed_out_title">Войдите в приложение снова</string>
+    <string name="signed_out_body">Пока вы не войдёте, новые напоминания об уколах не придут</string>
+    <string name="old_webview">Компонент "Android System WebView" устарел. Обновите его в Play Маркете и откройте приложение снова.</string>
+    <string name="open">Открыть</string>
+</resources>

@@ -6,7 +6,7 @@ import { addDays, today } from '../../core/time.js'
 import { Bars, Donut } from '../charts.jsx'
 import { useData } from '../lib/client.js'
 import { currency, day, fullDay, hour, money, monthName, num, short, stamp } from '../lib/format.js'
-import { Avatar, Badge, Button, Card, Empty, Kebab, Loaded, PageHead, Person, Stat, Table, Tabs, TrendCard, useApp, usePhone } from '../ui.jsx'
+import { Avatar, Badge, Button, Card, Empty, Kebab, Loaded, PageHead, Person, Stat, Table, Tabs, Tile, TrendCard, useApp, usePhone } from '../ui.jsx'
 import { TodayQueue, useVisitActions } from './Appointments.jsx'
 import { TodayDoctors } from './Doctors.jsx'
 import { MyShift } from './Shifts.jsx'
@@ -17,6 +17,7 @@ import { InvoiceTable } from './Invoices.jsx'
 import Lab from './Lab.jsx'
 import Pharmacy from './Pharmacy.jsx'
 import Store from './Store.jsx'
+import Finance from './Finance.jsx'
 import { DoctorToday, NurseToday } from './Today.jsx'
 import { AppointmentForm, ApptBadge, DOSE, DateRange, InjectionWalkInForm, InvoiceForm, WalkInForm, doseState } from './shared.jsx'
 
@@ -31,7 +32,7 @@ const Trends = () => {
   return <div className="stats">{(data ?? []).map((c, i) => <TrendCard key={c.key} icon={CARDS[c.key][1]} label={CARDS[c.key][0]} tone={TONES[i]} value={c.money ? `${short(c.value)}${Math.abs(c.value) < 1000 ? ` ${currency()}` : ''}` : num(c.value)} change={c.change} series={c.series} good={['cancelled', 'expense'].includes(c.key) ? -1 : 1} />)}</div>
 }
 const More = ({ to, children = "Barchasini ko'rish" }) => <Link className="btn light small" to={to}>{children}</Link>
-const VISITS = [{ key: 'done', label: 'Yakunlangan', color: '#00D3C7' }, { key: 'waiting', label: 'Kutilmoqda', color: '#0E9FDB' }, { key: 'cancelled', label: 'Bekor qilingan', color: '#3538CD' }]
+const VISITS = [{ key: 'done', label: 'Yakunlangan', color: '#30a14e' }, { key: 'waiting', label: 'Kutilmoqda', color: '#0071e3' }, { key: 'cancelled', label: 'Bekor qilingan', color: '#e5484d' }]
 const TopPatients = ({ rows }) => <Card title="Eng ko'p kelgan bemorlar">{rows.length ? <ul className="people">{rows.map((p) => <li key={p.id}><Link to={`/patients/${p.id}`}><Person name={p.name} sub={p.phone} /></Link><Badge outline tone="blue">{p.visits} qabul</Badge></li>)}</ul> : <Empty>Hali qabul bo'lmagan</Empty>}</Card>
 
 // Hisobotlar faqat so'ralganda ochiladi: bosh sahifada kundalik ish qoladi.
@@ -73,18 +74,18 @@ function Management() {
       <PageHead title="Bosh sahifa"><DateRange value={range} onChange={setRange} />{user.role === 'admin' && <Button icon={Plus} onClick={() => setAdding(true)}>Yangi qabul</Button>}</PageHead>
       <Loaded state={state}>{(s) => <>
         <div className="stats"><Stat icon={Wallet} tone="blue" label="Kirim" value={money(s.income)} /><Stat icon={Receipt} tone="orange" label="Chiqim" value={money(s.expense)} /><Stat icon={Banknote} tone="teal" label="Sof foyda" value={money(s.profit)} /><Stat icon={CircleAlert} tone="red" label="Bemorlar qarzi" value={money(s.debt)} /></div>
-        <div className="grid-2"><Card title="Kirim va chiqim" action={<Tabs value={view} onChange={setView} options={[['chart', 'Grafik'], ['table', 'Jadval']]} />}>{view === 'chart' ? <Bars data={s.daily} isMoney series={[{ key: 'income', label: 'Kirim', color: '#2E37A4' }, { key: 'expense', label: 'Chiqim', color: '#E04F16' }]} /> : <div className="scroll-y"><Table head={['Kun', { right: 'Kirim' }, { right: 'Chiqim' }, { right: 'Farq' }]}>{[...s.daily].reverse().map((d) => <tr key={d.date}><td>{day(d.date)}</td><td className="right">{money(d.income)}</td><td className="right">{money(d.expense)}</td><td className="right">{money(d.income - d.expense)}</td></tr>)}</Table></div>}</Card>
+        <div className="grid-2"><Card title="Kirim va chiqim" action={<Tabs value={view} onChange={setView} options={[['chart', 'Grafik'], ['table', 'Jadval']]} />}>{view === 'chart' ? <Bars data={s.daily} isMoney series={[{ key: 'income', label: 'Kirim', color: '#0071e3' }, { key: 'expense', label: 'Chiqim', color: '#e86f00' }]} /> : <div className="scroll-y"><Table head={['Kun', { right: 'Kirim' }, { right: 'Chiqim' }, { right: 'Farq' }]}>{[...s.daily].reverse().map((d) => <tr key={d.date}><td>{day(d.date)}</td><td className="right">{money(d.income)}</td><td className="right">{money(d.expense)}</td><td className="right">{money(d.income - d.expense)}</td></tr>)}</Table></div>}</Card>
           <Card title="Doktorlar bo'yicha tushum" action={<More to="/doctors" />}><ul className="people">{s.doctors.slice(0, 5).map((d) => <li key={d.id}><Person name={d.name} sub={`${d.visits} ta qabul`} /><b className="nowrap">{money(d.income)}</b></li>)}</ul></Card></div>
         <Card title="Bugungi qabullar" action={<More to="/appointments" />}>{visits.node}{queue.data?.length ? <div className="boxed"><Table head={['Doktor', 'Bemor', 'Sana va vaqt', 'Sabab', 'Holat', '']}>{queue.data.slice(0, 5).map((a) => <tr key={a.id}><td><Person name={a.doctor} sub={a.specialty} /></td><td><Link to={`/patients/${a.patientId}`}><Person name={a.patient} sub={a.phone} /></Link></td><td className="nowrap">{fullDay(a.date)} - {a.time}</td><td>{a.reason || '-'}</td><td><ApptBadge status={a.status} /></td><td className="right"><Kebab items={visits.menu(a)} /></td></tr>)}</Table></div> : <Empty>Bugunga qabul yozilmagan</Empty>}</Card>
         <Details><Trends />
         <div className="grid-main"><div>
           <Card title="Qabullar statistikasi">
-            <div className="boxes">{[['Jami qabullar', s.visits + s.cancelled, '#2E37A4'], ['Bekor qilingan', s.cancelled, '#EF1E1E'], ['Kutilmoqda', s.status.waiting + s.status.in_progress, '#DD2590'], ['Yakunlangan', s.status.done, '#0E9384']].map(([label, value, color]) => <div key={label}><p><i style={{ background: color }} />{label}</p><b>{num(value)}</b></div>)}</div>
+            <div className="boxes">{[['Jami qabullar', s.visits + s.cancelled, '#8e8e93'], ['Bekor qilingan', s.cancelled, '#e5484d'], ['Kutilmoqda', s.status.waiting + s.status.in_progress, '#0071e3'], ['Yakunlangan', s.status.done, '#30a14e']].map(([label, value, color]) => <div key={label}><p><i style={{ background: color }} />{label}</p><b>{num(value)}</b></div>)}</div>
             <Bars data={s.daily} series={VISITS} stacked /></Card>
           <Card title="Faol doktorlar" action={<More to="/doctors" />}><div className="popular">{s.doctors.filter((d) => d.active).sort((a, b) => b.visits - a.visits).slice(0, 3).map((d) => <div key={d.id}><Person name={d.name} sub={d.specialty} /><p><b>{num(d.visits)}</b> qabul</p></div>)}</div></Card></div>
           <CalendarCard /></div>
         <div className="grid-2 even">
-          <Card title="Eng faol 3 yo'nalish"><Donut label="Jami qabul" items={s.departments.slice(0, 3).map((d, i) => ({ label: d.name, value: d.visits, color: ['#6B73D1', '#6EA8F7', '#A54BA9'][i] }))} /></Card>
+          <Card title="Eng faol 3 yo'nalish"><Donut label="Jami qabul" items={s.departments.slice(0, 3).map((d, i) => ({ label: d.name, value: d.visits, color: ['#0071e3', '#e86f00', '#30a14e'][i] }))} /></Card>
           <Card title="Xizmatlar bo'yicha daromad"><ul className="people">{s.treatments.map((t) => <li key={t.key}><span className="person"><span><b>{t.name}</b><small>{num(t.count)} ta hisob</small></span></span><b className="nowrap">{money(t.amount)}</b></li>)}</ul>
             <ul className="hbars">{s.methods.map((m) => <li key={m.key}><span>{METHODS[m.key]}</span><b>{money(m.amount)}</b><i><em style={{ width: `${(Math.max(0, m.amount) / Math.max(1, ...s.methods.map((x) => x.amount))) * 100}%` }} /></i></li>)}</ul></Card>
         </div>
@@ -119,14 +120,15 @@ function Doctor() {
 }
 
 function DoctorStats() {
-  return <><Trends /><Loaded state={useData('stats.doctor')}>{(s) => <div className="grid-2"><Card title="Qabullar"><Bars data={s.daily} series={[{ key: 'all', label: 'Jami qabullar', color: '#2E37A4' }]} line={{ key: 'done', label: 'Yakunlangan', color: '#27AE60' }} /></Card><TopPatients rows={s.top} /></div>}</Loaded></>
+  return <><Trends /><Loaded state={useData('stats.doctor')}>{(s) => <div className="grid-2"><Card title="Qabullar"><Bars data={s.daily} series={[{ key: 'all', label: 'Jami qabullar', color: '#0071e3' }]} line={{ key: 'done', label: 'Yakunlangan', color: '#e86f00' }} /></Card><TopPatients rows={s.top} /></div>}</Loaded></>
 }
 
 function Reception() {
   const [modal, setModal] = useState(null)
   return (
     <>
-      <PageHead title="Qabulxona" sub={fullDay(today())}><Button kind="light" icon={CalendarPlus} onClick={() => setModal('visit')}>Oldindan yozish</Button><Button kind="light" icon={Syringe} onClick={() => setModal('injection')}>Ukolga keldi</Button><Button icon={UserPlus} onClick={() => setModal('walkin')}>Bemor keldi</Button></PageHead>
+      <PageHead title="Qabulxona" sub={fullDay(today())} />
+      <div className="quick">{[['walkin', UserPlus, 'blue', 'Bemor keldi', "Doktor navbatiga qo'yish"], ['injection', Syringe, 'purple', 'Ukolga keldi', "Ko'chadan kelgan bemorga ukol"], ['visit', CalendarPlus, 'orange', 'Oldindan yozish', 'Boshqa kun yoki soatga']].map(([key, icon, tone, name, about]) => <button key={key} type="button" onClick={() => setModal(key)}><Tile icon={icon} tone={tone} size={23} big /><span><b>{name}</b><small>{about}</small></span></button>)}</div>
       <TodayDoctors />
       <TodayQueue />
       <WalkIns />
@@ -152,6 +154,6 @@ export default function Dashboard() {
   const { user } = useApp(), phone = usePhone()
   if (phone && user.role === 'nurse') return <NurseToday />
   if (phone && user.role === 'doctor') return <DoctorToday />
-  const Page = { manager: Tasks, reception: Reception, doctor: Doctor, nurse: Injections, cashier: Cashier, pharmacist: Pharmacy, storekeeper: Store, lab: Lab, ceo: Management, admin: Management }[user.role]
+  const Page = { manager: Tasks, reception: Reception, doctor: Doctor, nurse: Injections, cashier: Cashier, accountant: Finance, pharmacist: Pharmacy, storekeeper: Store, lab: Lab, ceo: Management, admin: Management }[user.role]
   return <Page />
 }

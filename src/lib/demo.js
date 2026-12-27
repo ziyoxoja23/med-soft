@@ -1,6 +1,6 @@
 import { createApi } from '../../core/api.js'
 import { createMemoryStore } from '../../core/memory-store.js'
-import { seedDemo, seedDemoManager, seedDemoStore } from '../../core/seed.js'
+import { seedDemo, seedDemoFinance, seedDemoManager, seedDemoStore } from '../../core/seed.js'
 
 const KEY = 'med-soft-demo-v6'
 const TOKEN = 'med-soft-demo-token'
@@ -37,6 +37,7 @@ if (!store.count('users')) seedDemo(store, auth)
 else {
   if (!store.all('users', { login: 'ombor' }).length) seedDemoStore(store, auth)
   if (!store.all('users', { login: 'menejer' }).length) seedDemoManager(store, auth)
+  if (!store.all('users', { login: 'buxgalter' }).length) seedDemoFinance(store, auth)
 }
 
 export function start(onChange) {

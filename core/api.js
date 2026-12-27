@@ -1,6 +1,7 @@
 // Tizimning barcha qoidalari shu yerda: kim nima qila oladi, ukol jadvali, eslatmalar, hisob-kitob.
 // Server (SQLite) va brauzerdagi demo aynan shu kodni ishlatadi.
-import { APPT, KINDS, LEADS, METHODS, PAST, ROLES, ROOMS, ROUTES, SCHEMA, SOURCES, WARDS, FILES, FILE_LIMIT, FILE_TYPES } from './schema.js'
+import { APPT, INCOMES, KINDS, LEADS, METHODS, PAST, ROLES, ROOMS, ROUTES, SCHEMA, SOURCES, WARDS, FILES, FILE_LIMIT, FILE_TYPES } from './schema.js'
+import { financeActions } from './finance.js'
 import { visitBundle } from './fhir.js'
 import { DEPARTMENTS, PANELS, fieldsOf, flagOf } from './specialties.js'
 import { addDays, addMinutes, diffMinutes, now, today, weekday, epoch } from './time.js'
@@ -50,7 +51,7 @@ const BOSSES = ['manager', 'ceo', 'admin'] // hamma ishni ko'radi va boshqaradi
 const isMine = (u, task) => task.userId === u.id || (!task.userId && u.role === 'nurse')
 const STORE = ['storekeeper', 'pharmacist', 'admin', 'ceo'] // ombor bilan ishlaydiganlar
 const PEOPLE = ALL.filter((r) => r !== 'storekeeper') // omborchi bemorlar ro'yxatini ko'rmaydi
-const LIMITED = ['cashier', 'pharmacist', 'lab'] // tibbiy ma'lumotni ko'rmaydigan lavozimlar
+const LIMITED = ['cashier', 'accountant', 'pharmacist', 'lab'] // tibbiy ma'lumotni ko'rmaydigan lavozimlar
 const DAY = 1440
 
 export function createApi({ store, auth, info = () => ({}), changed = () => {} }) {
@@ -426,7 +427,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
         out.medicines = store.all('stockMoves', { patientId: patient.id }).filter((m) => ['sale', 'return'].includes(m.type)).reverse()
           .map((m) => { const x = store.get('products', m.productId); return { id: m.id, type: m.type, name: x.name, unit: x.unit, qty: Math.abs(m.qty), createdAt: m.createdAt } })
       }
-      if (['cashier', 'reception', 'ceo', 'admin'].includes(u.role)) out.invoices = invoiceViews(store.all('invoices', { patientId: patient.id }))
+      if (['cashier', 'accountant', 'reception', 'ceo', 'admin'].includes(u.role)) out.invoices = invoiceViews(store.all('invoices', { patientId: patient.id }))
       return out
     }],
     'patients.create': [['reception', 'doctor', 'admin'], createPatient, true],
@@ -652,13 +653,13 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     }, true],
 
     // ---- Kassa ----
-    'invoices.list': [['cashier', 'reception', 'ceo', 'admin'], (u, p) => {
+    'invoices.list': [['cashier', 'accountant', 'reception', 'ceo', 'admin'], (u, p) => {
       const rows = p.status === 'open'
         ? store.all('invoices').filter((i) => ['unpaid', 'partial'].includes(i.status) || i.paid > i.total)
         : store.all('invoices', range(p).where)
       return invoiceViews(rows)
     }],
-    'invoices.get': [['cashier', 'reception', 'ceo', 'admin'], (u, p) => {
+    'invoices.get': [['cashier', 'accountant', 'reception', 'ceo', 'admin'], (u, p) => {
       const invoice = need('invoices', p.id, 'Hisob')
       const users = nameMap('users'), patient = store.get('patients', invoice.patientId)
       return {
@@ -704,19 +705,12 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       store.update('invoices', invoice.id, { paid, status: invoice.total === 0 ? (paid ? 'paid' : 'void') : invoiceStatus(invoice.total, paid) })
       return payment
     }, true],
-    'payments.list': [['cashier', 'ceo', 'admin'], (u, p) => {
+    'payments.list': [['cashier', 'accountant', 'ceo', 'admin'], (u, p) => {
       const users = nameMap('users'), patients = nameMap('patients')
       return store.all('payments', range(p).where).reverse()
         .map((x) => ({ ...x, patient: patients.get(x.patientId), cashier: users.get(x.cashierId) }))
     }],
-    'expenses.list': [['cashier', 'ceo', 'admin'], (u, p) => {
-      const users = nameMap('users')
-      return store.all('expenses', range(p).where).reverse().map((x) => ({ ...x, author: users.get(x.createdBy) }))
-    }],
-    'expenses.create': [['cashier', 'ceo'], (u, p) => store.insert('expenses', {
-      category: str(p.category, 'Turi', { required: true, max: 60 }), amount: int(p.amount, 'Summa', { min: 1 }),
-      note: str(p.note, 'Izoh'), createdBy: u.id, createdAt: now(),
-    }), true],
+    ...financeActions({ store, tools: { ROLES, fail, str, int, oneOf, need, notify, byRole, nameMap, range } }),
 
     // ---- Bemorning avvalgi tarixi ----
     'history.add': [['doctor', 'nurse'], (u, p) => {
@@ -1013,11 +1007,16 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     }],
     'store.receive': [STORE, (u, p) => {
       const supplier = str(p.supplier, 'Yetkazib beruvchi', { max: 120 }), note = str(p.note, 'Izoh')
+      let owed = 0
       for (const { product, ...i } of stockLines(p.items)) {
         const expires = i.expires ? date(i.expires, 'Yaroqlilik muddati') : ''
         if (expires && expires < today()) fail(`${product.name}: yaroqlilik muddati o'tgan`)
-        addLot(u, product, i.qty, { supplier, note, expires, cost: int(i.cost || 0, 'Kirim narxi') })
+        const cost = int(i.cost || 0, 'Kirim narxi')
+        addLot(u, product, i.qty, { supplier, note, expires, cost })
+        owed += cost * i.qty
       }
+      // Tovar puli buxgalterda qarz bo'lib turadi, to'langanda chiqimga yoziladi.
+      if (owed) store.insert('bills', { supplier: supplier || "Ko'rsatilmagan", amount: owed, paid: 0, status: 'open', note, createdBy: u.id, createdAt: now() })
       return { ok: true }
     }, true],
     // to: shop (aptekaga), place (bo'limga yoki xonaga), off (hisobdan chiqarish)
@@ -1135,8 +1134,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       const income = sum(payments), expense = sum(expenses)
       const departments = Object.entries(Object.groupBy(doctors, (d) => d.specialty)).map(([name, list]) => ({ name, visits: sum(list, 'visits') }))
         .sort((a, b) => b.visits - a.visits)
-      const sources = { appointment: 'Doktor qabuli', injection: 'Ukollar', service: 'Tahlil va xizmatlar', lab: 'Laboratoriya', stay: 'Palatalar', pharmacy: 'Apteka' }
-      const treatments = Object.entries(sources).map(([key, name]) => {
+      const treatments = Object.entries(INCOMES).map(([key, name]) => {
         const own = payments.filter((x) => invoices.get(x.invoiceId)?.source === key)
         return { key, name, count: new Set(own.map((x) => x.invoiceId)).size, amount: sum(own) }
       })
@@ -1225,7 +1223,7 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
     const user = store.get('users', session.userId)
     return user?.active ? { session, user } : null
   }
-  const auditDetail = (p) => ['id', 'patientId', 'invoiceId', 'login', 'status', 'amount', 'drug', 'name', 'refund', 'wardId', 'bed', 'type', 'qty']
+  const auditDetail = (p) => ['id', 'patientId', 'invoiceId', 'login', 'status', 'amount', 'drug', 'name', 'refund', 'wardId', 'bed', 'type', 'qty', 'userId', 'month']
     .filter((k) => p[k] !== undefined && p[k] !== '').map((k) => `${k}: ${String(p[k]).slice(0, 80)}`).join(', ')
   const log = (userId, action, detail) => store.insert('audit', { userId, action, detail, createdAt: now() })
 

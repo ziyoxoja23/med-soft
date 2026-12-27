@@ -5,6 +5,8 @@ export const SCHEMA = {
     name: 'text', login: 'text', passHash: 'text', role: 'text', specialty: 'text', department: 'text',
     room: 'text', phone: 'text', price: 'int', active: 'bool', createdAt: 'text',
     workDays: 'json', // doktor va hamshiraning ish kunlari: 1 dushanba ... 7 yakshanba, bo'sh bo'lsa har kuni
+    // Oylik qoidasi: belgilangan maosh, qabuldan foiz, tayinlagan ukol va tahlildan foiz, har smenaga, har ukolga
+    salary: 'int', share: 'int', shareOrders: 'int', perShift: 'int', perDose: 'int',
   },
   // Ish jadvalidan farq qilgan kun: xodim kelmadi yoki dam olish kuni keldi.
   attendance: { userId: 'int', date: 'text', here: 'bool', createdBy: 'int', createdAt: 'text' },
@@ -66,7 +68,12 @@ export const SCHEMA = {
     invoiceId: 'int', patientId: 'int', amount: 'int', method: 'text', note: 'text',
     cashierId: 'int', createdAt: 'text',
   },
-  expenses: { category: 'text', amount: 'int', note: 'text', createdBy: 'int', createdAt: 'text' },
+  // userId va month: oylik yoki avans. billId: yetkazib beruvchi qarzi. method bo'sh bo'lsa naqd (eski yozuvlar).
+  expenses: { category: 'text', amount: 'int', note: 'text', method: 'text', userId: 'int', month: 'text', billId: 'int', createdBy: 'int', createdAt: 'text' },
+  payAdjust: { userId: 'int', month: 'text', kind: 'text', amount: 'int', note: 'text', createdBy: 'int', createdAt: 'text' }, // mukofot va ushlab qolish
+  payrolls: { month: 'text', userId: 'int', parts: 'json', bonus: 'int', fine: 'int', gross: 'int', tax: 'int', social: 'int', net: 'int', createdBy: 'int', createdAt: 'text' }, // tasdiqlangan oy
+  bills: { supplier: 'text', amount: 'int', paid: 'int', status: 'text', note: 'text', createdBy: 'int', createdAt: 'text' }, // yetkazib beruvchiga qarz
+  cashCounts: { expected: 'int', counted: 'int', handed: 'int', diff: 'int', note: 'text', paymentId: 'int', expenseId: 'int', createdBy: 'int', createdAt: 'text' }, // kassani topshirish
   // Hamma xonalar shu jadvalda. kind: ward (palata), doctor (doktor xonasi), other. Bo'sh bo'lsa palata (eski yozuvlar).
   wards: { name: 'text', kind: 'text', type: 'text', floor: 'text', beds: 'int', price: 'int', active: 'bool' },
   stays: {
@@ -93,14 +100,17 @@ export const INDEXES = [
   ['invoices', 'status'], ['payments', 'invoiceId'], ['payments', 'createdAt'],
   ['orders', 'patientId'], ['files', 'patientId'], ['files', 'orderId'], ['orders', 'status'], ['pastHistory', 'patientId'], ['leads', 'status'],
   ['stays', 'status'], ['stays', 'patientId'], ['stockMoves', 'createdAt'], ['stockMoves', 'invoiceId'], ['lots', 'productId'],
+  ['expenses', 'createdAt'], ['expenses', 'month'], ['payAdjust', 'month'], ['payrolls', 'month'],
 ]
 
 export const ROLES = {
   admin: 'Admin (dasturchi)', ceo: 'CEO', manager: 'Menejer', reception: 'Qabulxona',
-  doctor: 'Doktor', nurse: 'Hamshira', cashier: 'Kassir', pharmacist: 'Aptekachi', storekeeper: 'Omborchi', lab: 'Laborant',
+  doctor: 'Doktor', nurse: 'Hamshira', cashier: 'Kassir', accountant: 'Buxgalter', pharmacist: 'Aptekachi', storekeeper: 'Omborchi', lab: 'Laborant',
 }
 export const ROUTES = { im: 'Mushak ichiga', iv: 'Vena ichiga', sc: 'Teri ostiga', drip: 'Tomchilab' }
 export const METHODS = { cash: 'Naqd', card: 'Karta', click: 'Click', payme: 'Payme', transfer: "O'tkazma" }
+export const INCOMES = { appointment: 'Doktor qabuli', injection: 'Ukollar', service: 'Tahlil va xizmatlar', lab: 'Laboratoriya', stay: 'Palatalar', pharmacy: 'Apteka' }
+export const EXPENSES = Object.fromEntries(['Dori-darmon', 'Kommunal', "Xo'jalik", 'Ijara', 'Soliq', 'Jihoz va ta\'mir', 'Reklama', 'Boshqa'].map((x) => [x, x]))
 export const ROOMS = { doctor: 'Doktor xonasi', ward: 'Palata', other: 'Oddiy xona' }
 export const WARDS = { common: 'Umumiy', lux: 'Lyuks', intensive: 'Reanimatsiya', child: 'Bolalar', day: 'Kunduzgi' }
 export const KINDS = { drug: 'Dori', item: 'Mahsulot' }

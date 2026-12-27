@@ -88,10 +88,9 @@ export default function Patient() {
       const printRecord = (r) => print(<><h1>Kasallik varaqasi</h1>{who}<p>{stamp(r.createdAt)}, doktor {r.doctor}</p><h2>{r.diagnosis}{r.icd && ` (${r.icd})`}</h2><RecordBody r={r} /><p className="sign">Imzo: ____________________</p></>)
       return (
         <>
-          <button type="button" className="back" onClick={() => go('/patients')}><ChevronLeft size={16} aria-hidden /> Bemorlar</button>
+          <button type="button" className="back" onClick={() => go('/patients')}><ChevronLeft size={20} aria-hidden /> Bemorlar</button>
           <section className="card profile">
-            <svg className="banner" viewBox="0 0 330 160" preserveAspectRatio="xMidYMid slice" aria-hidden><defs><linearGradient id="b1" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#2E37A4" /><stop offset="1" stopColor="#2E37A4" stopOpacity=".08" /></linearGradient><linearGradient id="b2" x1="1" y1="0" x2="0" y2="1"><stop stopColor="#00D3C7" /><stop offset="1" stopColor="#00D3C7" stopOpacity=".08" /></linearGradient></defs><path d="M0 0H110L190 105 160 130z" fill="url(#b1)" /><path d="M215 0H300L210 160H120z" fill="url(#b2)" /></svg>
-            <Avatar name={p.name} size={118} square />
+            <Avatar name={p.name} size={96} />
             <div className="who"><span className="ref">#{p.cardNo}</span><h1>{p.name}</h1>{p.address && <p>{p.address}</p>}
               <div className="tags">{stay && <Badge outline tone="blue">Palatada: {stay.ward}, {stay.bed}-joy</Badge>}{p.allergies && <Badge outline tone="red">Allergiya: {p.allergies}</Badge>}{['reception', 'doctor', 'nurse', 'admin'].includes(user.role) && <button type="button" className="link" onClick={() => setModal({ type: 'allergy' })}>{p.allergies ? "Allergiyani o'zgartirish" : "Allergiya qo'shish"}</button>}{p.chronic && <Badge outline tone="amber">{p.chronic}</Badge>}</div>
               <p className="contact"><Phone size={14} aria-hidden /> Telefon: <b>{p.phone}</b>{appointments && <><CalendarCheck size={14} aria-hidden /> Oxirgi qabul: <b>{fullDay(appointments.find((a) => a.status === 'done')?.date)}</b></>}</p></div>

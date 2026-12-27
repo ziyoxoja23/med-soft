@@ -104,6 +104,37 @@ export function seedDemoStore(store, auth) {
   })
 }
 
+// Moliya namunasi: buxgalter, oylik qoidalari, o'tgan oylardagi tushum va chiqim, yetkazib beruvchiga qarz.
+const PAY = { doktor: [2000000, 35, 5], doktor2: [2000000, 35, 5], doktor3: [2000000, 35, 5], doktor4: [0, 40, 5], doktor5: [0, 40, 0], hamshira: [1500000, 0, 0, 60000, 2000], hamshira2: [1500000, 0, 0, 60000, 2000], reception: [3200000], kassa: [3000000], apteka: [3000000], ombor: [2800000], laborant: [3000000], menejer: [3500000], buxgalter: [4000000] }
+export function seedDemoFinance(store, auth) {
+  store.transaction(() => {
+    const day = today(), keeper = store.insert('users', { login: 'buxgalter', name: 'Umida Sobirova', role: 'accountant', specialty: 'Buxgalteriya', department: '', room: '', price: 0, phone: '', passHash: auth.hash('demo123'), active: true, createdAt: now(), workDays: null })
+    const months = [day.slice(0, 7)]
+    for (let at = `${day.slice(0, 7)}-01`; months.length < 4;) { at = `${addDays(at, -1).slice(0, 7)}-01`; months.unshift(at.slice(0, 7)) }
+    for (const user of store.all('users')) {
+      const [salary = 0, share = 0, shareOrders = 0, perShift = 0, perDose = 0] = PAY[user.login] ?? []
+      store.update('users', user.id, { salary, share, shareOrders, perShift, perDose, ...(PAY[user.login] && { createdAt: `${months[0]}-01T09:00:00` }) })
+    }
+    const doctors = ['doktor', 'doktor2', 'doktor3', 'doktor4', 'doktor5'].map((login) => store.all('users', { login })[0]).filter(Boolean), cashier = store.all('users', { role: 'cashier' })[0], count = store.count('patients')
+    months.forEach((month, m) => {
+      for (let n = 0; n < 120; n++) {
+        const doctor = doctors[n % doctors.length], at = `${month}-${String(1 + ((n * 5) % 27)).padStart(2, '0')}T${String(9 + (n % 8)).padStart(2, '0')}:30:00`
+        if (at.slice(0, 10) >= day) continue // bugun va kelajak kunlarga yozilmaydi
+        const [source, name, price, doctorId] = n % 4 === 3 ? ['lab', 'Biokimyoviy qon tahlili', 95000, doctor.id] : n % 5 === 4 ? ['stay', 'Palata: 4-palata', 250000, doctor.id] : ['appointment', `Qabul: ${doctor.specialty}`, doctor.price, doctor.id]
+        const qty = source === 'appointment' ? 4 + ((n + m) % 3) : 3, total = price * qty, patientId = (n * 3) % count + 1
+        const invoice = store.insert('invoices', { patientId, items: [{ name, price, qty }], total, paid: total, status: 'paid', source, doctorId, createdBy: cashier?.id ?? keeper.id, createdAt: at })
+        store.insert('payments', { invoiceId: invoice.id, patientId, amount: total, method: ['cash', 'card', 'click', 'payme'][n % 4], note: '', cashierId: cashier?.id ?? keeper.id, createdAt: at })
+      }
+      for (const [category, amount, date] of month === day.slice(0, 7) ? [] : [['Ijara', 3000000, '05'], ['Kommunal', 850000 + m * 90000, '12'], ['Dori-darmon', 1400000 + m * 150000, '15'], ['Reklama', 600000, '20']]) store.insert('expenses', { category, amount, method: 'transfer', note: '', userId: null, month: null, billId: null, createdBy: keeper.id, createdAt: `${month}-${date}T15:00:00` })
+    })
+    store.insert('bills', { supplier: 'Sinov Farm', amount: 2958000, paid: 0, status: 'open', note: '', createdBy: keeper.id, createdAt: `${addDays(day, -5)}T10:00:00` })
+    store.insert('bills', { supplier: 'Namuna Med', amount: 3191500, paid: 0, status: 'open', note: '', createdBy: keeper.id, createdAt: `${addDays(day, -5)}T10:05:00` })
+    // Kecha kechqurun kassa topshirilgan, kassada mayda pul qoldirilgan.
+    const night = `${addDays(day, -1)}T19:00:00`, before = (name) => store.all(name).filter((x) => x.createdAt <= night).reduce((id, x) => Math.max(id, x.id), 0)
+    store.insert('cashCounts', { expected: 1240000, counted: 1240000, handed: 1040000, diff: 0, note: '', paymentId: before('payments'), expenseId: before('expenses'), createdBy: cashier?.id ?? keeper.id, createdAt: night })
+  })
+}
+
 export function seedDemo(store, auth) {
   store.transaction(() => {
     const start = now(), day = today()
@@ -217,4 +248,5 @@ export function seedDemo(store, auth) {
     }
     store.update('prescriptions', soon.id, { times: store.all('injections', { prescriptionId: soon.id }).map((x) => x.dueAt.slice(11, 16)) })
   })
+  seedDemoFinance(store, auth)
 }

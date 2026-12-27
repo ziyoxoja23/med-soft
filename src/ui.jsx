@@ -12,6 +12,8 @@ export const useApp = () => useContext(App)
 export const Button = ({ kind = 'primary', small, icon: Icon, children, ...rest }) => (
   <button type="button" className={`btn ${kind}${small ? ' small' : ''}`} {...rest}>{Icon && <Icon size={small ? 15 : 17} aria-hidden />}{children}</button>
 )
+// Rangli kvadrat ichidagi belgi (menyu, tugma, xabar)
+export const Tile = ({ icon: Icon, tone = 'blue', size = 17, big }) => <span className={`tile ${tone}${big ? ' big' : ''}`} aria-hidden><Icon size={size} /></span>
 export const Badge = ({ tone = 'gray', outline, children }) => <span className={`badge ${tone}${outline ? ' outline' : ''}`}>{children}</span>
 const TINTS = ['blue', 'cyan', 'orange', 'teal', 'purple', 'rose']
 const tint = (name = '') => TINTS[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % TINTS.length]
@@ -33,15 +35,14 @@ export const Card = ({ title, action, children, className = '' }) => (
   <section className={`card ${className}`}>{(title || action) && <div className="card-head"><h2>{title}</h2>{action}</div>}{children}</section>
 )
 export const Stat = ({ icon: Icon, label, value, note, tone = 'blue' }) => (
-  <div className="card stat"><span className={`stat-icon ${tone}`}><Icon size={19} aria-hidden /></span><p>{label}</p><strong>{value}</strong>{note && <small>{note}</small>}</div>
+  <div className="card stat"><span className={`stat-icon ${tone}`}><Icon size={18} aria-hidden /></span><p>{label}</p><strong>{value}</strong>{note && <small>{note}</small>}</div>
 )
-const COLORS = { blue: '#2E37A4', orange: '#E04F16', cyan: '#06AED4', teal: '#0E9384' }
+const COLORS = { blue: '#0071e3', orange: '#e86f00', cyan: '#1c93ab', teal: '#1f9d4d' }
 export const TrendCard = ({ icon: Icon, label, value, change, series, tone = 'blue', good = 1 }) => (
-  <div className={`card trend ${tone}`}>
-    <svg className="deco" viewBox="0 0 120 124" aria-hidden><path d="M0 0H62L108 124H0z" opacity=".5" /><path d="M0 0H40L62 70 0 96z" opacity=".5" /></svg>
-    <div className="trend-top"><span className={`stat-icon round ${tone}`}><Icon size={20} aria-hidden /></span>
-      <div>{change !== null && <span className={`pill ${change * good >= 0 ? 'up' : 'down'}`}>{change > 0 ? '+' : ''}{change}%</span>}<small>oxirgi 7 kunda</small></div></div>
-    <p>{label}</p><div className="trend-value"><strong>{value}</strong><Spark series={series} color={COLORS[tone]} kind={{ blue: 'accent', orange: 'area', cyan: 'bars', teal: 'area' }[tone]} /></div>
+  <div className="card trend">
+    <div className="trend-top"><span className={`stat-icon ${tone}`}><Icon size={18} aria-hidden /></span><p>{label}</p></div>
+    <div className="trend-value"><strong>{value}</strong><Spark series={series} color={COLORS[tone]} kind={{ blue: 'accent', orange: 'area', cyan: 'bars', teal: 'area' }[tone]} /></div>
+    <small>{change !== null && <><span className={`pill ${change * good >= 0 ? 'up' : 'down'}`}>{change > 0 ? '+' : ''}{change}%</span> </>}oxirgi 7 kunda</small>
   </div>
 )
 

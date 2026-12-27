@@ -1,6 +1,6 @@
 # Med Soft
 
-Klinika boshqaruv tizimi: reception, doktor, hamshira, kassa, apteka, ombor, CEO va dasturchi (admin) uchun alohida panellar.
+Klinika boshqaruv tizimi: reception, doktor, hamshira, kassa, buxgalteriya, apteka, ombor, CEO va dasturchi (admin) uchun alohida panellar.
 React (Vite), Node.js (Express), SQLite.
 
 ## Lavozimlar
@@ -14,6 +14,7 @@ React (Vite), Node.js (Express), SQLite.
 | Apteka | Dori va mahsulotlarni ombordan oladi, bemorga beradi va hisobiga yozadi |
 | Omborchi | Kirim (yetkazib beruvchi, narx, muddat), aptekaga va bo'limlarga chiqim, hisobdan chiqarish, sanab to'g'rilash. Muddati eng yaqin partiya birinchi ketadi |
 | CEO | Doktor va hamshiralar smenasini qo'yadi, smenaga bemorlarni biriktiradi. Kirim, chiqim, foyda, doktor va hamshiralar natijasi, xodimlar, narxlar |
+| Buxgalter | Oylik, avans, mukofot, chiqim, qarz va kassa topshirish. Kasallik ma'lumotini ko'rmaydi. Oylikni CEO tasdiqlaydi, har bir xodim faqat o'z oyligini ko'radi |
 | Menejer | Hamshira va doktorlarga vazifa yozadi, bajarilishini kuzatadi, lidlar va mijozlar bilan ishlaydi. Pul va kasallik ma'lumotini ko'rmaydi |
 | Admin | Yuqoridagilarni ko'rish, tizim holati, baza jadvallari, amallar tarixi, zaxira nusxa |
 

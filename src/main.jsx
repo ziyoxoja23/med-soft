@@ -2,9 +2,6 @@ import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import '@fontsource-variable/inter'
-import '@fontsource/lato/latin-400.css'
-import '@fontsource/lato/latin-700.css'
-import '@fontsource/lato/latin-900.css'
 import './styles.css'
 import './phone.css'
 import { EMBEDDED, query, useBus, useData } from './lib/client.js'
@@ -35,18 +32,21 @@ const Clients = later(() => import('./pages/Clients.jsx'))
 const Dmed = later(() => import('./pages/Dmed.jsx'))
 const Cash = later(() => import('./pages/Cash.jsx'))
 const Invoices = later(() => import('./pages/Invoices.jsx')), Invoice = later(() => import('./pages/Invoices.jsx'), 'Invoice')
+const Finance = later(() => import('./pages/Finance.jsx')), MyPay = later(() => import('./pages/Finance.jsx'), 'MyPay')
 const Settings = later(() => import('./pages/Manage.jsx'), 'Settings')
 const Audit = later(() => import('./pages/Developer.jsx'), 'Audit'), Database = later(() => import('./pages/Developer.jsx'), 'Database'), System = later(() => import('./pages/Developer.jsx'), 'System')
 
 const PAGES = [
-  ['/patients', Patients, ['reception', 'doctor', 'nurse', 'cashier', 'manager', 'ceo', 'admin']],
-  ['/patients/:id/:tab?', Patient, ['reception', 'doctor', 'nurse', 'cashier', 'manager', 'ceo', 'admin']],
+  ['/patients', Patients, ['reception', 'doctor', 'nurse', 'cashier', 'accountant', 'manager', 'ceo', 'admin']],
+  ['/patients/:id/:tab?', Patient, ['reception', 'doctor', 'nurse', 'cashier', 'accountant', 'manager', 'ceo', 'admin']],
   ['/appointments', Appointments, ['reception', 'doctor', 'manager', 'ceo', 'admin']],
   ['/injections', Injections, ['nurse', 'doctor', 'admin']],
-  ['/invoices', Invoices, ['cashier', 'reception', 'ceo', 'admin']],
-  ['/invoices/:id', Invoice, ['cashier', 'reception', 'ceo', 'admin']],
+  ['/invoices', Invoices, ['cashier', 'accountant', 'reception', 'ceo', 'admin']],
+  ['/invoices/:id', Invoice, ['cashier', 'accountant', 'reception', 'ceo', 'admin']],
+  ['/finance/:tab?', Finance, ['accountant', 'ceo', 'admin']],
+  ['/my-pay', MyPay, ['reception', 'doctor', 'nurse', 'manager', 'cashier', 'accountant', 'pharmacist', 'storekeeper', 'lab']],
   ['/doctors', Doctors, ['ceo', 'admin']],
-  ['/cash', Cash, ['cashier', 'ceo', 'admin']],
+  ['/cash', Cash, ['cashier', 'accountant', 'ceo', 'admin']],
   ['/wards', Wards, ['reception', 'doctor', 'nurse', 'manager', 'ceo', 'admin']],
   ['/pharmacy', Pharmacy, ['pharmacist', 'doctor', 'nurse', 'ceo', 'admin']],
   ['/store', Store, ['storekeeper', 'pharmacist', 'ceo', 'admin']],

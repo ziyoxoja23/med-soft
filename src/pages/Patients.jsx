@@ -23,7 +23,7 @@ export default function Patients() {
   const [params, setParams] = useSearchParams()
   const [modal, setModal] = useState(null)
   const [limit, setLimit] = useState(15)
-  const brief = user.role === 'cashier'
+  const brief = ['cashier', 'accountant'].includes(user.role)
   const [view, setView] = useState(brief ? 'list' : 'grid')
   const go = useNavigate()
   const q = params.get('q') ?? ''

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, ArrowLeft, BedDouble, Banknote, Bell, BellRing, CalendarClock, CalendarDays, Check, CircleUserRound, ClipboardList, Contact, Database, DoorOpen, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, Warehouse, X } from 'lucide-react'
+import { Activity, BedDouble, Banknote, Bell, BellRing, ChartPie, CalendarClock, CalendarDays, Check, ChevronLeft, CircleUserRound, ClipboardList, Contact, Database, DoorOpen, FlaskConical, HandCoins, HeartPulse, History, LayoutDashboard, Menu, PanelLeft, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, Warehouse, X } from 'lucide-react'
 import { ROLES } from '../core/schema.js'
 import { DEMO, live, query, send, useData, useLive } from './lib/client.js'
 import { stamp } from './lib/format.js'
@@ -8,42 +8,45 @@ import { NativeSync, native } from './lib/native.js'
 import { t } from './lib/i18n.js'
 import { Alarm } from './Alarm.jsx'
 import { onMarked } from './lib/mark.js'
-import { Avatar, Form, LanguageSelect, Modal, useApp, useBarTitle, usePhone } from './ui.jsx'
+import { Avatar, Form, LanguageSelect, Modal, Tile, useApp, useBarTitle, usePhone } from './ui.jsx'
 
 export const NAV = [
   ['Asosiy menyu', [
-    ['/', LayoutDashboard, 'Bosh sahifa', null],
+    ['/', LayoutDashboard, 'Bosh sahifa', null, 'blue'],
+    ['/my-pay', HandCoins, 'Mening oyligim', ['reception', 'doctor', 'nurse', 'manager', 'cashier', 'accountant', 'pharmacist', 'storekeeper', 'lab'], 'green'],
   ]],
   ['Klinika', [
-    ['/doctors', Stethoscope, 'Doktorlar', ['ceo', 'admin']],
-    ['/patients', UserRound, 'Bemorlar', ['reception', 'doctor', 'nurse', 'cashier', 'manager', 'ceo', 'admin']],
-    ['/appointments', CalendarDays, 'Qabullar', ['reception', 'doctor', 'manager', 'ceo', 'admin']],
-    ['/injections', Syringe, 'Ukollar', ['doctor', 'admin']],
-    ['/tasks', ClipboardList, "Ishlar ro'yxati", ['doctor', 'nurse', 'ceo', 'admin']],
-    ['/lab', FlaskConical, 'Laboratoriya', ['doctor', 'nurse', 'admin']],
-    ['/wards', BedDouble, 'Palatalar', ['reception', 'doctor', 'nurse', 'manager', 'ceo', 'admin']],
-    ['/pharmacy', Pill, 'Apteka', ['doctor', 'nurse', 'ceo', 'admin']],
-    ['/store', Warehouse, 'Ombor', ['pharmacist', 'ceo', 'admin']],
+    ['/doctors', Stethoscope, 'Doktorlar', ['ceo', 'admin'], 'teal'],
+    ['/patients', UserRound, 'Bemorlar', ['reception', 'doctor', 'nurse', 'cashier', 'accountant', 'manager', 'ceo', 'admin'], 'orange'],
+    ['/appointments', CalendarDays, 'Qabullar', ['reception', 'doctor', 'manager', 'ceo', 'admin'], 'red'],
+    ['/injections', Syringe, 'Ukollar', ['doctor', 'admin'], 'purple'],
+    ['/tasks', ClipboardList, "Ishlar ro'yxati", ['doctor', 'nurse', 'ceo', 'admin'], 'green'],
+    ['/lab', FlaskConical, 'Laboratoriya', ['doctor', 'nurse', 'admin'], 'indigo'],
+    ['/wards', BedDouble, 'Palatalar', ['reception', 'doctor', 'nurse', 'manager', 'ceo', 'admin'], 'teal'],
+    ['/pharmacy', Pill, 'Apteka', ['doctor', 'nurse', 'ceo', 'admin'], 'pink'],
+    ['/store', Warehouse, 'Ombor', ['pharmacist', 'ceo', 'admin'], 'gray'],
   ]],
   ['Marketing', [
-    ['/clients', Contact, 'Mijozlar bazasi', ['reception', 'manager', 'ceo', 'admin']],
-    ['/leads', Target, 'Lidlar', ['reception', 'manager', 'ceo', 'admin']],
+    ['/clients', Contact, 'Mijozlar bazasi', ['reception', 'manager', 'ceo', 'admin'], 'blue'],
+    ['/leads', Target, 'Lidlar', ['reception', 'manager', 'ceo', 'admin'], 'orange'],
   ]],
   ['Moliya', [
-    ['/invoices', Receipt, 'Hisoblar', ['cashier', 'reception', 'ceo', 'admin']],
-    ['/cash', Wallet, 'Kassa', ['cashier', 'ceo', 'admin']],
+    ['/finance', ChartPie, 'Moliya hisoboti', ['ceo', 'accountant', 'admin'], 'blue'],
+    ['/finance/pay', HandCoins, 'Oyliklar', ['accountant', 'ceo', 'admin'], 'purple'],
+    ['/invoices', Receipt, 'Hisoblar', ['cashier', 'accountant', 'reception', 'ceo', 'admin'], 'green'],
+    ['/cash', Wallet, 'Kassa', ['cashier', 'accountant', 'ceo', 'admin'], 'teal'],
   ]],
   ['Boshqaruv', [
-    ['/shifts', CalendarClock, 'Smenalar', ['ceo', 'admin']],
-    ['/settings/rooms', DoorOpen, 'Xonalar', ['ceo', 'admin']],
-    ['/settings/staff', UserCog, 'Xodimlar', ['ceo', 'admin']],
-    ['/settings', Settings, 'Sozlamalar', ['ceo', 'admin']],
+    ['/shifts', CalendarClock, 'Smenalar', ['ceo', 'admin'], 'red'],
+    ['/settings/rooms', DoorOpen, 'Xonalar', ['ceo', 'admin'], 'orange'],
+    ['/settings/staff', UserCog, 'Xodimlar', ['ceo', 'admin'], 'blue'],
+    ['/settings', Settings, 'Sozlamalar', ['ceo', 'admin'], 'gray'],
   ]],
   ['Dasturchi', [
-    ['/dmed', Plug, 'DMED almashinuvi', ['admin']],
-    ['/system', Activity, 'Tizim holati', ['admin']],
-    ['/database', Database, "Ma'lumotlar bazasi", ['admin']],
-    ['/audit', History, 'Amallar tarixi', ['admin']],
+    ['/dmed', Plug, 'DMED almashinuvi', ['admin'], 'green'],
+    ['/system', Activity, 'Tizim holati', ['admin'], 'pink'],
+    ['/database', Database, "Ma'lumotlar bazasi", ['admin'], 'gray'],
+    ['/audit', History, 'Amallar tarixi', ['admin'], 'indigo'],
   ]],
 ]
 
@@ -55,10 +58,11 @@ export const TABS = {
   manager: [['/', ClipboardList, 'Ishlar'], ['/patients', UserRound, 'Bemorlar'], ['/leads', Target, 'Lidlar']],
   reception: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/appointments', CalendarDays, 'Qabullar'], ['/leads', Target, 'Lidlar']],
   cashier: [['/', Banknote, 'Kassa'], ['/invoices', Receipt, 'Hisoblar'], ['/patients', UserRound, 'Bemorlar']],
+  accountant: [['/', ChartPie, 'Moliya'], ['/finance/pay', HandCoins, 'Oyliklar'], ['/finance/debts', Receipt, 'Qarzlar'], ['/finance/cash', Banknote, 'Kassa']],
   pharmacist: [['/', Pill, 'Apteka'], ['/store', Warehouse, 'Ombor']],
   storekeeper: [['/', Warehouse, 'Ombor']],
   lab: [['/', FlaskConical, 'Laboratoriya']],
-  ceo: [['/', LayoutDashboard, 'Bugun'], ['/invoices', Receipt, 'Hisoblar'], ['/shifts', CalendarClock, 'Smenalar'], ['/tasks', ClipboardList, 'Ishlar']],
+  ceo: [['/', LayoutDashboard, 'Bugun'], ['/finance', ChartPie, 'Moliya'], ['/shifts', CalendarClock, 'Smenalar'], ['/tasks', ClipboardList, 'Ishlar']],
   admin: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/injections', Syringe, 'Ukollar'], ['/tasks', ClipboardList, 'Ishlar']],
 }
 
@@ -77,7 +81,8 @@ function beep() {
   } catch { /* ovoz bo'lmasa ham eslatma ekranda ko'rinadi */ }
 }
 
-const ToastIcon = ({ type }) => { const Icon = type === 'injection' ? Syringe : type === 'task' ? ClipboardList : Bell; return <Icon size={20} aria-hidden /> }
+const TOASTS = { injection: [Syringe, 'purple'], task: [ClipboardList, 'green'], warning: [Bell, 'red'] }
+const ToastIcon = ({ type }) => { const [icon, tone] = TOASTS[type] ?? [Bell, 'blue']; return <Tile icon={icon} tone={tone} size={20} /> }
 
 function Notifications() {
   const { user } = useApp()
@@ -181,29 +186,30 @@ export default function Layout() {
   useEffect(() => { live.start(); return live.stop }, [])
   useEffect(() => { if (online) return setLost(false); const wait = setTimeout(() => setLost(true), 5000); return () => clearTimeout(wait) }, [online])
   const { pathname } = useLocation()
+  const books = user.role === 'accountant' // buxgalterning bosh sahifasi moliya hisobotining o'zi
   useEffect(() => { setMenu(false); scrollTo(0, 0) }, [pathname])
   const logout = useLogout(), title = useBarTitle()
   const root = pathname === '/profile' || tabs.some(([to]) => to === pathname)
   return (
     <div className={`shell tabbed${menu ? ' menu-open' : ''}${narrow ? ' narrow' : ''}`}>
       <aside className="sidebar">
-        <div className="brand"><Link to="/"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Med Soft</span></Link><button type="button" className="collapse" onClick={collapse} aria-label={narrow ? 'Menyuni yoyish' : "Menyuni yig'ish"}><ArrowLeft size={14} /></button></div>
+        <div className="brand"><Link to="/"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Med Soft</span></Link><button type="button" className="collapse" onClick={collapse} aria-label={narrow ? 'Menyuni yoyish' : "Menyuni yig'ish"}><PanelLeft size={18} /></button></div>
         <div className="side-scroll">
           <div className="clinic"><span aria-hidden><HeartPulse size={20} /></span><div><b>{settings.clinicName ?? ' '}</b><small>{settings.address}</small></div></div>
           <nav>{NAV.map(([group, items]) => {
-            const mine = items.filter(([, , , roles]) => !roles || roles.includes(user.role))
-            const links = mine.map(([to, Icon, label]) => <NavLink key={to} to={to} end={['/', '/settings'].includes(to)} title={label}><Icon size={17} aria-hidden /><span>{label}</span></NavLink>)
+            const mine = items.filter(([to, , , roles]) => (!roles || roles.includes(user.role)) && !(books && to === '/'))
+            const links = mine.map(([to, icon, label, , tone]) => <NavLink key={to} to={to} end={['/', '/settings', '/finance'].includes(to)} title={label} className={({ isActive }) => (isActive || (to === '/finance' && (/^\/finance\/(?!pay)/.test(pathname) || (books && pathname === '/'))) ? 'active' : '')}><Tile icon={icon} tone={tone} /><span>{label}</span></NavLink>)
             if (!mine.length) return null
             // Dasturchi bo'limi kundalik ishda kerak emas, shuning uchun yig'ilgan turadi.
-            return group === 'Dasturchi' ? <details key={group} open={mine.some(([to]) => to === pathname) || undefined}><summary>{group}</summary>{links}</details> : <div key={group}>{links}</div>
+            return group === 'Dasturchi' ? <details key={group} open={mine.some(([to]) => to === pathname) || undefined}><summary>{group}</summary>{links}</details> : <div key={group}>{group !== 'Asosiy menyu' && <h2>{group}</h2>}{links}</div>
           })}</nav>
         </div>
       </aside>
       <button type="button" className="scrim" aria-label="Menyuni yopish" onClick={() => setMenu(false)} />
       <div className="main">
-        <header className="topbar">
+        <header className={`topbar${root ? ' root' : ''}`}>
           <button type="button" className="icon-btn burger" onClick={() => setMenu(true)} aria-label="Menyu"><Menu size={18} /></button>
-          {root ? <span className="bar-brand"><img src="./favicon.svg" alt="" width="24" height="24" /></span> : <button type="button" className="bar-back" aria-label="Orqaga" onClick={() => (history.state?.idx === 0 ? go('/') : go(-1))}><ArrowLeft size={22} /></button>}
+          {!root && <button type="button" className="bar-back" aria-label="Orqaga" onClick={() => (history.state?.idx === 0 ? go('/') : go(-1))}><ChevronLeft size={27} /></button>}
           <span className="bar-title" aria-hidden>{title}</span>
           {allowed('/patients') && !tabs.some(([to]) => to === '/patients') && <Link to="/patients" className="bar-search" aria-label="Bemorni qidirish"><Search size={21} /></Link>}
           {allowed('/patients') ? <form className="search" onSubmit={(e) => { e.preventDefault(); go(`/patients?q=${encodeURIComponent(q)}`) }}><Search size={15} aria-hidden /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Bemorni qidirish" aria-label="Bemorni qidirish" /></form> : <span className="push" />}

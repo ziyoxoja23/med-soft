@@ -13,11 +13,11 @@ export function Spark({ series, kind = 'bars', color }) {
     return <svg className="spark" viewBox={`0 0 ${W} ${H}`} aria-hidden><path d={`${line}L${W},${H}L0,${H}z`} fill={color} opacity=".2" /><path d={line} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" /></svg>
   }
   const top = series.indexOf(Math.max(...series))
-  return <svg className="spark" viewBox={`0 0 ${W} ${H}`} aria-hidden>{series.map((v, i) => { const h = Math.max(5, (Math.max(0, v) / max) * H); return <rect key={i} x={i * 10.6} y={H - h} width="7" height={h} rx="3" fill={kind === 'accent' && i === top ? '#FF955A' : color} /> })}</svg>
+  return <svg className="spark" viewBox={`0 0 ${W} ${H}`} aria-hidden>{series.map((v, i) => { const h = Math.max(5, (Math.max(0, v) / max) * H); return <rect key={i} x={i * 10.6} y={H - h} width="7" height={h} rx="3" fill={kind === 'accent' && i === top ? '#e86f00' : color} /> })}</svg>
 }
 
 // Kunlik ustunlar: series = [{ key, label, color }]. stacked: ustma-ust; line: ustun ustidan chiziq.
-export function Bars({ data, series, stacked, line, isMoney, height = 260 }) {
+export function Bars({ data, series, stacked, line, isMoney, height = 260, tick, name }) {
   const box = useRef(null)
   const [width, setWidth] = useState(0)
   const [hover, setHover] = useState(null)
@@ -48,13 +48,13 @@ export function Bars({ data, series, stacked, line, isMoney, height = 260 }) {
                 if (stacked) { const bottom = base, top = bottom - (d[s.key] / max) * plot; base = top; return <path key={s.key} d={column(center(i) - bar / 2, top, bottom, s === tops.at(-1))} fill={s.color} stroke="#fff" strokeWidth=".8" /> }
                 return <path key={s.key} d={column(center(i) - (slots * (bar + 2)) / 2 + n * (bar + 2) + 1, y(d[s.key]), T + plot, true)} fill={s.color} />
               })}
-              {(data.length - 1 - i) % every === 0 && <text x={Math.min(center(i), width - 18)} y={height - 7} textAnchor="middle">{Number(d.date.slice(8))}.{d.date.slice(5, 7)}</text>}
+              {(data.length - 1 - i) % every === 0 && <text x={Math.min(center(i), width - 18)} y={height - 7} textAnchor="middle">{tick ? tick(d) : `${Number(d.date.slice(8))}.${d.date.slice(5, 7)}`}</text>}
             </g>
           )
         })}
         {line && <g pointerEvents="none"><path d={`${path}L${center(data.length - 1)},${T + plot}L${center(0)},${T + plot}z`} fill={line.color} opacity=".1" /><path d={path} fill="none" stroke={line.color} strokeWidth="2" strokeLinejoin="round" /></g>}
       </svg>}
-      {hover !== null && data[hover] && <div className="tip" style={{ left: Math.min(Math.max(center(hover), 100), width - 100) }}><b>{day(data[hover].date)}</b>{rows.map((r) => <span key={r.key}><i style={{ background: r.color }} />{r.label}: {format(data[hover][r.key])}</span>)}</div>}
+      {hover !== null && data[hover] && <div className="tip" style={{ left: Math.min(Math.max(center(hover), 100), width - 100) }}><b>{name ? name(data[hover]) : day(data[hover].date)}</b>{rows.map((r) => <span key={r.key}><i style={{ background: r.color }} />{r.label}: {format(data[hover][r.key])}</span>)}</div>}
       <div className="legend">{rows.map((r) => <span key={r.key}><i style={{ background: r.color }} />{r.label}</span>)}</div>
     </div>
   )
@@ -66,7 +66,7 @@ export function Donut({ items, label, total }) {
   return (
     <div className="donut">
       <svg viewBox="0 0 190 190" role="img" aria-label={items.map((i) => `${t(i.label)}: ${i.value}`).join(', ')}>
-        {!sum && <circle cx="95" cy="95" r={R} fill="none" stroke="#E7E8EB" strokeWidth="28" />}
+        {!sum && <circle cx="95" cy="95" r={R} fill="none" stroke="#e9e9ee" strokeWidth="28" />}
         {items.map((i) => { const len = sum ? (i.value / sum) * C : 0, from = at; at += len; return len > 0 && <circle key={i.label} cx="95" cy="95" r={R} fill="none" stroke={i.color} strokeWidth="28" strokeDasharray={`${Math.max(len - (len < C ? 2 : 0), 1)} ${C}`} strokeDashoffset={-from} transform="rotate(-90 95 95)"><title>{`${i.label}: ${num(i.value)}`}</title></circle> })}
         <text x="95" y="89" textAnchor="middle" className="donut-label">{label}</text><text x="95" y="112" textAnchor="middle" className="donut-total">{num(total ?? sum)}</text>
       </svg>

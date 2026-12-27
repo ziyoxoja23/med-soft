@@ -9,7 +9,7 @@ import { AppointmentForm, WalkInForm } from './shared.jsx'
 export const useToday = () => useData('doctors.day', { date: today() })
 
 const DoctorCard = ({ d, action, badge }) => (
-  <article className="card doctor"><Avatar name={d.name} size={56} square />
+  <article className="card doctor"><Avatar name={d.name} size={56} />
     <div><h2>{d.name}</h2><p>{d.specialty || 'Shifokor'}</p>
       <div className="tags">{badge}{d.room && <Badge><DoorOpen size={13} aria-hidden /> {d.room}</Badge>}{d.busy && <Badge tone="blue">Bemor qabulida</Badge>}<Badge tone={d.waiting ? 'amber' : 'green'}>{d.waiting ? `${d.waiting} kutmoqda` : "Navbat yo'q"}</Badge></div></div>
     <footer><b>{d.price ? money(d.price) : 'bepul'}</b>{action}</footer></article>

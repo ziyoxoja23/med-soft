@@ -7,7 +7,7 @@ import { useData } from '../lib/client.js'
 import { hour } from '../lib/format.js'
 import { markDone, markTask } from '../lib/mark.js'
 import { native, useAlertsReady } from '../lib/native.js'
-import { Badge, Button, Loaded, Modal, PageHead, useApp } from '../ui.jsx'
+import { Badge, Button, Loaded, Modal, PageHead, Tile, useApp } from '../ui.jsx'
 import { useVisitActions } from './Appointments.jsx'
 import { TaskForm } from './Tasks.jsx'
 import { InjectionWalkInForm, MarkDose, PaidBadge } from './shared.jsx'
@@ -101,7 +101,7 @@ function Screen({ all, done, sub, extra, quiet }) {
       {done.length > 0 && <details className="finished"><summary>{`Bajarilgan: ${done.length}`}</summary><ul>{done.map((i) => <li key={i.key}><Check size={18} aria-hidden /><span><b>{i.title}</b><small>{i.text}</small></span><time>{hour(i.raw.doneAt ?? i.at)}</time></li>)}</ul></details>}
       {user.role === 'nurse' && <Link className="link all" to="/injections">Boshqa kunlar jadvali</Link>}
       <button type="button" className="fab" aria-label="Qo'shish" onClick={() => setSheet(user.role === 'nurse' ? 'menu' : 'task')}><Plus size={28} aria-hidden /></button>
-      {sheet === 'menu' && <Modal title="Nima qo'shamiz?" onClose={() => setSheet('')}><div className="adds"><button type="button" onClick={() => setSheet('walkin')}><Syringe size={24} aria-hidden /><span><b>Ukolga keldi</b><small>Ko'chadan kelgan bemorga ukol</small></span></button><button type="button" onClick={() => setSheet('task')}><ClipboardList size={24} aria-hidden /><span><b>Eslatma qo'shish</b><small>O'zim uchun ish va vaqti</small></span></button></div></Modal>}
+      {sheet === 'menu' && <Modal title="Nima qo'shamiz?" onClose={() => setSheet('')}><div className="adds"><button type="button" onClick={() => setSheet('walkin')}><Tile icon={Syringe} tone="purple" size={23} big /><span><b>Ukolga keldi</b><small>Ko'chadan kelgan bemorga ukol</small></span></button><button type="button" onClick={() => setSheet('task')}><Tile icon={ClipboardList} tone="green" size={23} big /><span><b>Eslatma qo'shish</b><small>O'zim uchun ish va vaqti</small></span></button></div></Modal>}
       {sheet === 'walkin' && <InjectionWalkInForm onClose={() => setSheet('')} />}
       {sheet === 'task' && <TaskForm onClose={() => setSheet('')} />}
       {mark && <MarkDose {...mark} onClose={() => setMark(null)} />}

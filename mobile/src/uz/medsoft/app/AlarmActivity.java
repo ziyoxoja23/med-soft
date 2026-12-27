@@ -44,14 +44,13 @@ public final class AlarmActivity extends Activity {
         page.setFitsSystemWindows(true);
         ImageView bell = new ImageView(this);
         bell.setImageResource(R.drawable.icon_alert);
-        bell.setColorFilter(getColor(R.color.ink));
+        bell.setColorFilter(Color.WHITE);
         bell.setBackgroundResource(R.drawable.tile);
         bell.setPadding(dp(18), dp(18), dp(18), dp(18));
         LinearLayout.LayoutParams tile = new LinearLayout.LayoutParams(dp(76), dp(76));
         tile.gravity = Gravity.CENTER_HORIZONTAL;
         page.addView(bell, tile);
         TextView title = line(text.getString(R.string.alarm_title), 26, true, Gravity.CENTER);
-        title.setTextColor(Color.WHITE);
         title.setPadding(0, dp(14), 0, dp(18));
         page.addView(title);
         LinearLayout list = new LinearLayout(this);
@@ -101,7 +100,7 @@ public final class AlarmActivity extends Activity {
         heard.setOnClickListener(v -> heard());
         page.addView(heard, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
         TextView again = line(text.getString(R.string.alarm_again), 14, false, Gravity.CENTER);
-        again.setTextColor(0xFFA9ABBB);
+        again.setTextColor(getColor(R.color.muted));
         again.setPadding(0, dp(12), 0, 0);
         page.addView(again);
         setContentView(page);

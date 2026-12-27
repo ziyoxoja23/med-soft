@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { APPT, METHODS, ROUTES } from '../../core/schema.js'
 import { addDays, addMinutes, now, today } from '../../core/time.js'
 import { send, useData } from '../lib/client.js'
@@ -18,6 +18,22 @@ export const DOSE = { late: ['red', 'Kechikdi'], due: ['amber', 'Hozir'], later:
 
 const GENDERS = [['', 'Tanlang'], ['male', 'Erkak'], ['female', 'Ayol']]
 
+const COMMON = ['Penitsillin', 'Analgin', 'Novokain', 'Aspirin', 'Yod']
+// "Yo'q" bosilsa maydon tozalanadi, "Bor" bosilsa nimaga allergiyasi borligi yoziladi.
+function AllergyInput({ value, onChange, id }) {
+  const [has, setHas] = useState(!!value)
+  const list = value.split(',').map((x) => x.trim()).filter(Boolean)
+  const toggle = (name) => onChange((list.includes(name) ? list.filter((x) => x !== name) : [...list, name]).join(', '))
+  return (
+    <div className="allergy-input"><div className="chips"><button type="button" aria-pressed={!has} onClick={() => { setHas(false); onChange('') }}>Yo'q</button><button type="button" aria-pressed={has} onClick={() => setHas(true)}>Bor</button></div>
+      {has && <><input id={id} required value={value} onChange={(e) => onChange(e.target.value)} placeholder="Nimaga allergiyasi bor" aria-label="Nimaga allergiyasi bor" autoComplete="off" />
+        <div className="chips">{COMMON.map((name) => <button key={name} type="button" aria-pressed={list.includes(name)} onClick={() => toggle(name)}>{name}</button>)}</div>
+        <small>Doktor shu dorini tayinlasa, tizim ogohlantiradi</small></>}</div>
+  )
+}
+export const allergyField = (show) => ({ name: 'allergies', label: 'Allergiyasi bormi?', type: 'custom', span: 'full', show, render: (v, set, all, id) => <AllergyInput id={id} value={v} onChange={set} /> })
+export const AllergyForm = ({ patient, onClose }) => <Modal title="Allergiya" onClose={onClose}><p className="question"><b>{patient.name}</b></p><Form fields={[allergyField()]} initial={patient} onCancel={onClose} onSubmit={async (v) => { await send('patients.allergies', { id: patient.id, ...v }); onClose() }} /></Modal>
+
 export function PatientForm({ patient, onClose, onSaved }) {
   const fields = [
     { name: 'name', label: 'Ism va familiya', required: true, span: 'full' },
@@ -26,7 +42,7 @@ export function PatientForm({ patient, onClose, onSaved }) {
     { name: 'gender', label: 'Jinsi', type: 'select', required: true, options: GENDERS },
     { name: 'blood', label: 'Qon guruhi', type: 'select', options: ['', 'O(I) Rh+', 'O(I) Rh-', 'A(II) Rh+', 'A(II) Rh-', 'B(III) Rh+', 'B(III) Rh-', 'AB(IV) Rh+', 'AB(IV) Rh-'].map((b) => [b, b || "Noma'lum"]) },
     { name: 'address', label: 'Manzil', span: 'full' },
-    { name: 'allergies', label: 'Allergiya', hint: "Dori nomini yozing: doktor shu dorini tayinlasa, tizim ogohlantiradi" },
+    allergyField(),
     { name: 'chronic', label: 'Surunkali kasalliklar' },
     { name: 'pinfl', label: 'JShShIR (PINFL)', placeholder: '14 ta raqam', span: 'full', hint: "Pasportdagi shaxsiy raqam. DMED ga ma'lumot yuborish uchun kerak" },
   ]
@@ -34,36 +50,45 @@ export function PatientForm({ patient, onClose, onSaved }) {
     onSubmit={async (v) => { const row = await send(patient ? 'patients.update' : 'patients.create', { ...v, id: patient?.id }); onClose(); onSaved?.(row) }} /></Modal>
 }
 
+// Faqat shu kuni ishda bo'lgan doktorlar chiqadi.
+export function DoctorPick({ value, onChange, date, id }) {
+  const { data } = useData('doctors.day', { date })
+  const here = data?.filter((d) => d.here)
+  useEffect(() => { if (value && here && !here.some((d) => d.id === Number(value))) onChange('') }, [value, data])
+  if (!here) return null
+  if (!here.length) return <p className="muted">Bu kuni ishda doktor yo'q</p>
+  return <div className="doctor-pick" id={id} role="group" aria-label="Doktor">{here.map((d) => <button key={d.id} type="button" aria-pressed={d.id === Number(value)} onClick={() => onChange(d.id)}><b>{d.name}</b><small>{d.specialty || 'Shifokor'}{d.room && `, ${d.room}-xona`}</small><small>{d.price ? money(d.price) : 'bepul'}{d.waiting > 0 && `, ${d.waiting} kutmoqda`}</small></button>)}</div>
+}
+export const doctorField = (value = '', day) => ({ name: 'doctorId', label: 'Doktor', required: true, type: 'custom', span: 'full', value, render: (v, set, all, id) => <DoctorPick id={id} value={v} onChange={set} date={day ?? all.date} /> })
+export const needDoctor = (v) => { if (!v.doctorId) throw new Error('Doktorni tanlang') }
+
 export function AppointmentForm({ patientId = '', doctorId = '', onClose }) {
-  const doctors = useData('staff.list', { role: 'doctor' })
-  if (!doctors.data) return null
   const [h, m] = hour(addMinutes(now(), 30)).split(':')
   const fields = [
     { name: 'patientId', label: 'Bemor', required: true, type: 'custom', span: 'full', value: patientId, render: (v, set, all, id) => <PatientPicker id={id} value={v} onChange={set} /> },
-    { name: 'doctorId', label: 'Doktor', value: doctorId, type: 'select', required: true, span: 'full', options: [['', 'Tanlang'], ...doctors.data.map((d) => [d.id, `${d.name}, ${d.specialty}${d.room ? `, ${d.room}-xona` : ''}${d.price ? ` (${money(d.price)})` : ''}`])] },
     { name: 'date', label: 'Sana', type: 'date', required: true, min: today(), value: today() },
     { name: 'time', label: 'Vaqt', type: 'time', required: true, value: `${h}:${m < 30 ? '00' : '30'}` },
+    doctorField(doctorId),
     { name: 'reason', label: 'Sabab yoki shikoyat', span: 'full' },
   ]
-  return <Modal title="Qabulga yozish" onClose={onClose}><Form fields={fields} submit="Yozish" onCancel={onClose} onSubmit={async (v) => { await send('appointments.create', v); onClose() }} /></Modal>
+  return <Modal title="Qabulga yozish" onClose={onClose}><Form fields={fields} submit="Yozish" onCancel={onClose} onSubmit={async (v) => { needDoctor(v); await send('appointments.create', v); onClose() }} /></Modal>
 }
 
 // Oldindan yozilmay kelgan odam: kartasi va bugungi navbati bitta oynada ochiladi.
-export function WalkInForm({ onClose }) {
-  const doctors = useData('staff.list', { role: 'doctor' })
-  if (!doctors.data) return null
+export function WalkInForm({ doctorId, onClose }) {
   const isNew = (v) => v.mode === 'new'
   const fields = [
     { name: 'mode', label: 'Klinikaga birinchi kelishimi?', type: 'custom', span: 'full', value: 'new', render: (v, set) => <div className="chips">{[['new', 'Birinchi marta'], ['old', 'Kartasi bor']].map(([k, label]) => <button key={k} type="button" aria-pressed={v === k} onClick={() => set(k)}>{label}</button>)}</div> },
     { name: 'patientId', label: 'Bemor', required: true, type: 'custom', span: 'full', show: (v) => !isNew(v), render: (v, set, all, id) => <PatientPicker id={id} value={v} onChange={set} /> },
     { name: 'name', label: 'Ism va familiya', required: true, span: 'full', show: isNew }, { name: 'phone', label: 'Telefon', required: true, type: 'tel', placeholder: '+998 90 123 45 67', show: isNew },
     { name: 'birth', label: "Tug'ilgan sana", type: 'date', max: today(), show: isNew }, { name: 'gender', label: 'Jinsi', type: 'select', required: true, options: GENDERS, show: isNew },
-    { name: 'allergies', label: 'Allergiya', show: isNew },
-    { name: 'doctorId', label: 'Qaysi doktorga', type: 'select', required: true, span: 'full', options: [['', 'Tanlang'], ...doctors.data.map((d) => [d.id, `${d.name}, ${d.specialty}${d.room ? `, ${d.room}-xona` : ''}${d.price ? ` (${money(d.price)})` : ''}`])] },
+    allergyField(isNew),
+    doctorField(doctorId, today()),
     { name: 'reason', label: 'Sabab yoki shikoyat', span: 'full' },
   ]
-  return <Modal title="Ko'rikka kelgan odam" onClose={onClose}><Form fields={fields} submit="Navbatga qo'yish" onCancel={onClose} onSubmit={async ({ mode, patientId, ...v }) => {
+  return <Modal title="Bemor keldi" onClose={onClose}><Form fields={fields} submit="Navbatga qo'yish" onCancel={onClose} onSubmit={async ({ mode, patientId, ...v }) => {
     if (mode === 'old' && !patientId) throw new Error('Bemorni tanlang')
+    needDoctor(v)
     await send('appointments.walkIn', mode === 'old' ? { patientId, doctorId: v.doctorId, reason: v.reason } : v); onClose()
   }} /></Modal>
 }

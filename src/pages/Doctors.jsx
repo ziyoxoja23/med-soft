@@ -1,31 +1,61 @@
 import { useState } from 'react'
-import { CalendarPlus, Clock, DoorOpen } from 'lucide-react'
-import { DEPARTMENTS } from '../../core/specialties.js'
+import { CalendarPlus, DoorOpen, UserCheck } from 'lucide-react'
 import { today } from '../../core/time.js'
-import { useData } from '../lib/client.js'
+import { send, useData } from '../lib/client.js'
 import { money } from '../lib/format.js'
-import { Avatar, Loaded, PageHead, useApp } from '../ui.jsx'
-import { AppointmentForm } from './shared.jsx'
+import { Avatar, Badge, Button, Card, Empty, Form, Loaded, Modal, PageHead, Person, useApp } from '../ui.jsx'
+import { AppointmentForm, WalkInForm } from './shared.jsx'
+
+export const useToday = () => useData('doctors.day', { date: today() })
+
+const DoctorCard = ({ d, action, badge }) => (
+  <article className="card doctor"><Avatar name={d.name} size={56} square />
+    <div><h2>{d.name}</h2><p>{d.specialty || 'Shifokor'}</p>
+      <div className="tags">{badge}{d.room && <Badge><DoorOpen size={13} aria-hidden /> {`${d.room}-xona`}</Badge>}{d.busy && <Badge tone="blue">Bemor qabulida</Badge>}<Badge tone={d.waiting ? 'amber' : 'green'}>{d.waiting ? `${d.waiting} kutmoqda` : "Navbat yo'q"}</Badge></div>
+      <footer><b>{d.price ? money(d.price) : 'bepul'}</b>{action}</footer></div></article>
+)
+
+// Kim keldi, kim kelmadi: o'zgarish faqat bugungi kunga ta'sir qiladi.
+export function Attendance({ onClose }) {
+  const state = useToday()
+  const [error, setError] = useState('')
+  const set = async (d) => { setError(''); try { await send('attendance.set', { doctorId: d.id, date: today(), here: !d.here }) } catch (e) { setError(e.message) } }
+  return (
+    <Modal title="Bugun kim ishda?" onClose={onClose}>
+      <p className="question">Kelmagan doktorni o'chiring. U bugun qabulxonada ko'rinmaydi.</p>
+      <Loaded state={state} empty="Hali doktor qo'shilmagan">{(rows) => <ul className="attendance">{rows.map((d) => <li key={d.id}><Person name={d.name} sub={d.specialty} />{!d.here && d.waiting > 0 && <Badge tone="red">{`${d.waiting} bemor yozilgan`}</Badge>}
+        <button type="button" role="switch" className="toggle" aria-checked={d.here} aria-label={d.name} onClick={() => set(d)}><i /><span>{d.here ? 'Ishda' : "Yo'q"}</span></button></li>)}</ul>}</Loaded>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <Form fields={[]} submit="Yopish" onSubmit={async () => onClose()} />
+    </Modal>
+  )
+}
+
+// Qabulxona ekrani: faqat bugun ishda bo'lgan doktorlar.
+export function TodayDoctors() {
+  const state = useToday()
+  const [pick, setPick] = useState(null), [edit, setEdit] = useState(false)
+  return (
+    <>
+      <div className="queue-head"><h2 className="section">Bugun ishdagi doktorlar</h2><Button small kind="light" icon={UserCheck} onClick={() => setEdit(true)}>Kim keldi, kim kelmadi</Button></div>
+      <Loaded state={state}>{(rows) => { const here = rows.filter((d) => d.here); return here.length ? <div className="grid-3">{here.map((d) => <DoctorCard key={d.id} d={d} action={<Button small onClick={() => setPick(d.id)}>Navbatga qo'yish</Button>} />)}</div> : <Card><Empty>Bugun ishda doktor yo'q</Empty></Card> }}</Loaded>
+      {pick && <WalkInForm doctorId={pick} onClose={() => setPick(null)} />}
+      {edit && <Attendance onClose={() => setEdit(false)} />}
+    </>
+  )
+}
 
 export default function Doctors() {
   const { user } = useApp()
-  const list = useData('staff.list', { role: 'doctor' }), queue = useData('appointments.list', { date: today() })
-  const [only, setOnly] = useState('')
-  const departments = [...new Set((list.data ?? []).map((d) => d.department).filter(Boolean))]
-  const [book, setBook] = useState(null)
+  const state = useToday()
+  const [book, setBook] = useState(null), [edit, setEdit] = useState(false)
   return (
     <>
-      <PageHead title="Doktorlar" count={list.data && `Jami doktorlar: ${list.data.length}`} />
-      {departments.length > 1 && <div className="toolbar"><div className="chips"><button type="button" aria-pressed={!only} onClick={() => setOnly('')}>Hammasi</button>{departments.map((d) => <button key={d} type="button" aria-pressed={only === d} onClick={() => setOnly(d)}>{DEPARTMENTS[d]}</button>)}</div></div>}
-      <Loaded state={list} empty="Hali doktor qo'shilmagan">{(rows) => <div className="grid-3">{rows.filter((d) => !only || d.department === only).map((d) => {
-        const waiting = queue.data?.filter((a) => a.doctorId === d.id && a.status === 'waiting').length ?? 0
-        return (
-          <article key={d.id} className="card doctor"><Avatar name={d.name} size={104} square />
-            <div><h2>{d.name}</h2><p>{d.specialty || 'Shifokor'}</p><small><Clock size={13} aria-hidden /> Bugun navbatda: {waiting}</small>{d.room && <small><DoorOpen size={13} aria-hidden /> {d.room}-xona</small>}
-              <footer><span>Qabul narxi: <b>{d.price ? money(d.price) : 'bepul'}</b></span>{user.role !== 'ceo' && <button type="button" className="icon-btn small" aria-label={`${d.name} qabuliga yozish`} title="Qabulga yozish" onClick={() => setBook(d.id)}><CalendarPlus size={15} /></button>}</footer></div></article>
-        )
-      })}</div>}</Loaded>
+      <PageHead title="Doktorlar" count={state.data && `Jami doktorlar: ${state.data.length}`}>{user.role === 'admin' && <Button kind="light" icon={UserCheck} onClick={() => setEdit(true)}>Kim keldi, kim kelmadi</Button>}</PageHead>
+      <Loaded state={state} empty="Hali doktor qo'shilmagan">{(rows) => <div className="grid-3">{[...rows].sort((a, b) => b.here - a.here).map((d) => <DoctorCard key={d.id} d={d} badge={<Badge outline tone={d.here ? 'green' : 'gray'}>{d.here ? 'Bugun ishda' : 'Bugun ishda emas'}</Badge>}
+        action={user.role === 'admin' && <Button small kind="light" icon={CalendarPlus} onClick={() => setBook(d.id)}>Qabulga yozish</Button>} />)}</div>}</Loaded>
       {book && <AppointmentForm doctorId={book} onClose={() => setBook(null)} />}
+      {edit && <Attendance onClose={() => setEdit(false)} />}
     </>
   )
 }

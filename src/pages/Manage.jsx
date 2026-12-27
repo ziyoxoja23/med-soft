@@ -10,6 +10,7 @@ import { Badge, Button, Card, Form, Loaded, Modal, PageHead, Person, Table, Tabs
 import Pharmacy from './Pharmacy.jsx'
 import { WardForm, WardType } from './Wards.jsx'
 
+const WEEK = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya']
 const ACTIVE = { name: 'active', label: 'Holati', type: 'select', options: [['yes', 'Faol'], ['no', 'Bloklangan']], value: 'yes' }
 const withActive = (row) => row && { ...row, active: row.active ? 'yes' : 'no' }
 
@@ -29,7 +30,9 @@ function Staff() {
     { name: 'password', label: edit?.id ? 'Yangi parol' : 'Parol', type: 'custom', required: !edit?.id, hint: edit?.id ? "Bo'sh qoldirsangiz, eski parol qoladi" : 'Kamida 6 belgi',
       render: (v, set, all, id) => <div className="with-button"><input id={id} type="text" minLength={6} required={!edit?.id} autoComplete="off" value={v} onChange={(e) => set(e.target.value)} /><Button kind="light" onClick={() => set(newPassword())}>Yaratish</Button></div> },
     { name: 'specialty', label: 'Mutaxassislik' }, { name: 'department', label: "Yo'nalish (ko'rik varaqasi)", type: 'select', options: [['', 'Umumiy varaqa'], ...Object.entries(DEPARTMENTS)], show: (v) => v.role === 'doctor' }, { name: 'room', label: 'Xona' },
-    { name: 'price', label: "Qabul narxi, so'm", type: 'number', min: 0, value: 0, show: (v) => v.role === 'doctor' }, ACTIVE,
+    { name: 'price', label: "Qabul narxi, so'm", type: 'number', min: 0, value: 0, show: (v) => v.role === 'doctor' },
+    { name: 'workDays', label: 'Ish kunlari', type: 'custom', span: 'full', value: [1, 2, 3, 4, 5, 6, 7], show: (v) => v.role === 'doctor', hint: "Dam olish kuni doktor qabulxonada ko'rinmaydi",
+      render: (v, set) => <div className="chips">{WEEK.map((name, i) => <button key={name} type="button" aria-pressed={v.includes(i + 1)} onClick={() => set(v.includes(i + 1) ? v.filter((d) => d !== i + 1) : [...v, i + 1])}>{name}</button>)}</div> }, ACTIVE,
   ]
   return (
     <>

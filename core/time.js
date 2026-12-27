@@ -6,4 +6,6 @@ export const now = () => iso(Date.now() + OFFSET)
 export const today = () => now().slice(0, 10)
 export const addMinutes = (stamp, minutes) => iso(Date.parse(stamp + 'Z') + minutes * 60e3)
 export const addDays = (date, days) => iso(Date.parse(date + 'T00:00:00Z') + days * 864e5).slice(0, 10)
+// 1 dushanba ... 7 yakshanba
+export const weekday = (date) => ((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1
 export const diffMinutes = (a, b) => Math.round((Date.parse(a + 'Z') - Date.parse(b + 'Z')) / 60e3)

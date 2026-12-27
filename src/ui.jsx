@@ -37,7 +37,7 @@ export const TrendCard = ({ icon: Icon, label, value, change, series, tone = 'bl
 )
 
 // Uch nuqtali menyu. items: [nomi, amal, xavfli]
-export function Kebab({ items, label = 'Amallar' }) {
+export function Kebab({ items, label = 'Amallar', text }) {
   const [at, setAt] = useState(null)
   const box = useRef(null)
   const list = items.filter(Boolean)
@@ -50,7 +50,7 @@ export function Kebab({ items, label = 'Amallar' }) {
   }, [at])
   if (!list.length) return null
   const open = (e) => { const r = e.currentTarget.getBoundingClientRect(); setAt(at ? null : { right: innerWidth - r.right, ...(r.bottom + 44 * list.length + 20 > innerHeight ? { bottom: innerHeight - r.top + 4 } : { top: r.bottom + 4 }) }) }
-  return <span className="kebab" ref={box} onClick={(e) => e.stopPropagation()}><button type="button" className="icon-btn small" aria-label={label} aria-expanded={!!at} onClick={open}><MoreVertical size={15} /></button>
+  return <span className="kebab" ref={box} onClick={(e) => e.stopPropagation()}><button type="button" className={text ? 'btn light' : 'icon-btn small'} aria-label={text ? undefined : label} aria-expanded={!!at} onClick={open}><MoreVertical size={15} aria-hidden />{text}</button>
     {at && <span className="menu" style={at}>{list.map(([name, run, danger]) => <button key={name} type="button" className={danger ? 'danger' : ''} onClick={() => { setAt(null); run() }}>{name}</button>)}</span>}</span>
 }
 

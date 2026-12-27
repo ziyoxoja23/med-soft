@@ -7,7 +7,7 @@ React (Vite), Node.js (Express), SQLite.
 
 | Lavozim | Nima qiladi |
 | --- | --- |
-| Reception | Bemorni ro'yxatga oladi, qabulga yozadi, hisob ochadi |
+| Reception | Bugun ishdagi doktorlar, navbat, bemor va allergiyasini kiritish, lidlar, mijozlar bazasi, hisob ochish |
 | Doktor | Navbatini ko'radi, kasallik varaqasi yozadi, ukol tayinlaydi |
 | Hamshira | Ukol eslatmalarini oladi, har bir ukolni "Qildim" yoki "Qilinmadi" deb belgilaydi |
 | Kassa | To'lov qabul qiladi, pul qaytaradi, chek chiqaradi, chiqim yozadi |

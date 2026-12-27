@@ -5,7 +5,7 @@ import { LanguageSelect } from '../ui.jsx'
 import art from '../login.jpg'
 
 const DEMO_ROLES = [
-  ['reception', 'Reception', ClipboardList], ['doktor', 'Doktor', Stethoscope], ['hamshira', 'Hamshira', Syringe],
+  ['reception', 'Qabulxona', ClipboardList], ['doktor', 'Doktor', Stethoscope], ['hamshira', 'Hamshira', Syringe],
   ['kassa', 'Kassa', Banknote], ['apteka', 'Apteka', Pill], ['laborant', 'Laboratoriya', FlaskConical], ['ceo', 'CEO', BriefcaseBusiness], ['admin', 'Admin', Code2],
 ]
 

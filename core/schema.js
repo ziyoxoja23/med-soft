@@ -4,7 +4,10 @@ export const SCHEMA = {
   users: {
     name: 'text', login: 'text', passHash: 'text', role: 'text', specialty: 'text', department: 'text',
     room: 'text', phone: 'text', price: 'int', active: 'bool', createdAt: 'text',
+    workDays: 'json', // doktorning ish kunlari: 1 dushanba ... 7 yakshanba, bo'sh bo'lsa har kuni
   },
+  // Ish jadvalidan farq qilgan kun: doktor kelmadi yoki dam olish kuni keldi.
+  attendance: { doctorId: 'int', date: 'text', here: 'bool', createdBy: 'int', createdAt: 'text' },
   sessions: { tokenHash: 'text', userId: 'int', expiresAt: 'text' },
   patients: {
     cardNo: 'text', name: 'text', birth: 'text', gender: 'text', phone: 'text', address: 'text',
@@ -77,7 +80,7 @@ export const INDEXES = [
 ]
 
 export const ROLES = {
-  admin: 'Admin (dasturchi)', ceo: 'CEO', reception: 'Reception',
+  admin: 'Admin (dasturchi)', ceo: 'CEO', reception: 'Qabulxona',
   doctor: 'Doktor', nurse: 'Hamshira', cashier: 'Kassir', pharmacist: 'Aptekachi', lab: 'Laborant',
 }
 export const ROUTES = { im: 'Mushak ichiga', iv: 'Vena ichiga', sc: 'Teri ostiga', drip: 'Tomchilab' }

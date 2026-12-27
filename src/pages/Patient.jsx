@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { BedDouble, BookOpen, CalendarCheck, CalendarPlus, Cake, Check, ChevronLeft, Droplet, FileText, FlaskConical, HeartPulse, Pencil, Phone, Printer, Receipt, Syringe, Thermometer, UserRound, VenusAndMars, Weight, X } from 'lucide-react'
+import { BookOpen, CalendarCheck, CalendarPlus, Cake, Check, ChevronLeft, Droplet, FileText, FlaskConical, HeartPulse, Pencil, Phone, Printer, Receipt, Syringe, Thermometer, UserRound, VenusAndMars, Weight, X } from 'lucide-react'
 import { ROUTES } from '../../core/schema.js'
 import { DEPARTMENTS, fieldsOf } from '../../core/specialties.js'
 import { today } from '../../core/time.js'
 import { EMBEDDED, send, useData } from '../lib/client.js'
 import { age, day, fullDay, hour, stamp } from '../lib/format.js'
-import { Avatar, Badge, Button, Card, Empty, Form, Loaded, Modal, Person, Table, Tabs, useApp, usePrint } from '../ui.jsx'
+import { Avatar, Badge, Button, Card, Empty, Form, Kebab, Loaded, Modal, Person, Table, Tabs, useApp, usePrint } from '../ui.jsx'
 import History from './History.jsx'
 import { OrderForm, ResultForm, Results } from './Lab.jsx'
 import { AdmitForm, DischargeForm } from './Wards.jsx'
 import { InvoiceRows } from './Invoices.jsx'
-import { AppointmentForm, ApptBadge, DOSE, InvoiceForm, MarkDose, PatientForm, PrescriptionForm, RecordForm, doseState } from './shared.jsx'
+import { AllergyForm, AppointmentForm, ApptBadge, DOSE, InvoiceForm, MarkDose, PatientForm, PrescriptionForm, RecordForm, doseState } from './shared.jsx'
 
 // Kurs jadvali: har bir qator kun, har bir katak bitta ukol.
 function CourseGrid({ doses, onMark }) {
@@ -90,14 +90,13 @@ export default function Patient() {
             <svg className="banner" viewBox="0 0 330 160" preserveAspectRatio="xMidYMid slice" aria-hidden><defs><linearGradient id="b1" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#2E37A4" /><stop offset="1" stopColor="#2E37A4" stopOpacity=".08" /></linearGradient><linearGradient id="b2" x1="1" y1="0" x2="0" y2="1"><stop stopColor="#00D3C7" /><stop offset="1" stopColor="#00D3C7" stopOpacity=".08" /></linearGradient></defs><path d="M0 0H110L190 105 160 130z" fill="url(#b1)" /><path d="M215 0H300L210 160H120z" fill="url(#b2)" /></svg>
             <Avatar name={p.name} size={118} square />
             <div className="who"><span className="ref">#{p.cardNo}</span><h1>{p.name}</h1>{p.address && <p>{p.address}</p>}
-              <div className="tags">{stay && <Badge outline tone="blue">Palatada: {stay.ward}, {stay.bed}-joy</Badge>}{p.allergies && <Badge outline tone="red">Allergiya: {p.allergies}</Badge>}{p.chronic && <Badge outline tone="amber">{p.chronic}</Badge>}</div>
+              <div className="tags">{stay && <Badge outline tone="blue">Palatada: {stay.ward}, {stay.bed}-joy</Badge>}{p.allergies && <Badge outline tone="red">Allergiya: {p.allergies}</Badge>}{['reception', 'doctor', 'nurse', 'admin'].includes(user.role) && <button type="button" className="link" onClick={() => setModal({ type: 'allergy' })}>{p.allergies ? "Allergiyani o'zgartirish" : "Allergiya qo'shish"}</button>}{p.chronic && <Badge outline tone="amber">{p.chronic}</Badge>}</div>
               <p className="contact"><Phone size={14} aria-hidden /> Telefon: <b>{p.phone}</b>{appointments && <><CalendarCheck size={14} aria-hidden /> Oxirgi qabul: <b>{fullDay(appointments.find((a) => a.status === 'done')?.date)}</b></>}</p></div>
             <div className="actions">
-              {['reception', 'doctor', 'admin'].includes(user.role) && <Button kind="light" icon={Pencil} onClick={() => setModal({ type: 'edit' })}>Tahrirlash</Button>}
-              {['reception', 'cashier', 'admin'].includes(user.role) && <Button kind="light" icon={Receipt} onClick={() => setModal({ type: 'invoice' })}>Hisob ochish</Button>}
+              {user.role === 'doctor' && <><Button icon={FileText} onClick={() => setModal({ type: 'record' })}>Varaqa yozish</Button><Button kind="light" icon={Syringe} onClick={() => setModal({ type: 'course' })}>Ukol tayinlash</Button><Button kind="light" icon={FlaskConical} onClick={() => setModal({ type: 'order' })}>Tahlil buyurish</Button></>}
               {['reception', 'admin'].includes(user.role) && <Button icon={CalendarPlus} onClick={() => setModal({ type: 'appointment' })}>Qabulga yozish</Button>}
-              {stay !== undefined && ['reception', 'doctor', 'admin'].includes(user.role) && (stay ? <Button kind="light" icon={BedDouble} onClick={() => setModal({ type: 'discharge' })}>Palatadan chiqarish</Button> : <Button kind="light" icon={BedDouble} onClick={() => setModal({ type: 'admit' })}>Palataga yotqizish</Button>)}
-              {user.role === 'doctor' && <><Button kind="light" icon={FlaskConical} onClick={() => setModal({ type: 'order' })}>Tahlil buyurish</Button><Button kind="light" icon={FileText} onClick={() => setModal({ type: 'record' })}>Varaqa yozish</Button><Button icon={Syringe} onClick={() => setModal({ type: 'course' })}>Ukol tayinlash</Button></>}
+              {['reception', 'cashier', 'admin'].includes(user.role) && <Button kind="light" icon={Receipt} onClick={() => setModal({ type: 'invoice' })}>Hisob ochish</Button>}
+              {['reception', 'doctor', 'admin'].includes(user.role) && <Kebab text="Yana" items={[['Tahrirlash', () => setModal({ type: 'edit' })], stay !== undefined && (stay ? ['Palatadan chiqarish', () => setModal({ type: 'discharge' })] : ['Palataga yotqizish', () => setModal({ type: 'admit' })])]} />}
             </div>
           </section>
           {user.role !== 'cashier' && <div className={records ? 'grid-about' : ''}>
@@ -134,6 +133,7 @@ export default function Patient() {
           {modal?.type === 'admit' && <AdmitForm patientId={p.id} onClose={close} />}
           {modal?.type === 'discharge' && <DischargeForm stay={{ ...stay, patient: p.name }} onClose={close} />}
           {modal?.type === 'edit' && <PatientForm patient={p} onClose={close} />}
+          {modal?.type === 'allergy' && <AllergyForm patient={p} onClose={close} />}
           {modal?.type === 'appointment' && <AppointmentForm patientId={p.id} onClose={close} />}
           {modal?.type === 'invoice' && <InvoiceForm patientId={p.id} onClose={close} />}
           {modal?.type === 'course' && <PrescriptionForm patient={p} onClose={close} />}

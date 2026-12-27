@@ -1,5 +1,5 @@
 import { flagOf } from './specialties.js'
-import { addDays, addMinutes, now, today } from './time.js'
+import { addDays, addMinutes, now, today, weekday } from './time.js'
 
 const SERVICES = [
   ['Mushak ichiga ukol', 'injection', 15000], ['Vena ichiga ukol', 'injection', 25000], ['Tomchilatib quyish', 'injection', 60000],
@@ -29,8 +29,10 @@ export const DEMO_USERS = [
   ['kassa', 'Otabek Mirzayev', 'cashier', 'Kassa', '3', 0],
   ['apteka', 'Shahnoza Aminova', 'pharmacist', 'Apteka', '4', 0],
   ['laborant', 'Bekzod Tursunov', 'lab', 'Laboratoriya', '5', 0],
+  ['doktor4', 'Kamron Yusupov', 'doctor', 'Kardiolog', '104', 160000],
+  ['doktor5', 'Lobar Hakimova', 'doctor', 'Stomatolog', '105', 100000],
 ]
-const DEPARTMENT = { doktor: 'therapy', doktor2: 'neurology', doktor3: 'pediatrics' }
+const DEPARTMENT = { doktor: 'therapy', doktor2: 'neurology', doktor3: 'pediatrics', doktor4: 'cardiology', doktor5: 'dentistry' }
 
 const EXTRA = {
   therapy: { lungs: 'Vezikulyar nafas', heart: 'Aniq, ritmik', abdomen: "Yumshoq, og'riqsiz", edema: "Yo'q" },
@@ -84,7 +86,9 @@ export function seedDemo(store, auth) {
     const start = now(), day = today()
     const hash = auth.hash('demo123')
     for (const [login, name, role, specialty, room, price] of DEMO_USERS) {
-      store.insert('users', { login, name, role, specialty, department: DEPARTMENT[login] ?? '', room, price, phone: '', passHash: hash, active: true, createdAt: start })
+      store.insert('users', { login, name, role, specialty, department: DEPARTMENT[login] ?? '', room, price, phone: '', passHash: hash, active: true, createdAt: start,
+        // Kardiologning bugun dam olish kuni: qabulxona ekranida chiqmasligi ko'rinib tursin.
+        workDays: login === 'doktor4' ? [1, 2, 3, 4, 5, 6, 7].filter((d) => d !== weekday(day)) : null })
     }
     for (const [name, category, price, panel = 'free'] of SERVICES) store.insert('services', { name, category, price, panel, active: true })
     for (const [key, value] of [['clinicName', 'Shifo Med klinikasi (demo)'], ['phone', '+998 00 000 00 00'], ['address', 'Toshkent']]) store.insert('settings', { key, value })

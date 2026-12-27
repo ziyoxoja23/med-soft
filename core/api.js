@@ -3,7 +3,7 @@
 import { APPT, KINDS, LEADS, METHODS, PAST, ROLES, ROUTES, SCHEMA, SOURCES, WARDS } from './schema.js'
 import { visitBundle } from './fhir.js'
 import { DEPARTMENTS, PANELS, fieldsOf, flagOf } from './specialties.js'
-import { addDays, addMinutes, diffMinutes, now, today } from './time.js'
+import { addDays, addMinutes, diffMinutes, now, today, weekday } from './time.js'
 
 export class ApiError extends Error {
   constructor(message, status = 400, code) {
@@ -47,13 +47,14 @@ const LIMITED = ['cashier', 'pharmacist', 'lab'] // tibbiy ma'lumotni ko'rmaydig
 const DAY = 1440
 
 export function createApi({ store, auth, info = () => ({}) }) {
-  const publicUser = (u) => u && { id: u.id, name: u.name, login: u.login, role: u.role, specialty: u.specialty, department: u.department, room: u.room, phone: u.phone, price: u.price, active: u.active }
+  const publicUser = (u) => u && { id: u.id, name: u.name, login: u.login, role: u.role, specialty: u.specialty, department: u.department, room: u.room, phone: u.phone, price: u.price, active: u.active, workDays: u.workDays }
   const need = (table, id, label) => store.get(table, id) ?? fail(`${label} topilmadi`, 404)
   const nameMap = (table) => new Map(store.all(table).map((r) => [r.id, r.name]))
   const activeUser = (id, role, label) => {
     const user = store.get('users', id)
     return user?.active && user.role === role ? user : fail(`${label} topilmadi`)
   }
+  const onDuty = (doctor, day) => store.all('attendance', { doctorId: doctor.id, date: day }).at(-1)?.here ?? (!doctor.workDays?.length || doctor.workDays.includes(weekday(day)))
   const notify = (users, type, title, body, link) => {
     for (const u of users) if (u?.active) store.insert('notifications', { userId: u.id, type, title, body, link, read: false, createdAt: now() })
   }
@@ -126,7 +127,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
     return rows.map((a) => {
       const p = store.get('patients', a.patientId)
       const invoice = a.invoiceId && store.get('invoices', a.invoiceId)
-      return { ...a, patient: p.name, cardNo: p.cardNo, phone: p.phone, doctor: users.get(a.doctorId)?.name, specialty: users.get(a.doctorId)?.specialty, fee: invoice?.total ?? null, paid: invoice ? invoice.status : null }
+      return { ...a, patient: p.name, cardNo: p.cardNo, phone: p.phone, doctor: users.get(a.doctorId)?.name, specialty: users.get(a.doctorId)?.specialty, fee: invoice?.total ?? null, paid: invoice ? invoice.status : null, doctorHere: onDuty(users.get(a.doctorId), a.date) }
     }).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
   }
   const range = (p) => {
@@ -188,6 +189,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
   }
   const createVisit = (u, patient, p, day, at) => {
     const doctor = activeUser(p.doctorId, 'doctor', 'Doktor')
+    if (!onDuty(doctor, day)) fail(`${doctor.name} bu kuni ishlamaydi. Boshqa doktor yoki kunni tanlang`)
     const invoice = doctor.price > 0
       ? addInvoice(u, patient.id, [{ name: `Qabul: ${doctor.specialty || doctor.name}`, price: doctor.price, qty: 1 }], 'appointment', doctor.id)
       : null
@@ -205,6 +207,10 @@ export function createApi({ store, auth, info = () => ({}) }) {
   const busy = (doctorId, day, at) => store.all('appointments', { doctorId, date: day }).some((a) => a.time === at && a.status !== 'cancelled')
   const sum = (rows, key = 'amount') => rows.reduce((s, r) => s + r[key], 0)
 
+  const workDays = (value) => {
+    if (!Array.isArray(value) || !value.length) fail('Kamida bitta ish kunini belgilang')
+    return [...new Set(value.map((d) => int(d, 'Ish kunlari', { min: 1, max: 7 })))].sort()
+  }
   const userFields = (actor, p, old) => {
     const role = oneOf(p.role, ROLES, 'Lavozim')
     if (actor.role !== 'admin' && (role === 'admin' || old?.role === 'admin')) fail("Admin hisobini faqat admin o'zgartira oladi", 403)
@@ -215,6 +221,7 @@ export function createApi({ store, auth, info = () => ({}) }) {
       name: str(p.name, 'Ism', { required: true, max: 120 }), login, role,
       specialty: str(p.specialty, 'Mutaxassislik', { max: 80 }), department: p.department ? oneOf(p.department, DEPARTMENTS, "Yo'nalish") : '', room: str(p.room, 'Xona', { max: 20 }),
       phone: str(p.phone, 'Telefon', { max: 30 }), price: int(p.price || 0, 'Qabul narxi'), active: p.active !== false,
+      workDays: role !== 'doctor' ? null : p.workDays === undefined ? old?.workDays ?? null : workDays(p.workDays),
     }
   }
   const password = (value) => (String(value ?? '').length >= 6 && String(value).length <= 200
@@ -255,6 +262,20 @@ export function createApi({ store, auth, info = () => ({}) }) {
           || (digits.length > 2 && x.phone.replace(/\D/g, '').includes(digits)))
         .reverse().slice(0, 200).map((x) => ({ ...patientView(u, x), ...(!LIMITED.includes(u.role) && { lastVisit: lastVisit.get(x.id) ?? null }) }))
     }],
+    // Mijozlar bazasi: aloqa va hisob-kitob, tibbiy ma'lumotsiz.
+    'clients.list': [['reception', 'ceo', 'admin'], () => {
+      const group = (table) => Map.groupBy(store.all(table), (r) => r.patientId)
+      const visits = group('appointments'), invoices = group('invoices'), payments = group('payments'), users = nameMap('users')
+      return store.all('patients').reverse().map((x) => {
+        const own = visits.get(x.id) ?? [], done = own.filter((a) => a.status === 'done').sort((a, b) => b.date.localeCompare(a.date))
+        const next = own.filter((a) => a.status === 'waiting' && a.date >= today()).map((a) => a.date).sort()[0]
+        return {
+          id: x.id, name: x.name, cardNo: x.cardNo, phone: x.phone, address: x.address, birth: x.birth, createdAt: x.createdAt,
+          visits: done.length, lastVisit: done[0]?.date ?? null, doctor: done[0] ? users.get(done[0].doctorId) : null, nextVisit: next ?? null,
+          spent: sum(payments.get(x.id) ?? []), debt: (invoices.get(x.id) ?? []).filter((i) => ['unpaid', 'partial'].includes(i.status)).reduce((s, i) => s + i.total - i.paid, 0),
+        }
+      })
+    }],
     'patients.get': [ALL, (u, p) => {
       const patient = need('patients', p.id, 'Bemor')
       const out = { patient: patientView(u, patient) }
@@ -282,6 +303,31 @@ export function createApi({ store, auth, info = () => ({}) }) {
     'patients.update': [['reception', 'doctor', 'admin'], (u, p) => {
       need('patients', p.id, 'Bemor')
       return store.update('patients', p.id, patientFields(p))
+    }, true],
+
+    // Allergiyani hamshira ham yozadi: ukol paytida aniqlanishi mumkin.
+    'patients.allergies': [['reception', 'doctor', 'nurse', 'admin'], (u, p) => {
+      const patient = need('patients', p.id, 'Bemor')
+      return store.update('patients', patient.id, { allergies: str(p.allergies, 'Allergiya') })
+    }, true],
+
+    // ---- Doktorlarning ish kuni ----
+    'doctors.day': [['reception', 'admin', 'ceo'], (u, p) => {
+      const day = date(p.date, 'Sana')
+      const visits = store.all('appointments', { date: day })
+      return store.all('users', { role: 'doctor', active: true }).map((d) => {
+        const own = visits.filter((a) => a.doctorId === d.id)
+        return {
+          id: d.id, name: d.name, specialty: d.specialty, department: d.department, room: d.room, price: d.price, here: onDuty(d, day),
+          waiting: own.filter((a) => a.status === 'waiting').length, busy: own.some((a) => a.status === 'in_progress'),
+        }
+      })
+    }],
+    'attendance.set': [['reception', 'admin'], (u, p) => {
+      const doctor = activeUser(p.doctorId, 'doctor', 'Doktor'), day = date(p.date, 'Sana')
+      if (day < today()) fail("O'tgan kunni o'zgartirib bo'lmaydi")
+      store.remove('attendance', { doctorId: doctor.id, date: day })
+      return store.insert('attendance', { doctorId: doctor.id, date: day, here: p.here === true, createdBy: u.id, createdAt: now() })
     }, true],
 
     // ---- Navbat va qabul ----
@@ -540,11 +586,11 @@ export function createApi({ store, auth, info = () => ({}) }) {
     }, true],
 
     // ---- Lidlar: klinikaga qiziqqan, hali bemor bo'lmagan odamlar ----
-    'leads.list': [['admin', 'ceo'], () => {
+    'leads.list': [['reception', 'admin', 'ceo'], () => {
       const users = nameMap('users')
       return store.all('leads').reverse().map((l) => ({ ...l, author: users.get(l.createdBy) ?? null }))
     }],
-    'leads.save': [['admin', 'ceo'], (u, p) => {
+    'leads.save': [['reception', 'admin', 'ceo'], (u, p) => {
       const fields = {
         name: str(p.name, 'Ism', { required: true, max: 120 }), phone: str(p.phone, 'Telefon', { required: true, max: 30 }), source: oneOf(p.source, SOURCES, 'Manba'),
         interest: str(p.interest, 'Nima qiziqtiradi', { max: 300 }), note: str(p.note, 'Izoh', { max: 2000 }), nextAt: p.nextAt ? date(p.nextAt, 'Keyingi aloqa') : '', updatedAt: now(),
@@ -555,16 +601,16 @@ export function createApi({ store, auth, info = () => ({}) }) {
       if (same) fail(`Bu telefon bilan ochiq lid bor: ${same.name}`)
       return store.insert('leads', { ...fields, status: 'new', createdBy: u.id, createdAt: now() })
     }, true],
-    'leads.move': [['admin', 'ceo'], (u, p) => {
+    'leads.move': [['reception', 'admin', 'ceo'], (u, p) => {
       const lead = need('leads', p.id, 'Lid')
       const status = oneOf(p.status, LEADS, 'Holat'), note = str(p.note, 'Sabab', { required: status === 'lost', max: 500 })
       if (lead.patientId && !['booked', 'came'].includes(status)) fail('Bu lid bemorga aylantirilgan')
       return store.update('leads', lead.id, { status, updatedAt: now(), ...(note && { note: [lead.note, note].filter(Boolean).join('\n') }) })
     }, true],
-    'leads.convert': [['admin'], (u, p) => {
+    'leads.convert': [['reception', 'admin'], (u, p) => {
       const lead = need('leads', p.id, 'Lid')
       if (lead.patientId) fail('Bu lid bemorga aylantirilgan')
-      const patient = createPatient(u, { name: lead.name, phone: lead.phone, gender: p.gender, birth: p.birth })
+      const patient = createPatient(u, { name: lead.name, phone: lead.phone, gender: p.gender, birth: p.birth, allergies: p.allergies })
       const day = date(p.date, 'Sana'), at = time(p.time, 'Vaqt')
       if (day < today()) fail("O'tgan kunga yozib bo'lmaydi")
       if (busy(Number(p.doctorId), day, at)) fail('Doktor bu vaqtda band. Boshqa vaqt tanlang')

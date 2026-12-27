@@ -4,8 +4,9 @@ import { CalendarClock, LayoutGrid, List, PhoneCall, Plus, Search, Target, UserP
 import { LEADS, SOURCES } from '../../core/schema.js'
 import { addDays, today } from '../../core/time.js'
 import { send, useData } from '../lib/client.js'
-import { fullDay, money, num } from '../lib/format.js'
+import { fullDay, num } from '../lib/format.js'
 import { Badge, Button, Card, Empty, Form, Kebab, Loaded, Modal, PageHead, Stat, Table, useApp, usePages } from '../ui.jsx'
+import { allergyField, doctorField, needDoctor } from './shared.jsx'
 
 const TONE = { new: 'blue', contacted: 'amber', booked: 'purple', came: 'green', lost: 'gray' }
 const open = (l) => ['new', 'contacted'].includes(l.status)
@@ -20,13 +21,10 @@ function LeadForm({ lead, onClose }) {
 const LostForm = ({ lead, onClose }) => <Modal title="Lid yo'qotildi" onClose={onClose}><Form fields={[{ name: 'note', label: 'Sababi', required: true, span: 'full', placeholder: 'Narxi qimmat, boshqa klinikaga borgan' }]} onCancel={onClose} onSubmit={async (v) => { await send('leads.move', { id: lead.id, status: 'lost', ...v }); onClose() }} /></Modal>
 
 function ConvertForm({ lead, onClose }) {
-  const doctors = useData('staff.list', { role: 'doctor' })
-  if (!doctors.data) return null
   return <Modal title="Bemorga aylantirish va qabulga yozish" onClose={onClose}><p className="question"><b>{lead.name}</b>, {lead.phone}</p><Form submit="Qabulga yozish" onCancel={onClose} fields={[
     { name: 'gender', label: 'Jinsi', type: 'select', required: true, options: [['', 'Tanlang'], ['male', 'Erkak'], ['female', 'Ayol']] }, { name: 'birth', label: "Tug'ilgan sana", type: 'date', max: today() },
-    { name: 'doctorId', label: 'Doktor', type: 'select', required: true, span: 'full', options: [['', 'Tanlang'], ...doctors.data.map((d) => [d.id, `${d.name}, ${d.specialty}${d.price ? ` (${money(d.price)})` : ''}`])] },
-    { name: 'date', label: 'Sana', type: 'date', required: true, min: today(), value: addDays(today(), 1) }, { name: 'time', label: 'Vaqt', type: 'time', required: true, value: '10:00' }]}
-    onSubmit={async (v) => { await send('leads.convert', { ...v, id: lead.id }); onClose() }} /></Modal>
+    { name: 'date', label: 'Sana', type: 'date', required: true, min: today(), value: addDays(today(), 1) }, { name: 'time', label: 'Vaqt', type: 'time', required: true, value: '10:00' }, doctorField(), allergyField()]}
+    onSubmit={async (v) => { needDoctor(v); await send('leads.convert', { ...v, id: lead.id }); onClose() }} /></Modal>
 }
 
 function Rows({ rows, menu, reset }) {
@@ -44,7 +42,7 @@ export default function Leads() {
   const [error, setError] = useState('')
   const go = useNavigate()
   const move = async (l, status) => { setError(''); try { await send('leads.move', { id: l.id, status }) } catch (e) { setError(e.message) } }
-  const convert = (l) => user.role === 'admin' && !l.patientId && l.status !== 'lost'
+  const convert = (l) => ['reception', 'admin'].includes(user.role) && !l.patientId && l.status !== 'lost'
   const menu = (l) => <Kebab items={[['Tahrirlash', () => setModal({ type: 'edit', lead: l })], convert(l) && ['Bemorga aylantirish', () => setModal({ type: 'convert', lead: l })], l.patientId && ['Bemor kartasi', () => go(`/patients/${l.patientId}`)],
     ...Object.entries(LEADS).filter(([s]) => s !== l.status && s !== 'lost' && (!l.patientId || ['booked', 'came'].includes(s))).map(([s, label]) => [`Holat: ${label}`, () => move(l, s)]), l.status !== 'lost' && !l.patientId && ["Yo'qotildi", () => setModal({ type: 'lost', lead: l }), true]]} />
   const close = () => setModal(null)

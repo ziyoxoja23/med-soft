@@ -18,6 +18,7 @@ import Doctors from './pages/Doctors.jsx'
 import Wards from './pages/Wards.jsx'
 import Lab from './pages/Lab.jsx'
 import Leads from './pages/Leads.jsx'
+import Clients from './pages/Clients.jsx'
 import Dmed from './pages/Dmed.jsx'
 import Pharmacy from './pages/Pharmacy.jsx'
 import Cash from './pages/Cash.jsx'
@@ -31,12 +32,13 @@ const PAGES = [
   ['/injections', Injections, ['nurse', 'doctor', 'admin']],
   ['/invoices', Invoices, ['cashier', 'reception', 'ceo', 'admin']],
   ['/invoices/:id', Invoice, ['cashier', 'reception', 'ceo', 'admin']],
-  ['/doctors', Doctors, ['reception', 'ceo', 'admin']],
+  ['/doctors', Doctors, ['ceo', 'admin']],
   ['/cash', Cash, ['cashier', 'ceo', 'admin']],
   ['/wards', Wards, ['reception', 'doctor', 'nurse', 'ceo', 'admin']],
   ['/pharmacy', Pharmacy, ['pharmacist', 'doctor', 'nurse', 'ceo', 'admin']],
   ['/lab', Lab, ['lab', 'doctor', 'nurse', 'admin']],
-  ['/leads', Leads, ['ceo', 'admin']],
+  ['/clients', Clients, ['reception', 'ceo', 'admin']],
+  ['/leads', Leads, ['reception', 'ceo', 'admin']],
   ['/dmed', Dmed, ['admin']],
   ['/settings/:tab?', Settings, ['ceo', 'admin']],
   ['/system', System, ['admin']],

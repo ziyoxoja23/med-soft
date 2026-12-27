@@ -5,7 +5,7 @@ import { APPT } from '../../core/schema.js'
 import { addDays, today } from '../../core/time.js'
 import { send, useData } from '../lib/client.js'
 import { fullDay, money } from '../lib/format.js'
-import { Button, Card, Empty, Kebab, Loaded, PageHead, Person, Table, useApp, useConfirm, usePages } from '../ui.jsx'
+import { Badge, Button, Card, Empty, Kebab, Loaded, PageHead, Person, Table, useApp, useConfirm, usePages } from '../ui.jsx'
 import { ApptBadge, AppointmentForm, PaidBadge, WalkInForm } from './shared.jsx'
 
 export const DayPicker = ({ value, onChange }) => (
@@ -36,7 +36,7 @@ function Rows({ rows, reset, compact }) {
   if (!rows.length) return <Card><Empty>Qabul topilmadi</Empty></Card>
   return (
     <>{act.node}<Card><Table head={[compact ? 'Vaqt' : 'Sana va vaqt', 'Bemor', ...(doctor ? [] : ['Doktor']), ...(compact ? [] : ['Sabab']), "To'lov", 'Holat', '']}>{shown.map((a) => (
-      <tr key={a.id}><td className="nowrap">{compact ? <b>{a.time}</b> : `${fullDay(a.date)} - ${a.time}`}</td><td><Link to={`/patients/${a.patientId}`}><Person name={a.patient} sub={a.phone} /></Link></td>{!doctor && <td><Person name={a.doctor} sub={a.specialty} /></td>}
+      <tr key={a.id}><td className="nowrap">{compact ? <b>{a.time}</b> : `${fullDay(a.date)} - ${a.time}`}</td><td><Link to={`/patients/${a.patientId}`}><Person name={a.patient} sub={a.phone} /></Link></td>{!doctor && <td><Person name={a.doctor} sub={a.specialty} />{!a.doctorHere && act.active(a) && <Badge tone="red">Doktor ishda emas</Badge>}</td>}
         {!compact && <td>{a.reason || '-'}</td>}<td><PaidBadge status={a.paid} />{doctor && a.fee > 0 && <small className="muted block">{money(a.fee)}</small>}</td><td><ApptBadge status={a.status} /></td>
         <td className="right"><div className="actions">{doctor && act.active(a) && <Button small icon={Play} onClick={() => act.start(a)}>{a.status === 'waiting' ? 'Boshlash' : 'Davom etish'}</Button>}<Kebab items={act.menu(a)} /></div></td></tr>))}</Table></Card>{pager}</>
   )
@@ -44,7 +44,13 @@ function Rows({ rows, reset, compact }) {
 
 export function Queue({ date, q = '', status = '', compact }) {
   const list = useData('appointments.list', { date })
-  return <Loaded state={list} empty="Bu kunga qabul yozilmagan">{(rows) => <Rows rows={rows.filter((a) => (!status || a.status === status) && (!q || `${a.patient} ${a.phone} ${a.doctor}`.toLowerCase().includes(q.toLowerCase())))} reset={date + q + status} compact={compact} />}</Loaded>
+  return <Loaded state={list} empty="Bu kunga qabul yozilmagan">{(rows) => <Rows rows={rows.filter((a) => (!status || a.status === status || (status === 'open' && ['waiting', 'in_progress'].includes(a.status))) && (!q || `${a.patient} ${a.phone} ${a.doctor}`.toLowerCase().includes(q.toLowerCase())))} reset={date + q + status} compact={compact} />}</Loaded>
+}
+
+// Bosh sahifadagi navbat: avval faqat kutayotganlar, qolgani bitta bosishda.
+export function TodayQueue() {
+  const [status, setStatus] = useState('open')
+  return <><div className="queue-head"><h2 className="section">Bugungi navbat</h2><div className="chips">{[['open', 'Kutayotganlar'], ['done', 'Yakunlangan'], ['', 'Hammasi']].map(([k, label]) => <button key={k} type="button" aria-pressed={status === k} onClick={() => setStatus(k)}>{label}</button>)}</div></div><Queue date={today()} status={status} compact /></>
 }
 
 export default function Appointments() {

@@ -46,7 +46,7 @@ export default function Injections() {
   return (
     <>
       <PageHead title={nurse ? 'Mening ukollarim' : 'Ukollar jadvali'} sub={`${fullDay(date)}, soat ${hour(now())}`}>{nurse && <AllowAlerts />}<DayPicker value={date} onChange={setDate} /></PageHead>
-      {list.data && <Counts rows={list.data.filter((d) => scope === 'all' || !d.nurseId || d.nurseId === user.id)} />}
+      {!nurse && list.data && <Counts rows={list.data.filter((d) => scope === 'all' || !d.nurseId || d.nurseId === user.id)} />}
       <div className="toolbar">
         {nurse && <Tabs value={scope} onChange={setScope} options={[['mine', 'Menga biriktirilgan'], ['all', 'Barcha ukollar']]} />}
         <Tabs value={view} onChange={setView} options={[['list', "Navbat bo'yicha"], ['table', "Bemorlar bo'yicha"]]} />

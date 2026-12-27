@@ -10,6 +10,13 @@ const KEY = 'med-soft-alarm-2'
 let sound = buzzes ? 'vibrate' : 'both'
 try { const saved = localStorage.getItem(KEY); if (Object.hasOwn(SOUNDS, saved ?? '')) sound = saved } catch { /* odatdagisi qoladi */ }
 export const getSound = () => sound
+// Balandligi: past, o'rtacha, baland.
+export const LEVELS = { low: 'Past', mid: "O'rtacha", high: 'Baland' }
+const GAIN = { low: 0.35, mid: 1, high: 2.2 }
+let level = 'mid'
+try { const saved = localStorage.getItem('med-soft-volume'); if (Object.hasOwn(LEVELS, saved ?? '')) level = saved } catch { /* odatdagisi qoladi */ }
+export const getLevel = () => level
+export function setLevel(next) { level = next; native?.setVolume?.(next); try { localStorage.setItem('med-soft-volume', next) } catch { /* faqat shu safar */ } }
 export function setSound(next) { sound = next; native?.setSound(next); try { localStorage.setItem(KEY, next) } catch { /* faqat shu safar */ } }
 
 let context
@@ -30,7 +37,7 @@ function ring() {
   for (let i = 0; i < 6; i++) {
     const at = start + (i % 3) * 0.22 + (i > 2 ? 1.3 : 0), osc = context.createOscillator(), gain = context.createGain()
     osc.type = 'sine'; osc.frequency.value = [659.3, 784, 987.8][i % 3]
-    gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(0.22, at + 0.03); gain.gain.exponentialRampToValueAtTime(0.001, at + 0.75)
+    gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(0.22 * GAIN[level], at + 0.03); gain.gain.exponentialRampToValueAtTime(0.001, at + 0.75)
     osc.connect(gain).connect(context.destination); osc.start(at); osc.stop(at + 0.8); all.push(osc)
   }
   return () => { for (const o of all) try { o.stop() } catch { /* tugagan */ } }
@@ -62,7 +69,7 @@ function speak(names, done) {
   const { voice, text } = phrase(names, synth.getVoices())
   const say = new SpeechSynthesisUtterance(text)
   if (voice) { say.voice = voice; say.lang = voice.lang }
-  say.rate = 0.9; say.volume = 1
+  say.rate = 0.9; say.volume = level === 'low' ? 0.4 : 1
   say.onend = say.onerror = done
   synth.cancel(); synth.speak(say)
 }
@@ -84,10 +91,12 @@ async function load(people) {
   return all.every(Boolean) ? all : null
 }
 function play(buffers, done) {
+  const volume = context.createGain()
+  volume.gain.value = Math.min(1.5, GAIN[level]); volume.connect(context.destination)
   let at = context.currentTime + 0.05, last
   const all = buffers.map((buffer) => {
     const source = context.createBufferSource()
-    source.buffer = buffer; source.connect(context.destination); source.start(at)
+    source.buffer = buffer; source.connect(volume); source.start(at)
     at += buffer.duration + 0.15
     return (last = source)
   })

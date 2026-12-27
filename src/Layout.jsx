@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, ArrowLeft, BedDouble, Banknote, Bell, CalendarClock, CalendarDays, CircleUserRound, ClipboardList, Contact, Database, DoorOpen, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, Warehouse, X } from 'lucide-react'
+import { Activity, ArrowLeft, BedDouble, Banknote, Bell, BellRing, CalendarClock, CalendarDays, Check, CircleUserRound, ClipboardList, Contact, Database, DoorOpen, FlaskConical, HeartPulse, History, LayoutDashboard, Menu, Pill, Plug, Receipt, Search, Settings, Stethoscope, Syringe, Target, UserCog, UserRound, Wallet, Warehouse, X } from 'lucide-react'
 import { ROLES } from '../core/schema.js'
 import { DEMO, live, query, send, useData, useLive } from './lib/client.js'
 import { stamp } from './lib/format.js'
 import { NativeSync, native } from './lib/native.js'
 import { t } from './lib/i18n.js'
 import { Alarm } from './Alarm.jsx'
-import { Avatar, Form, LanguageSelect, Modal, useApp, useBarTitle } from './ui.jsx'
+import { onMarked } from './lib/mark.js'
+import { Avatar, Form, LanguageSelect, Modal, useApp, useBarTitle, usePhone } from './ui.jsx'
 
 export const NAV = [
   ['Asosiy menyu', [
@@ -15,18 +16,18 @@ export const NAV = [
   ]],
   ['Klinika', [
     ['/doctors', Stethoscope, 'Doktorlar', ['ceo', 'admin']],
-    ['/patients', UserRound, 'Bemorlar', ['reception', 'doctor', 'nurse', 'cashier', 'ceo', 'admin']],
-    ['/appointments', CalendarDays, 'Qabullar', ['reception', 'doctor', 'ceo', 'admin']],
+    ['/patients', UserRound, 'Bemorlar', ['reception', 'doctor', 'nurse', 'cashier', 'manager', 'ceo', 'admin']],
+    ['/appointments', CalendarDays, 'Qabullar', ['reception', 'doctor', 'manager', 'ceo', 'admin']],
     ['/injections', Syringe, 'Ukollar', ['doctor', 'admin']],
     ['/tasks', ClipboardList, "Ishlar ro'yxati", ['doctor', 'nurse', 'ceo', 'admin']],
     ['/lab', FlaskConical, 'Laboratoriya', ['doctor', 'nurse', 'admin']],
-    ['/wards', BedDouble, 'Palatalar', ['reception', 'doctor', 'nurse', 'ceo', 'admin']],
+    ['/wards', BedDouble, 'Palatalar', ['reception', 'doctor', 'nurse', 'manager', 'ceo', 'admin']],
     ['/pharmacy', Pill, 'Apteka', ['doctor', 'nurse', 'ceo', 'admin']],
     ['/store', Warehouse, 'Ombor', ['pharmacist', 'ceo', 'admin']],
   ]],
   ['Marketing', [
-    ['/clients', Contact, 'Mijozlar bazasi', ['reception', 'ceo', 'admin']],
-    ['/leads', Target, 'Lidlar', ['reception', 'ceo', 'admin']],
+    ['/clients', Contact, 'Mijozlar bazasi', ['reception', 'manager', 'ceo', 'admin']],
+    ['/leads', Target, 'Lidlar', ['reception', 'manager', 'ceo', 'admin']],
   ]],
   ['Moliya', [
     ['/invoices', Receipt, 'Hisoblar', ['cashier', 'reception', 'ceo', 'admin']],
@@ -47,9 +48,11 @@ export const NAV = [
 ]
 
 // Telefonda pastda turadigan bo'limlar. Qolganlari Profil sahifasida.
+export const MOBILE = ['nurse', 'doctor'] // mobil ilova shular uchun
 export const TABS = {
-  nurse: [['/', Syringe, 'Ukollar'], ['/tasks', ClipboardList, 'Ishlar'], ['/patients', UserRound, 'Bemorlar'], ['/wards', BedDouble, 'Palatalar']],
-  doctor: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/tasks', ClipboardList, 'Ishlar'], ['/injections', Syringe, 'Ukollar']],
+  nurse: [['/', BellRing, 'Eslatma'], ['/patients', UserRound, 'Bemorlar']],
+  doctor: [['/', BellRing, 'Eslatma'], ['/patients', UserRound, 'Bemorlar']],
+  manager: [['/', ClipboardList, 'Ishlar'], ['/patients', UserRound, 'Bemorlar'], ['/leads', Target, 'Lidlar']],
   reception: [['/', LayoutDashboard, 'Bugun'], ['/patients', UserRound, 'Bemorlar'], ['/appointments', CalendarDays, 'Qabullar'], ['/leads', Target, 'Lidlar']],
   cashier: [['/', Banknote, 'Kassa'], ['/invoices', Receipt, 'Hisoblar'], ['/patients', UserRound, 'Bemorlar']],
   pharmacist: [['/', Pill, 'Apteka'], ['/store', Warehouse, 'Ombor']],
@@ -83,7 +86,7 @@ function Notifications() {
   const [toasts, setToasts] = useState([])
   const last = useRef(null)
   const box = useRef(null)
-  const go = useNavigate()
+  const go = useNavigate(), phone = usePhone()
 
   useEffect(() => {
     if (!data) return
@@ -93,10 +96,12 @@ function Notifications() {
     last.current = top
     if (!fresh.length) return
     const loud = user.role === 'nurse' // hamshirada ukol eslatmasini Alarm chiqaradi
-    setToasts((t) => [...fresh.filter((f) => !t.some((x) => x.id === f.id)), ...t].slice(0, 4))
-    // Hamshirada vaqti kelganda baribir jiringlaydi, oldindan ogohlantirish ekranni to'sib turmaydi.
-    const soon = fresh.filter((n) => loud && n.type === 'injection').map((n) => n.id)
-    if (soon.length) setTimeout(() => setToasts((t) => t.filter((x) => !soon.includes(x.id))), 10e3)
+    // Telefonda yaqin ukol bosh ekranning o'zida turadi, ustidan xabar chiqmaydi.
+    const shown = fresh.filter((n) => !(loud && phone && n.type === 'injection'))
+    setToasts((t) => [...shown.filter((f) => !t.some((x) => x.id === f.id)), ...t].slice(0, phone ? 1 : 4))
+    // Telefonda xabar ekranni to'sib turmaydi: o'zi yopiladi va qo'ng'iroqchada qoladi.
+    const soon = fresh.filter((n) => phone || (loud && n.type === 'injection')).map((n) => n.id)
+    if (soon.length) setTimeout(() => setToasts((t) => t.filter((x) => !soon.includes(x.id))), phone ? 5e3 : 10e3)
     if (!loud && fresh.some((n) => ['injection', 'warning'].includes(n.type))) beep()
     if (document.hidden && globalThis.Notification?.permission === 'granted') {
       for (const n of fresh) try { new Notification(t(n.title), { body: t(n.body), tag: `med-${n.id}` }) } catch { /* mobil brauzer */ }
@@ -130,6 +135,15 @@ function Notifications() {
       ))}</div>
     </div>
   )
+}
+
+// "Qildim"dan keyin: nima belgilangani va qaytarish tugmasi.
+function Undo() {
+  const [last, setLast] = useState(null)
+  useEffect(() => { onMarked(setLast); return () => onMarked(() => {}) }, [])
+  useEffect(() => { if (!last) return; const wait = setTimeout(() => setLast(null), last.undo ? 8000 : 4000); return () => clearTimeout(wait) }, [last])
+  if (!last) return null
+  return <div className={`undo${last.bad ? ' bad' : ''}`} role="status">{!last.bad && <Check size={20} aria-hidden />}<span>{last.text}</span>{last.undo && <button type="button" onClick={() => { setLast(null); last.undo() }}>Qaytarish</button>}</div>
 }
 
 export function useLogout() {
@@ -191,18 +205,19 @@ export default function Layout() {
           <button type="button" className="icon-btn burger" onClick={() => setMenu(true)} aria-label="Menyu"><Menu size={18} /></button>
           {root ? <span className="bar-brand"><img src="./favicon.svg" alt="" width="24" height="24" /></span> : <button type="button" className="bar-back" aria-label="Orqaga" onClick={() => (history.state?.idx === 0 ? go('/') : go(-1))}><ArrowLeft size={22} /></button>}
           <span className="bar-title" aria-hidden>{title}</span>
-          {allowed('/patients') && pathname !== '/patients' && <Link to="/patients" className="bar-search" aria-label="Bemorni qidirish"><Search size={21} /></Link>}
+          {allowed('/patients') && !tabs.some(([to]) => to === '/patients') && <Link to="/patients" className="bar-search" aria-label="Bemorni qidirish"><Search size={21} /></Link>}
           {allowed('/patients') ? <form className="search" onSubmit={(e) => { e.preventDefault(); go(`/patients?q=${encodeURIComponent(q)}`) }}><Search size={15} aria-hidden /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Bemorni qidirish" aria-label="Bemorni qidirish" /></form> : <span className="push" />}
           <LanguageSelect />
           <Notifications />
           <div className="me" ref={me}><button type="button" onClick={() => setProfile(!profile)} aria-expanded={profile} aria-label={`${user.name}, profil`}><Avatar name={user.name} size={32} /><i className={online ? '' : 'off'} /></button>
             {profile && <div className="menu"><p><b>{user.name}</b><small>{ROLES[user.role]}</small></p>{!DEMO && <button type="button" onClick={() => { setProfile(false); setPasswords(true) }}>Parolni almashtirish</button>}{DEMO && <button type="button" onClick={logout}>Boshqa lavozimga o'tish</button>}<button type="button" className="danger" onClick={logout}>Chiqish</button></div>}</div>
         </header>
-        {DEMO && <p className="demo-bar">Sinov rejimi: ma'lumotlar faqat shu brauzerda turadi. Haqiqiy bemor ma'lumotini kiritmang. <button type="button" className="link" onClick={logout}>Boshqa lavozimga o'tish</button></p>}
+        {DEMO && <p className="demo-bar"><b>Sinov rejimi</b> <span>Ma'lumotlar faqat shu brauzerda turadi. Haqiqiy bemor ma'lumotini kiritmang.</span> <button type="button" className="link" onClick={logout}>Boshqa lavozimga o'tish</button></p>}
         {lost && <p className="offline" role="status">Jonli aloqa uzildi, qayta ulanmoqda. Ma'lumotlar sekinroq yangilanadi</p>}
         {native ? <NativeSync /> : user.role === 'nurse' && <Alarm />}
         <main><Outlet /></main>
-        <nav className="tabbar" aria-label="Asosiy bo'limlar">{tabs.map(([to, Icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon size={21} aria-hidden /><span>{label}</span></NavLink>)}<NavLink to="/profile"><CircleUserRound size={21} aria-hidden /><span>Profil</span></NavLink></nav>
+        <Undo />
+        <nav className="tabbar" aria-label="Asosiy bo'limlar">{tabs.map(([to, Icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon size={21} aria-hidden /><span>{label}</span></NavLink>)}<NavLink to="/profile">{MOBILE.includes(user.role) ? <><Settings size={21} aria-hidden /><span>Sozlamalar</span></> : <><CircleUserRound size={21} aria-hidden /><span>Profil</span></>}</NavLink></nav>
         <footer>{new Date().getFullYear()} © <b>Med Soft</b>, barcha huquqlar himoyalangan</footer>
       </div>
       {passwords && <PasswordModal onClose={() => setPasswords(false)} />}

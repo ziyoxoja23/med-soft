@@ -170,10 +170,38 @@ public final class AlarmTest {
         String all = String.join("|", texts);
         assertTrue(all, all.contains("Anvar Qodirov") && all.contains("1-palata, 2-joy") && all.contains("Allergiya: Penitsillin"));
         assertEquals("Eshitdim, boraman", heard.getText().toString());
+        assertTrue(all, all.contains("Qildim"));
         heard.performClick();
         assertFalse(AlarmService.active());
         assertTrue(screen.isFinishing());
         assertEquals(MainActivity.class.getName(), shadowOf(app).getNextStartedActivity().getComponent().getClassName());
+    }
+
+    /** Eslatmadagi "Qildim": jiringlash to'xtaydi, ilova shu ukol bilan ochiladi. */
+    @Test public void bir_bosishda_belgilaydi() throws Exception {
+        Sync.accept(app, plan(dose(7, now() - 1000, "Anvar Qodirov")), false);
+        fire();
+        AlarmActivity screen = Robolectric.buildActivity(AlarmActivity.class).setup().get();
+        first(screen.getWindow().getDecorView()).performClick();
+        assertTrue(screen.isFinishing());
+        android.content.Intent opened = shadowOf(app).getNextStartedActivity();
+        assertEquals(7, opened.getLongExtra(MainActivity.DONE, 0));
+        Robolectric.buildActivity(MainActivity.class, opened).create();
+        assertFalse(AlarmService.active());
+        assertEquals(0, opened.getLongExtra(MainActivity.DONE, 0));
+        assertTrue(nextRing() > now());
+    }
+
+    @Test public void balandlik_saqlanadi() throws Exception {
+        Store.setVolume(app, "low");
+        Sync.accept(app, plan(dose(1, now() + 60_000, "A B")), false);
+        assertEquals("low", Store.volume(app));
+    }
+
+    private static Button first(View view) {
+        if (view instanceof Button) return (Button) view;
+        if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) { Button b = first(((ViewGroup) view).getChildAt(i)); if (b != null) return b; }
+        return null;
     }
 
     private static Button collect(View view, List<String> texts) {

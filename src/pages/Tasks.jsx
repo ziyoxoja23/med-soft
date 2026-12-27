@@ -8,17 +8,17 @@ import { Badge, Button, Card, Empty, Form, Loaded, Modal, PageHead, PatientPicke
 
 const isLate = (x) => x.date + (x.time || '99') < today() + now().slice(11, 16)
 
-function TaskForm({ onClose }) {
+export function TaskForm({ onClose }) {
   const { user } = useApp()
   const staff = useData('staff.list')
   if (!staff.data) return null
   const nurses = staff.data.filter((s) => s.role === 'nurse'), doctors = staff.data.filter((s) => s.role === 'doctor' && user.role !== 'doctor')
-  const who = [user.role === 'doctor' && [user.id, "O'zim"], ['nurses', 'Barcha hamshiralar'], ...[...nurses, ...doctors].map((s) => [s.id, s.specialty ? `${s.name}, ${s.specialty}` : s.name])].filter(Boolean)
+  const who = [['nurses', 'Barcha hamshiralar'], ...[...nurses, ...doctors].map((s) => [s.id, s.specialty ? `${s.name}, ${s.specialty}` : s.name]), user.role === 'doctor' && [user.id, "O'zim"]].filter(Boolean)
   const fields = [
     { name: 'title', label: 'Nima qilish kerak?', required: true, span: 'full', type: 'textarea', rows: 2, placeholder: "Masalan: bosimini o'lchash" },
     user.role !== 'nurse' && { name: 'userId', label: 'Kim qiladi?', type: 'select', span: 'full', value: who[0][0], options: who },
     { name: 'patientId', label: 'Bemor', type: 'custom', span: 'full', render: (v, set, all, id) => <PatientPicker id={id} value={v} onChange={set} />, hint: "Ish bemorga tegishli bo'lmasa, bo'sh qoldiring" },
-    { name: 'date', label: 'Kuni', type: 'date', min: today(), required: true, value: today() }, { name: 'time', label: 'Soati', type: 'time' },
+    { name: 'date', label: 'Kuni', type: 'date', min: today(), required: true, value: today() }, { name: 'time', label: 'Soati', type: 'time', hint: 'Shu vaqtda eslatiladi' },
   ].filter(Boolean)
   return <Modal title="Yangi ish" onClose={onClose}><Form fields={fields} submit="Qo'shish" onCancel={onClose} onSubmit={async (v) => { await send('tasks.add', v); onClose() }} /></Modal>
 }
@@ -34,7 +34,7 @@ export function TaskNote() {
 
 export default function Tasks() {
   const { user } = useApp()
-  const boss = ['ceo', 'admin'].includes(user.role)
+  const boss = ['manager', 'ceo', 'admin'].includes(user.role)
   const state = useData('tasks.list', {}, 30e3)
   const [tab, setTab] = useState('open'), [adding, setAdding] = useState(false), [error, setError] = useState('')
   const act = async (name, params) => { setError(''); try { await send(name, params) } catch (e) { setError(e.message) } }

@@ -20,6 +20,9 @@ export const Person = ({ name, sub }) => <span className="person"><Avatar name={
 // Telefonda sahifa nomi yuqori to'q qatorda turadi, uni Layout chizadi.
 let barTitle = ''
 const barWatch = new Set()
+const small = matchMedia('(max-width: 640px)')
+// Telefonda doktor va hamshira ishi bitta eslatma ekranida turadi.
+export const usePhone = () => useSyncExternalStore((run) => { small.addEventListener('change', run); return () => small.removeEventListener('change', run) }, () => small.matches)
 export const useBarTitle = () => useSyncExternalStore((run) => { barWatch.add(run); return () => barWatch.delete(run) }, () => barTitle)
 export function useTitle(title) { useLayoutEffect(() => { barTitle = title; barWatch.forEach((run) => run()) }, [title]) }
 export function PageHead({ title, sub, count, children }) {

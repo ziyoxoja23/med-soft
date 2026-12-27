@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlarmClock, BedDouble, BellRing, Check, Volume2 } from 'lucide-react'
 import { ROUTES } from '../core/schema.js'
-import { SOUNDS, getSound, setSound, startAlarm, unlock } from './lib/alarm.js'
+import { LEVELS, SOUNDS, getLevel, getSound, setLevel, setSound, startAlarm, unlock } from './lib/alarm.js'
 import { useData } from './lib/client.js'
 import { native, useAlertsReady } from './lib/native.js'
 import { hour } from './lib/format.js'
 import { Badge, Button, useApp } from './ui.jsx'
-import { MarkDose } from './pages/shared.jsx'
+import { markDone } from './lib/mark.js'
 
 const AGAIN = 5 * 60e3 // "Eshitdim" bosilgach ukol belgilanmasa, shuncha vaqtdan keyin yana jiringlaydi
 const KEY = 'med-soft-heard'
@@ -34,7 +34,6 @@ function AlarmWindow({ doses, silent, onHeard, onDone }) {
 export function Alarm() {
   const { data } = useAlarm()
   const [heard, setHeard] = useState(read)
-  const [mark, setMark] = useState(null)
   const [silent, setSilent] = useState(false)
   const [, tick] = useState(0)
   const doses = (data?.doses ?? []).filter((d) => !(heard[d.id] > Date.now()))
@@ -49,7 +48,7 @@ export function Alarm() {
     events.forEach((e) => addEventListener(e, check))
     return () => events.forEach((e) => removeEventListener(e, check))
   }, [])
-  useEffect(() => { if (ringing && !mark) return startAlarm(JSON.parse(ringing)) }, [ringing, mark])
+  useEffect(() => { if (ringing) return startAlarm(JSON.parse(ringing)) }, [ringing])
   // Ekran o'chib qolsa brauzer ovozni ham to'xtatadi, shuning uchun smenada ekran yoniq turadi.
   const rings = data?.rings
   useEffect(() => {
@@ -64,8 +63,7 @@ export function Alarm() {
   return (
     <>
       {silent && <button type="button" className="sound-off"><Volume2 size={17} aria-hidden /> Eslatma ovozi o'chiq. Yoqish uchun shu yerni bosing</button>}
-      {ringing && !mark && <AlarmWindow doses={doses} silent={silent} onHeard={() => hush(doses)} onDone={(d) => { hush([d]); setMark(d) }} />}
-      {mark && <MarkDose dose={mark} status="done" onClose={() => setMark(null)} />}
+      {ringing && <AlarmWindow doses={doses} silent={silent} onHeard={() => hush(doses)} onDone={(d) => { hush([d]); markDone(d) }} />}
     </>
   )
 }
@@ -87,5 +85,30 @@ export function ShiftBar() {
       <Button small kind="light" icon={Volume2} onClick={() => { if (native) return native.test(user.name); stop.run(); stop.run = startAlarm([{ name: user.name }], { once: true }) }}>Sinab ko'rish</Button></div></details>
       {!ready && <Button small icon={BellRing} onClick={() => native.allowAlerts()}>Eslatmaga ruxsat berish</Button>}
     </div>
+  )
+}
+
+// Ilovadagi "Sozlamalar" bo'limi: bosilgan ovoz darhol eshitiladi.
+export function AlarmSettings() {
+  const { user } = useApp()
+  const { data } = useAlarm()
+  const [kind, setKind] = useState(getSound), [level, pick] = useState(getLevel), [playing, setPlaying] = useState(false)
+  const ready = useAlertsReady(), stop = useRef(() => {}), timer = useRef(0)
+  const off = () => { stop.current(); stop.current = () => {}; clearTimeout(timer.current); setPlaying(false) }
+  useEffect(() => off, [])
+  const test = () => {
+    off()
+    if (native) return native.test(user.name)
+    stop.current = startAlarm([{ name: user.name }], { once: true }); setPlaying(true); timer.current = setTimeout(off, 9000)
+  }
+  return (
+    <section className="card tune" aria-labelledby="tune">
+      <h2 id="tune">Eslatma ovozi</h2>
+      {data && <p className="muted">{!data.rings ? "Sizga ukol eslatmasi kelmaydi. Smenani CEO qo'yadi" : data.duty ? 'Hamma bemorlarning ukol vaqtida jiringlaydi' : "Smenada hech kim yo'q, shuning uchun eslatma hammaga boradi"}</p>}
+      {!ready && <Button icon={BellRing} onClick={() => native.allowAlerts()}>Eslatmaga ruxsat berish</Button>}
+      <div className="picks" role="radiogroup" aria-label="Eslatma ovozi">{Object.entries(SOUNDS).map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setSound(k); setKind(k); test() }}><i aria-hidden />{label}</button>)}</div>
+      {kind !== 'quiet' && <><h3>Balandligi</h3><div className="levels" role="radiogroup" aria-label="Balandligi">{Object.entries(LEVELS).map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={level === k} onClick={() => { setLevel(k); pick(k); test() }}>{label}</button>)}</div></>}
+      <Button kind="light" icon={Volume2} onClick={playing ? off : test}>{playing ? "To'xtatish" : "Sinab ko'rish"}</Button>
+    </section>
   )
 }

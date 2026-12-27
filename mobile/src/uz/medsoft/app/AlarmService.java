@@ -37,6 +37,8 @@ public final class AlarmService extends Service {
     static void ring(Context c) { c.startForegroundService(new Intent(c, AlarmService.class)); }
     static void test(Context c, String name) { c.startForegroundService(new Intent(c, AlarmService.class).setAction(TEST).putExtra("name", name)); }
     static void heard() { if (current != null) current.hush(AGAIN); }
+    /** Ovoz to'xtaydi, oyna qoladi: hamshira ekran qulfini ochyapti. */
+    static void silence() { if (current != null && current.ringer != null) current.ringer.stop(); }
     static void quit() { if (current != null) current.finish(); }
     /** Ukol belgilansa yoki bekor bo'lsa, jiringlash o'sha zahoti to'xtaydi. */
     static void planChanged() { new Handler(Looper.getMainLooper()).post(() -> { if (current != null && current.ringer != null && !current.doses.isEmpty()) current.refresh(); }); }
@@ -98,6 +100,7 @@ public final class AlarmService extends Service {
         if (alarm) {
             PendingIntent screen = PendingIntent.getActivity(this, 1, screen(), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             PendingIntent heard = PendingIntent.getService(this, 2, new Intent(this, AlarmService.class).setAction(HEARD), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            if (doses.size() == 1) note.addAction(new Notification.Action.Builder(null, Store.localized(this).getString(R.string.alarm_done), PendingIntent.getActivity(this, 3, MainActivity.done(this, doses.get(0).id), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
             note.setFullScreenIntent(screen, true).setContentIntent(screen)
                 .addAction(new Notification.Action.Builder(null, Store.localized(this).getString(R.string.alarm_heard), heard).build());
         }

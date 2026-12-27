@@ -28,15 +28,19 @@ final class Store {
     static synchronized void save(Context c, JSONObject next) {
         JSONObject old = plan(c);
         try {
-            for (String key : new String[] {"sound", "lang"}) if (!next.has(key) && old.has(key)) next.put(key, old.get(key));
+            for (String key : new String[] {"sound", "volume", "lang"}) if (!next.has(key) && old.has(key)) next.put(key, old.get(key));
             next.remove("notices");
         } catch (JSONException impossible) { throw new IllegalStateException(impossible); }
         prefs(c).edit().putString("plan", next.toString()).commit();
     }
 
     static String sound(Context c) { return plan(c).optString("sound", "vibrate"); }
-    static synchronized void setSound(Context c, String sound) {
-        try { prefs(c).edit().putString("plan", plan(c).put("sound", sound).toString()).commit(); } catch (JSONException impossible) { throw new IllegalStateException(impossible); }
+    /** low, mid yoki high. */
+    static String volume(Context c) { return plan(c).optString("volume", "mid"); }
+    static void setSound(Context c, String sound) { set(c, "sound", sound); }
+    static void setVolume(Context c, String volume) { set(c, "volume", volume); }
+    private static synchronized void set(Context c, String key, String value) {
+        try { prefs(c).edit().putString("plan", plan(c).put(key, value).toString()).commit(); } catch (JSONException impossible) { throw new IllegalStateException(impossible); }
     }
 
     static synchronized void hear(Context c, List<Dose> doses, long until) {

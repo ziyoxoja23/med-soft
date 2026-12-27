@@ -4,8 +4,9 @@ import { CalendarCheck, LayoutGrid, List, MapPin, Plus, Search } from 'lucide-re
 import { today } from '../../core/time.js'
 import { useData } from '../lib/client.js'
 import { age, fullDay } from '../lib/format.js'
-import { Avatar, Badge, Button, Card, Kebab, Loaded, PageHead, Person, Table, useApp, usePages } from '../ui.jsx'
+import { Avatar, Badge, Button, Card, Kebab, Loaded, PageHead, Person, Table, useApp, usePhone, usePages } from '../ui.jsx'
 import { AppointmentForm, PatientForm } from './shared.jsx'
+import { MyShift } from './Shifts.jsx'
 
 const bio = (p) => [p.birth && `${age(p.birth, today())} yosh`, p.gender === 'male' ? 'Erkak' : 'Ayol'].filter(Boolean).join(', ')
 
@@ -18,7 +19,7 @@ function Rows({ rows, brief, menu }) {
 }
 
 export default function Patients() {
-  const { user } = useApp()
+  const { user } = useApp(), phone = usePhone()
   const [params, setParams] = useSearchParams()
   const [modal, setModal] = useState(null)
   const [limit, setLimit] = useState(15)
@@ -36,6 +37,7 @@ export default function Patients() {
         {!brief && <div className="switch"><button type="button" aria-pressed={view === 'list'} aria-label="Ro'yxat" onClick={() => setView('list')}><List size={15} /></button><button type="button" aria-pressed={view === 'grid'} aria-label="Kartochkalar" onClick={() => setView('grid')}><LayoutGrid size={15} /></button></div>}
         {canEdit && <Button icon={Plus} onClick={() => setModal({ patient: null })}>Yangi bemor</Button>}
       </PageHead>
+      {phone && !q && ['doctor', 'nurse'].includes(user.role) && <MyShift />}
       <Loaded state={list} empty={q ? 'Bunday bemor topilmadi' : "Hali bemor qo'shilmagan"}>{(rows) => (view === 'list' ? <Rows rows={rows} brief={brief} menu={menu} /> : <>
         <div className="grid-3">{rows.slice(0, limit).map((p) => (
           <article key={p.id} className="card patient"><header><Avatar name={p.name} size={48} /><div><Link to={`/patients/${p.id}`}>{p.name}</Link><p>{bio(p)}</p></div>{menu(p)}</header>

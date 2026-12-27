@@ -2,6 +2,7 @@
 <resources>
     <string name="alarm_title">Injection time</string>
     <string name="alarm_heard">Got it, on my way</string>
+    <string name="alarm_done">Done</string>
     <string name="alarm_again">If the injection is not marked, it rings again in 5 minutes</string>
     <string name="alarm_checking">Checking the injection schedule</string>
     <string name="alarm_test">Sound test</string>

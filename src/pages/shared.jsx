@@ -5,7 +5,7 @@ import { send, useData } from '../lib/client.js'
 import { hour, money, num } from '../lib/format.js'
 import { CalendarRange, ChevronDown } from 'lucide-react'
 import { DEPARTMENTS, SPECIALTIES, fieldsOf } from '../../core/specialties.js'
-import { Badge, Form, Modal, PatientPicker, useApp } from '../ui.jsx'
+import { Badge, Button, Form, Modal, PatientPicker, useApp } from '../ui.jsx'
 
 const APPT_TONE = { waiting: 'amber', in_progress: 'blue', done: 'green', cancelled: 'red' }
 export const ApptBadge = ({ status }) => <Badge outline tone={APPT_TONE[status]}>{APPT[status]}</Badge>
@@ -213,13 +213,15 @@ export function PaymentForm({ invoice, refund, onClose, onPaid }) {
 }
 
 export function MarkDose({ dose, status, onClose }) {
+  const [error, setError] = useState('')
   const early = status === 'done' && dose.dueAt > addMinutes(now(), 60)
   return (
     <Modal title={status === 'done' ? 'Ukol qilindi, deb belgilash' : 'Ukol qilinmadi'} onClose={onClose}>
       <dl className="summary"><div><dt>Bemor</dt><dd>{dose.patient} ({dose.cardNo})</dd></div><div><dt>Dori</dt><dd>{dose.drug}, {dose.dose}</dd></div><div><dt>Usuli</dt><dd>{ROUTES[dose.route]}</dd></div><div><dt>Vaqti</dt><dd>{hour(dose.dueAt)}</dd></div></dl>
       {dose.allergies && <p className="allergy">Allergiya: {dose.allergies}</p>}
+      {status !== 'done' && <div className="reasons">{["Bemor joyida yo'q", 'Bemor rad etdi', "Dori yo'q"].map((note) => <Button key={note} kind="light" onClick={() => send('injections.mark', { id: dose.id, status, note }).then(onClose, (e) => setError(e.message))}>{note}</Button>)}{error && <p className="form-error" role="alert">{error}</p>}</div>}
       {early && <p className="allergy">Bu ukolning vaqtiga hali bir soatdan ko'p bor.</p>}
-      <Form fields={[{ name: 'note', label: status === 'done' ? 'Izoh' : 'Nima uchun qilinmadi', required: status !== 'done', span: 'full' }]} submit={status === 'done' ? 'Ha, qilindi' : 'Saqlash'} onCancel={onClose}
+      <Form fields={[{ name: 'note', label: status === 'done' ? 'Izoh' : 'Boshqa sabab', required: status !== 'done', span: 'full' }]} submit={status === 'done' ? 'Ha, qilindi' : 'Saqlash'} onCancel={onClose}
         onSubmit={async (v) => { await send('injections.mark', { ...v, id: dose.id, status }); onClose() }} />
     </Modal>
   )

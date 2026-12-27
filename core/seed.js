@@ -87,6 +87,9 @@ const STOCK = [
   ['Natriy xlorid 0,9% 200 ml', 120, 8000, 700, 'Namuna Med', 40], ['Shprits 5 ml', 1000, 900, 900, 'Namuna Med', 300], ['Tomizgich tizimi', 25, 3500, 800, 'Namuna Med', 30], ['Bint steril', 200, 3000, 0, 'Namuna Med', 50], ["Qo'lqop, juft", 300, 1700, 0, 'Namuna Med', 100],
 ]
 // Oldin ochilgan sinov bazasiga ham omborchi va ombor qoldig'i shu bilan qo'shiladi.
+export function seedDemoManager(store, auth) {
+  store.insert('users', { login: 'menejer', name: 'Nodira Rahimova', role: 'manager', specialty: 'Menejer', department: '', room: '', price: 0, phone: '', passHash: auth.hash('demo123'), active: true, createdAt: now(), workDays: null })
+}
 export function seedDemoStore(store, auth) {
   store.transaction(() => {
     const day = today(), keeper = store.insert('users', { login: 'ombor', name: 'Dilshod Xoliqov', role: 'storekeeper', specialty: 'Ombor', department: '', room: '', price: 0, phone: '', passHash: auth.hash('demo123'), active: true, createdAt: now(), workDays: null })
@@ -178,6 +181,7 @@ export function seedDemo(store, auth) {
       store.insert('stockMoves', { productId: product.id, type: 'in', qty: qty + (product.id === 1 ? 4 : 0), left: qty + (product.id === 1 ? 4 : 0), note: 'Birinchi kirim', createdBy: 10, createdAt: `${addDays(day, -6)}T09:00:00` })
     })
     seedDemoStore(store, auth)
+    seedDemoManager(store, auth)
     const sold = bill(2, [{ name: 'Seftriakson 1 g', price: 12000, qty: 4 }], 'pharmacy', null, start, true, 'card')
     store.insert('stockMoves', { productId: 1, type: 'sale', qty: -4, left: 84, patientId: 2, invoiceId: sold.id, note: '', createdBy: 10, createdAt: start })
 

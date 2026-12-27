@@ -50,7 +50,7 @@ export const SCHEMA = {
   // Qilinadigan ishlar. userId bo'sh bo'lsa, ish barcha hamshiralarga berilgan.
   tasks: {
     title: 'text', userId: 'int', patientId: 'int', date: 'text', time: 'text', status: 'text',
-    createdBy: 'int', createdAt: 'text', doneBy: 'int', doneAt: 'text',
+    createdBy: 'int', createdAt: 'text', doneBy: 'int', doneAt: 'text', reminded: 'bool',
   },
   // Smenada qaysi bemorga kim qaraydi: bir kun va bir bemorga bitta yozuv.
   shiftPatients: { date: 'text', patientId: 'int', nurseId: 'int', doctorId: 'int', createdBy: 'int', createdAt: 'text' },
@@ -96,7 +96,7 @@ export const INDEXES = [
 ]
 
 export const ROLES = {
-  admin: 'Admin (dasturchi)', ceo: 'CEO', reception: 'Qabulxona',
+  admin: 'Admin (dasturchi)', ceo: 'CEO', manager: 'Menejer', reception: 'Qabulxona',
   doctor: 'Doktor', nurse: 'Hamshira', cashier: 'Kassir', pharmacist: 'Aptekachi', storekeeper: 'Omborchi', lab: 'Laborant',
 }
 export const ROUTES = { im: 'Mushak ichiga', iv: 'Vena ichiga', sc: 'Teri ostiga', drip: 'Tomchilab' }

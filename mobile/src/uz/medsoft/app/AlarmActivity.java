@@ -73,6 +73,17 @@ public final class AlarmActivity extends Activity {
                 wrap.topMargin = dp(8);
                 row.addView(allergy, wrap);
             }
+            Button done = new Button(this);
+            done.setText(text.getString(R.string.alarm_done));
+            done.setAllCaps(false);
+            done.setTextSize(18);
+            done.setTypeface(Typeface.DEFAULT_BOLD);
+            done.setTextColor(getColor(R.color.primary));
+            done.setBackgroundResource(R.drawable.button_light);
+            done.setOnClickListener(v -> done(d));
+            LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54));
+            wide.topMargin = dp(14);
+            row.addView(done, wide);
             LinearLayout.LayoutParams card = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             card.bottomMargin = dp(12);
             list.addView(row, card);
@@ -94,6 +105,18 @@ public final class AlarmActivity extends Activity {
         again.setPadding(0, dp(12), 0, 0);
         page.addView(again);
         setContentView(page);
+    }
+
+    /** Ukolni ilova belgilaydi. Telefon qulflangan bo'lsa, avval qulf ochiladi: begona odam belgilay olmaydi. */
+    private void done(Dose d) {
+        KeyguardManager lock = getSystemService(KeyguardManager.class);
+        if (!lock.isKeyguardLocked()) { startActivity(MainActivity.done(this, d.id)); finish(); return; }
+        AlarmService.silence();
+        lock.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+            @Override public void onDismissSucceeded() { startActivity(MainActivity.done(AlarmActivity.this, d.id)); finish(); }
+            @Override public void onDismissCancelled() { AlarmService.heard(); }
+            @Override public void onDismissError() { AlarmService.heard(); }
+        });
     }
 
     /** Ovoz to'xtaydi va ukolni belgilash uchun ilova ochiladi. */

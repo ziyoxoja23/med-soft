@@ -61,12 +61,14 @@ final class Ringer {
     private boolean chimes() { return sound().equals("both") || sound().equals("ring"); }
     private boolean speaks() { return !sound().equals("ring") && !sound().equals("quiet"); }
 
-    /** Telefondagi budilnik balandligi o'zgarmaydi. Faqat juda past bo'lsa, ism eshitilishi uchun yarmigacha ko'tariladi. */
+    /** "O'rtacha" tanlansa, telefondagi budilnik balandligi o'zgarmaydi, faqat juda past bo'lsa yarmigacha ko'tariladi. Jiringlash tugagach avvalgi balandlik qaytadi. */
     private void loud() {
         try {
-            int now = audio.getStreamVolume(AudioManager.STREAM_ALARM), half = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) / 2;
-            if (sound().equals("quiet") || now >= half) return;
-            audio.setStreamVolume(AudioManager.STREAM_ALARM, half, 0);
+            int now = audio.getStreamVolume(AudioManager.STREAM_ALARM), max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+            String level = Store.volume(context);
+            int want = level.equals("high") ? max : level.equals("low") ? Math.max(1, max / 4) : Math.max(now, max / 2);
+            if (sound().equals("quiet") || now == want) return;
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, want, 0);
             volumeBefore = now;
         } catch (SecurityException silentMode) { volumeBefore = -1; }
     }

@@ -7,6 +7,7 @@ import android.app.AlertDialog;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -39,7 +40,7 @@ import org.json.JSONObject;
 
 /** Saytni ochadigan oyna. Server tanlanmagan bo'lsa yoki sinov rejimida ilova ichidagi nusxa ochiladi. */
 public final class MainActivity extends Activity {
-    static final String HOME = "home";
+    static final String HOME = "home", DONE = "done";
     // Google shu manzilni ilova ichidagi fayllar uchun ajratgan, u internetga chiqmaydi.
     private static final String INSIDE = "appassets.androidplatform.net", LOCAL = "https://" + INSIDE + "/";
     private static final int OLDEST_WEBVIEW = 117;
@@ -49,7 +50,19 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> picking;
     private Uri photo;
 
+    private long marked; // eslatmada "Qildim" bosilgan ukol, sahifa uni bir marta oladi
+
     static boolean visible() { return front != null; }
+    /** Ilovani ochib, shu ukolni belgilaydi. */
+    static Intent done(Context c, long dose) { return new Intent(c, MainActivity.class).putExtra(HOME, true).putExtra(DONE, dose).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
+
+    private void takeDone(Intent intent) {
+        long dose = intent.getLongExtra(DONE, 0);
+        if (dose == 0) return;
+        intent.removeExtra(DONE);
+        synchronized (this) { marked = dose; }
+        AlarmService.heard();
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle state) {
@@ -69,7 +82,7 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new Pages());
         setContentView(web);
         checkWebView();
-        if (state == null) Files.clear(this);
+        if (state == null) { Files.clear(this); takeDone(getIntent()); }
         if (state == null || web.restoreState(state) == null) load();
     }
 
@@ -195,6 +208,8 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void setSound(String sound) { Store.setSound(MainActivity.this, sound); }
+        @JavascriptInterface public void setVolume(String volume) { Store.setVolume(MainActivity.this, volume); }
+        @JavascriptInterface public String takeDone() { synchronized (MainActivity.this) { long dose = marked; marked = 0; return String.valueOf(dose); } }
         @JavascriptInterface public void test(String name) { runOnUiThread(() -> AlarmService.test(getApplicationContext(), name)); }
         @JavascriptInterface public boolean alertsReady() { return getSystemService(NotificationManager.class).areNotificationsEnabled() && fullScreen(); }
         @JavascriptInterface public void allowAlerts() { runOnUiThread(MainActivity.this::askAlerts); }
@@ -256,7 +271,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (intent.getBooleanExtra(HOME, false)) web.evaluateJavascript("location.hash = '#/'", null);
+        takeDone(intent);
+        if (intent.getBooleanExtra(HOME, false)) web.evaluateJavascript("location.hash = '#/'; dispatchEvent(new Event('med-done'))", null);
     }
 
     @Override protected void onStart() { super.onStart(); front = this; }

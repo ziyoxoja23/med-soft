@@ -2,6 +2,7 @@
 <resources>
     <string name="alarm_title">Время укола</string>
     <string name="alarm_heard">Слышу, иду</string>
+    <string name="alarm_done">Сделано</string>
     <string name="alarm_again">Если укол не отметить, через 5 минут зазвонит снова</string>
     <string name="alarm_checking">Проверяем график уколов</string>
     <string name="alarm_test">Проверка звука</string>

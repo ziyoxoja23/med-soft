@@ -14,6 +14,7 @@ React (Vite), Node.js (Express), SQLite.
 | Apteka | Dori va mahsulotlarni ombordan oladi, bemorga beradi va hisobiga yozadi |
 | Omborchi | Kirim (yetkazib beruvchi, narx, muddat), aptekaga va bo'limlarga chiqim, hisobdan chiqarish, sanab to'g'rilash. Muddati eng yaqin partiya birinchi ketadi |
 | CEO | Doktor va hamshiralar smenasini qo'yadi, smenaga bemorlarni biriktiradi. Kirim, chiqim, foyda, doktor va hamshiralar natijasi, xodimlar, narxlar |
+| Menejer | Hamshira va doktorlarga vazifa yozadi, bajarilishini kuzatadi, lidlar va mijozlar bilan ishlaydi. Pul va kasallik ma'lumotini ko'rmaydi |
 | Admin | Yuqoridagilarni ko'rish, tizim holati, baza jadvallari, amallar tarixi, zaxira nusxa |
 
 Kasallik varaqalarini faqat doktor, hamshira va admin ko'radi.
@@ -23,6 +24,9 @@ Kasallik varaqalarini faqat doktor, hamshira va admin ko'radi.
 Doktor ukol tayinlaganda tizim har bir ukol uchun alohida yozuv yaratadi. Hamshiraga tayinlangan zahoti va ukol vaqtidan
 10 daqiqa oldin ovozli eslatma boradi. 30 daqiqa kechiksa, hamshira va doktorga qayta xabar ketadi.
 Eslatmalar sayt ochiq turganda ko'rinadi.
+
+Telefonda hamshira va doktorning bosh ekrani bitta: "Eslatma" (`src/pages/Today.jsx`). Eng yaqin ish katta kartada turadi va bir bosishda
+belgilanadi, adashilsa 10 daqiqa ichida qaytariladi. Ovoz turi va balandligi "Sozlamalar" bo'limida. Vazifaga soat yozilsa, o'sha vaqtda eslatiladi.
 
 Ismni ElevenLabs ovozi o'qiydi (`server/voice.js`). U yerga faqat bemorning ism familiyasi yuboriladi, tashxis, dori va telefon yuborilmaydi.
 Har bir ism bir marta tayyorlanadi va baza yonidagi `voice/` papkada saqlanadi. Xizmat ishlamasa, qurilmaning o'z ovozi o'qiydi.

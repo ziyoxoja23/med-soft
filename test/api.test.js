@@ -61,6 +61,9 @@ for (const [label, make] of Object.entries(stores)) {
     assert.ok(doctor('notifications.list').items.some((n) => n.title === 'Ukol kechikmoqda' && n.body.includes('Feruza')))
 
     nurse('injections.mark', { id: doses[0].id, status: 'done' })
+    nurse('injections.unmark', { id: doses[0].id })
+    assert.throws(() => nurse('injections.unmark', { id: doses[0].id }), { status: 409 })
+    nurse('injections.mark', { id: doses[0].id, status: 'done' })
     assert.throws(() => nurse('injections.mark', { id: doses[0].id, status: 'done' }), { status: 409 })
     assert.throws(() => nurse('injections.mark', { id: doses[5].id, status: 'done' }), /oldindan/)
     assert.throws(() => nurse('injections.mark', { id: doses[1].id, status: 'skipped' }), /Sabab/)
@@ -227,6 +230,7 @@ for (const [label, make] of Object.entries(stores)) {
     const { store, as } = setup()
     const reception = as('reception'), nurse = as('hamshira'), ceo = as('ceo'), day = today()
     for (const id of [7, 8]) ceo('attendance.set', { userId: id, date: day, here: id === 7 })
+    store.insert('attendance', { userId: 8, date: addDays(day, -1), here: false, createdBy: 8, createdAt: now() }) // tunda kechagi smena ham hisobga olinadi
     const body = { name: "Ko'cha Odami", phone: '+998 1', gender: 'male', allergies: 'Penitsillin', drug: 'Ketorolak', dose: '30 mg', route: 'im', days: 3, times: ['00:00'], serviceId: 1, prescriber: 'Dr. Aliyev' }
     const course = reception('injections.walkIn', body)
     const own = (call) => call('injections.alarm').doses.filter((d) => d.prescriptionId === course.id)
@@ -247,6 +251,20 @@ for (const [label, make] of Object.entries(stores)) {
     reception('prescriptions.cancel', { id: course.id, reason: 'Kelmaydi' })
     assert.equal(store.get('invoices', course.invoiceId).items[0].qty, 1)
     assert.throws(() => as('kassa')('injections.walkIn', body), { status: 403 })
+  })
+
+  test(`${label}: menejer vazifa yozadi, vaqtida eslatiladi`, () => {
+    const { api, as } = setup()
+    const boss = as('menejer'), nurse = as('hamshira'), titles = () => nurse('notifications.list').items.map((n) => n.title)
+    const task = boss('tasks.add', { title: 'Haroratini o\'lchash', userId: 7, patientId: 1, date: today(), time: now().slice(11, 16) })
+    assert.equal(titles().includes('Ish vaqti keldi'), false)
+    api.tick(); api.tick()
+    assert.equal(titles().filter((t) => t === 'Ish vaqti keldi').length, 1)
+    nurse('tasks.mark', { id: task.id, done: true })
+    assert.ok(boss('tasks.list').some((x) => x.id === task.id && x.doneByName))
+    for (const login of ['admin', 'ceo', 'doktor']) assert.ok(as(login)('tasks.add', { title: 'x', userId: 'nurses', date: today() }).id)
+    for (const [name, params] of [['stats.summary', {}], ['users.list', {}], ['invoices.list', {}], ['injections.list', { date: today() }], ['shifts.week', { from: today() }]]) assert.throws(() => boss(name, params), { status: 403 }, name)
+    assert.equal(boss('patients.get', { id: 1 }).records, undefined)
   })
 
   test(`${label}: qilinadigan ishlar`, () => {

@@ -6,17 +6,18 @@ import { addDays, today } from '../../core/time.js'
 import { Bars, Donut } from '../charts.jsx'
 import { useData } from '../lib/client.js'
 import { currency, day, fullDay, hour, money, monthName, num, short, stamp } from '../lib/format.js'
-import { Avatar, Badge, Button, Card, Empty, Kebab, Loaded, PageHead, Person, Stat, Table, Tabs, TrendCard, useApp } from '../ui.jsx'
+import { Avatar, Badge, Button, Card, Empty, Kebab, Loaded, PageHead, Person, Stat, Table, Tabs, TrendCard, useApp, usePhone } from '../ui.jsx'
 import { TodayQueue, useVisitActions } from './Appointments.jsx'
 import { TodayDoctors } from './Doctors.jsx'
 import { MyShift } from './Shifts.jsx'
-import { TaskNote } from './Tasks.jsx'
+import Tasks, { TaskNote } from './Tasks.jsx'
 import WalkIns from './WalkIns.jsx'
 import Injections from './Injections.jsx'
 import { InvoiceTable } from './Invoices.jsx'
 import Lab from './Lab.jsx'
 import Pharmacy from './Pharmacy.jsx'
 import Store from './Store.jsx'
+import { DoctorToday, NurseToday } from './Today.jsx'
 import { AppointmentForm, ApptBadge, DOSE, DateRange, InjectionWalkInForm, InvoiceForm, WalkInForm, doseState } from './shared.jsx'
 
 const CARDS = {
@@ -148,7 +149,9 @@ function Cashier() {
 }
 
 export default function Dashboard() {
-  const { user } = useApp()
-  const Page = { reception: Reception, doctor: Doctor, nurse: Injections, cashier: Cashier, pharmacist: Pharmacy, storekeeper: Store, lab: Lab, ceo: Management, admin: Management }[user.role]
+  const { user } = useApp(), phone = usePhone()
+  if (phone && user.role === 'nurse') return <NurseToday />
+  if (phone && user.role === 'doctor') return <DoctorToday />
+  const Page = { manager: Tasks, reception: Reception, doctor: Doctor, nurse: Injections, cashier: Cashier, pharmacist: Pharmacy, storekeeper: Store, lab: Lab, ceo: Management, admin: Management }[user.role]
   return <Page />
 }

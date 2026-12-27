@@ -3,6 +3,7 @@
     <string name="app_name" translatable="false">Med Soft</string>
     <string name="alarm_title">Ukol vaqti keldi</string>
     <string name="alarm_heard">Eshitdim, boraman</string>
+    <string name="alarm_done">Qildim</string>
     <string name="alarm_again">Ukol belgilanmasa, 5 daqiqadan keyin yana jiringlaydi</string>
     <string name="alarm_checking">Ukol jadvali tekshirilmoqda</string>
     <string name="alarm_test">Ovoz sinovi</string>

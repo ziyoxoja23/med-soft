@@ -5,7 +5,7 @@ if (-not $env:CI) { throw 'Faqat sinov kompyuterida' }
 $Exe = (Resolve-Path $Exe).Path; $base = "$env:ProgramData\MedSoft"; $app = "$env:ProgramFiles\MedSoft"; $said = "$env:TEMP\natija.txt"
 function Check($name, $ok) { if (-not $ok) { Write-Host "::error::XATO: $name"; if (Test-Path "$base\jurnal.txt") { Get-Content "$base\jurnal.txt" -Tail 20 }; exit 1 }; Write-Host "OK $name"; $script:done += "$name; " }
 function Install { $p = Start-Process $Exe -ArgumentList "/S /NATIJA=$said" -PassThru; Check "o'rnatuvchi tugadi" ($p.WaitForExit(240000)); Check "o'rnatuvchi kodi 0 ($($p.ExitCode))" ($p.ExitCode -eq 0); Get-Content $said }
-function Login($url, $password) { try { $r = Invoke-WebRequest "$url/api/login" -Method Post -ContentType 'application/json' -Body (@{ login = 'admin'; password = $password } | ConvertTo-Json) -UseBasicParsing -SessionVariable s; $script:web = $s; $r.StatusCode } catch { [int]$_.Exception.Response.StatusCode } }
+function Login($url, $password) { try { $r = Invoke-WebRequest "$url/api/login" -Method Post -ContentType 'application/json' -Body (@{ login = 'admin'; password = $password } | ConvertTo-Json) -UseBasicParsing -SessionVariable s; $script:web = $s; $r.StatusCode } catch { Write-Host "login: $($_.Exception.Message)"; [int]$_.Exception.Response.StatusCode } }
 function Health($url) { try { (Invoke-RestMethod "$url/api/health" -TimeoutSec 3).ok } catch { $false } }
 function Node { Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$app\node.exe" } }
 
@@ -13,7 +13,8 @@ $site, $here, $password = Install
 Write-Host "sayt $site, shu kompyuter $here"
 Check 'tarmoq manzilida ochiladi' ((Invoke-WebRequest $site -UseBasicParsing).Content -match 'Med Soft')
 Check 'ilova sahifasi' ((Invoke-WebRequest "$site/ilova" -UseBasicParsing).Content -match 'webapp')
-Check 'parol bilan kirish' ((Login $site $password) -eq 200)
+$code = Login $site $password
+Check "parol bilan kirish (kod $code, parol uzunligi $("$password".Length))" ($code -eq 200)
 Check 'demo parol ishlamaydi' ((Login $site 'demo123') -eq 401)
 Check 'parol ochiq holda qolmagan' (-not (Select-String -Path "$base\sozlama.env" -Pattern 'ADMIN_PASSWORD'))
 Check 'LOCAL SERVICE nomidan ishlaydi' ((Get-CimInstance Win32_Process -Filter "ProcessId=$(@(Node)[0].Id)" | Invoke-CimMethod -MethodName GetOwner).User -eq 'LOCAL SERVICE')

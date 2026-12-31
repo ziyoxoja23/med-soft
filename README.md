@@ -58,14 +58,27 @@ Ishlab chiqishda ikki terminal: `DEMO=1 npm run dev:server` va `npm run dev`.
 
 O'zgaruvchilarni `.env` fayliga yozish mumkin, u gitga tushmaydi.
 
-### Haqiqiy klinikaga o'rnatish
+### Klinikaning o'z kompyuteriga o'rnatish (Windows)
+
+64 bitli Windows 10 yoki yangirog'i kerak. `MedSoft-Ornatish.exe` ikki marta bosiladi, oxirgi oynada havola, login va parol chiqadi. Boshqa kompyuter va telefonlar shu havolaga klinika tarmog'idan brauzer orqali kiradi.
+
+- **Joyi:** dastur `C:\Program Files\MedSoft`, bemorlar bazasi, hujjatlar va kunlik zaxira `C:\ProgramData\MedSoft`. Dastur kompyuter yonganda o'zi ishga tushadi ("Med Soft" vazifasi).
+- **Yangilash:** yangi `MedSoft-Ornatish.exe` ni ustiga o'rnatish, baza va parollar qoladi.
+- **Boshlash menyusi:** "Admin parolini tiklash" va "Zaxirani fleshkaga ko'chirish". Kompyuter buzilsa ham baza qolishi uchun zaxirani haftada kamida bir marta boshqa diskka oling.
+- **Tiklash:** "Med Soft" vazifasini to'xtating (Disable, End), `zaxira\med-soft-SANA.db` ni `data\med-soft.db` o'rniga, `zaxira\files` ni `data\files` ga ko'chiring, `data\med-soft.db-wal` va `-shm` ni olib qo'ying, vazifani yoqing.
+- **Sozlamalar:** `C:\ProgramData\MedSoft\sozlama.env` (pastdagi jadval), xatolar `jurnal.txt` da.
+- HTTPS yo'q, shuning uchun iPhone'ga o'rnatish va ilova yopiq turgandagi eslatma ishlamaydi. Android ilova shu manzilga ulanadi va yopiq turganda ham eslatadi. Tarmoqdan begonalar foydalanmasin: mehmonlar Wi-Fi'si alohida bo'lsin.
+
+O'rnatuvchini yig'ish: `bash deploy/windows/yigish.sh` (Linux, `nsis` kerak). Har o'zgarishda u GitHub Actions'da haqiqiy Windows'da sinaladi (`deploy/windows/sinov.ps1`).
+
+### Internetdagi serverga o'rnatish
 
 Ubuntu 22.04 yoki yangiroq server, kamida 2 GB xotira. Demo ma'lumot va demo parollar tushmaydi: baza bo'sh, bitta admin bo'ladi.
 
 ```sh
 git clone https://github.com/ziyoxoja23/med-soft.git && cd med-soft
 sudo bash deploy/ornatish.sh klinika.uz     # domen avval shu server IP manziliga yo'naltirilgan bo'lsin
-sudo bash deploy/ornatish.sh                # yoki klinika ichidagi kompyuter: faqat ichki tarmoq, HTTPS siz
+sudo bash deploy/ornatish.sh                # yoki klinika ichidagi Linux kompyuter: faqat ichki tarmoq, HTTPS siz
 ```
 
 Skript Docker'ni, dasturni va HTTPS'ni sozlaydi, oxirida manzil va admin parolini yozadi. Kirgach, bosh sahifadagi "Klinikani sozlash" qadamlarini bajaring. Internetda 80 va 443 portlari ochiq bo'lsin.

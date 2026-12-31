@@ -5,7 +5,7 @@ if (-not $env:CI) { throw 'Faqat sinov kompyuterida' }
 $Exe = (Resolve-Path $Exe).Path; $base = "$env:ProgramData\MedSoft"; $app = "$env:ProgramFiles\MedSoft"; $said = "$env:TEMP\natija.txt"
 function Check($name, $ok) { if (-not $ok) { Write-Host "::error::XATO: $name"; if (Test-Path "$base\jurnal.txt") { Get-Content "$base\jurnal.txt" -Tail 20 }; exit 1 }; Write-Host "OK $name"; $script:done += "$name; " }
 function Install { $p = Start-Process $Exe -ArgumentList "/S /NATIJA=$said" -PassThru; Check "o'rnatuvchi tugadi" ($p.WaitForExit(240000)); Check "o'rnatuvchi kodi 0 ($($p.ExitCode))" ($p.ExitCode -eq 0); Get-Content $said }
-function Login($url, $password) { try { $r = Invoke-WebRequest "$url/api/login" -Method Post -ContentType 'application/json' -Body (@{ login = 'admin'; password = $password } | ConvertTo-Json) -UseBasicParsing -SessionVariable s; $script:web = $s; $r.StatusCode } catch { Write-Host "login: $($_.Exception.Message)"; [int]$_.Exception.Response.StatusCode } }
+function Login($url, $password) { try { $r = Invoke-WebRequest "$url/api/login" -Method Post -ContentType 'application/json' -Body (@{ login = 'admin'; password = "$password" } | ConvertTo-Json) -UseBasicParsing -SessionVariable s; $script:web = $s; $r.StatusCode } catch { Write-Host "login: $($_.Exception.Message)"; [int]$_.Exception.Response.StatusCode } }
 function Health($url) { try { (Invoke-RestMethod "$url/api/health" -TimeoutSec 3).ok } catch { $false } }
 function Node { Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$app\node.exe" } }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Ban, Banknote, CalendarCheck, CalendarClock, CalendarDays, CalendarHeart, CalendarPlus, ChevronLeft, ChevronRight, Clock, FileText, Play, Plus, Receipt, Syringe, UserPlus, UserRound, Wallet } from 'lucide-react'
+import { Ban, Banknote, Check, CalendarCheck, CalendarClock, CalendarDays, CalendarHeart, CalendarPlus, ChevronLeft, ChevronRight, Clock, FileText, Play, Plus, Receipt, Syringe, UserPlus, UserRound, Wallet } from 'lucide-react'
 import { METHODS, ROUTES } from '../../core/schema.js'
 import { addDays, today } from '../../core/time.js'
 import { Bars, Donut } from '../charts.jsx'
@@ -29,6 +29,14 @@ const CARDS = {
   income: ['Daromad', Wallet], cash: ['Naqd tushum', Banknote], payments: ["To'lovlar", Receipt], expense: ['Chiqim', Wallet],
 }
 const TONES = ['blue', 'orange', 'cyan', 'teal']
+const SETUP = [['clinic', 'Klinika nomi va telefonini yozing', 'Chek va varaqalarda chiqadi'], ['rooms', "Xona va palatalarni qo'shing", 'Doktorni xonaga biriktirish uchun kerak'], ['staff', 'Xodimlarga login bering', 'Kamida bitta doktor va bitta hamshira'], ['services', 'Xizmat narxlarini kiriting', 'Narxini yozib, holatini "Faol" qiling']]
+// Yangi klinika: birinchi qadamlar bajarilguncha bosh sahifada turadi.
+function Setup() {
+  const { data } = useData('setup.steps')
+  if (!data) return null
+  return <Card title="Klinikani sozlash" className="setup"><ol>{SETUP.map(([key, title, note], i) => <li key={key}><Link to={`/settings/${key}`} className={data[key] ? 'done' : ''}><i aria-hidden>{data[key] ? <Check size={16} /> : i + 1}</i><span><b>{title}</b><small>{data[key] ? 'Bajarildi' : note}</small></span><ChevronRight size={18} aria-hidden /></Link></li>)}</ol></Card>
+}
+
 const Trends = () => {
   const { data } = useData('stats.cards')
   return <div className="stats">{(data ?? []).map((c, i) => <TrendCard key={c.key} icon={CARDS[c.key][1]} label={CARDS[c.key][0]} tone={TONES[i]} value={c.money ? `${short(c.value)}${Math.abs(c.value) < 1000 ? ` ${currency()}` : ''}` : num(c.value)} change={c.change} series={c.series} good={['cancelled', 'expense'].includes(c.key) ? -1 : 1} />)}</div>
@@ -77,6 +85,7 @@ function Management() {
     <>
       <PageHead title="Bosh sahifa"><DateRange value={range} onChange={setRange} />{admin && <Button icon={Plus} onClick={() => setAdding({})}>Yangi qabul</Button>}</PageHead>
       {!full && <Sections items={sectionsOf(user.role)} />}
+      <Setup />
       <Trends />
       <Loaded state={state}>{(s) => <>
         <div className="grid-main"><div>

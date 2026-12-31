@@ -53,16 +53,33 @@ Ishlab chiqishda ikki terminal: `DEMO=1 npm run dev:server` va `npm run dev`.
 | `ADMIN_PASSWORD` | Birinchi admin paroli. Berilmasa, tasodifiy parol konsolga yoziladi |
 | `ELEVENLABS_API_KEY` | Ovozli eslatma kaliti. Berilmasa, ismni qurilmaning o'z ovozi o'qiydi |
 | `ELEVENLABS_VOICE_ID` | Ovoz, odatda o'zbekcha ayol ovozi (Guli) |
+| `BACKUP_DIR` | Kunlik zaxira papkasi, odatda baza yonidagi `backup/` |
 | `TRUST_PROXY` | nginx yoki boshqa proksi ortida bo'lsa `1` |
 
 O'zgaruvchilarni `.env` fayliga yozish mumkin, u gitga tushmaydi.
 
-Docker: `docker build -t med-soft . && docker run -p 3000:3000 -v med-data:/data -e ADMIN_PASSWORD=... med-soft`
+### Haqiqiy klinikaga o'rnatish
+
+Ubuntu 22.04 yoki yangiroq server, kamida 2 GB xotira. Demo ma'lumot va demo parollar tushmaydi: baza bo'sh, bitta admin bo'ladi.
+
+```sh
+git clone https://github.com/ziyoxoja23/med-soft.git && cd med-soft
+sudo bash deploy/ornatish.sh klinika.uz     # domen avval shu server IP manziliga yo'naltirilgan bo'lsin
+sudo bash deploy/ornatish.sh                # yoki klinika ichidagi kompyuter: faqat ichki tarmoq, HTTPS siz
+```
+
+Skript Docker'ni, dasturni va HTTPS'ni sozlaydi, oxirida manzil va admin parolini yozadi. Kirgach, bosh sahifadagi "Klinikani sozlash" qadamlarini bajaring. Internetda 80 va 443 portlari ochiq bo'lsin.
+HTTPS siz (ichki tarmoqda) sayt ishlaydi, lekin iPhone'ga o'rnatish va ilova yopiq turgandagi eslatma ishlamaydi.
+
+- **Yangilash:** `git pull && sudo bash deploy/ornatish.sh`
+- **Sozlamalar:** `deploy/.env` (pastdagi jadval), keyin skript qayta ishga tushiriladi.
+- **Zaxira:** har kuni `deploy/backup/` ga baza va hujjatlar tushadi, 14 kunlik turadi. Holati admin panelidagi "Tizim holati" da. Server buzilsa ham qolishi uchun bu papkadan boshqa joyga nusxa oling.
+- **Tiklash:** `deploy/` ichida `sudo docker compose stop app`, `backup/med-soft-SANA.db` ni `data/med-soft.db` o'rniga, `backup/files/` ni `data/files/` ga ko'chiring (`data/med-soft.db-wal` va `-shm` qolgan bo'lsa, oldin olib qo'ying), `sudo chown -R 1000:1000 data`, `sudo docker compose start app`.
 
 Internetga faqat HTTPS orqali chiqaring. Jonli yangilanish `/api/live` manzilida WebSocket orqali ishlaydi: nginx uchun shu manzilga `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host $host;` yozing. nginx ortida bo'lsa, hujjat yuklash uchun `client_max_body_size 32m;` yozing.
 
-Bemor hujjatlari (rentgen, tahlil) baza yonidagi `files/` papkada turadi (odatda `data/files/`). Admin panelidagi zaxira nusxaga
-fayllarning o'zi kirmaydi, shuning uchun `data/` papkasidan ham nusxa oling.
+Bemor hujjatlari (rentgen, tahlil) baza yonidagi `files/` papkada turadi (odatda `data/files/`). Admin panelidan yuklab olinadigan zaxiraga
+fayllarning o'zi kirmaydi, kunlik avtomatik zaxiraga esa kiradi.
 
 ## Sinov versiyasi
 

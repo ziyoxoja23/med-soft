@@ -303,3 +303,8 @@ summary { list-style: none; } summary::-webkit-details-marker { display: none; }
 @media (max-width: 1360px) { .mini-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
 @media (max-width: 1180px) { .quick { gap: 14px; } .grid-3 { gap: 16px; } }
 @media (max-width: 640px) { .quick { grid-template-columns: minmax(0, 1fr); gap: 10px; } .boxed { margin: 0; } .page-head .month-picker { width: 100%; justify-content: space-between; } .pay-actions .btn { flex: 1 1 46%; } .month-state .actions { width: 100%; } .month-state .actions .btn { flex: 1; } .scroll-y.flat { margin: 0 -16px -16px; } .figure { padding: 12px; } .mini-stats { gap: 12px; } }
+
+/* Yangi klinikani sozlash qadamlari */
+.setup { margin-bottom: 20px; } .setup ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.setup a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; } .setup a:hover { border-color: var(--primary); } .setup span { flex: 1; min-width: 0; } .setup b, .setup small { display: block; } .setup b { font-weight: 600; } .setup small { color: var(--muted); }
+.setup i { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-style: normal; font-weight: 600; } .setup .done i { background: #e5f6ec; color: #17803d; } .setup .done b { color: var(--muted); font-weight: 500; }

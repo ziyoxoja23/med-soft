@@ -1211,6 +1211,13 @@ export function createApi({ store, auth, info = () => ({}), changed = () => {} }
       }
     }, true],
 
+    // Yangi klinikada birinchi qadamlar. Hammasi bajarilsa, null qaytadi va karta yo'qoladi.
+    'setup.steps': [['admin', 'ceo'], () => {
+      const set = Object.fromEntries(store.all('settings').map((s) => [s.key, s.value]))
+      const steps = { clinic: !!(set.clinicName && set.phone), rooms: store.count('wards') > 0, staff: byRole('doctor').length > 0 && byRole('nurse').length > 0, services: store.all('services').some((s) => s.active) }
+      return Object.values(steps).every(Boolean) ? null : steps
+    }],
+
     // ---- Dasturchi paneli ----
     'admin.system': [['admin'], () => ({
       ...info(), time: now(), sessions: store.all('sessions').filter((s) => s.expiresAt > now()).length,

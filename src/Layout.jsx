@@ -218,7 +218,7 @@ export default function Layout() {
       {webapp ? <AppRail /> : <aside className="sidebar">
         <div className="brand"><Link to="/"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Med Soft</span></Link><button type="button" className="collapse" onClick={collapse} aria-label={narrow ? 'Menyuni yoyish' : "Menyuni yig'ish"}><ArrowLeft size={14} /></button></div>
         <div className="side-scroll">
-          <div className="clinic"><span aria-hidden><HeartPulse size={20} /></span><div><b>{settings.clinicName ?? ' '}</b><small>{settings.address}</small></div><ChevronsUpDown size={15} aria-hidden /></div>
+          <div className="clinic"><span aria-hidden><HeartPulse size={20} /></span><div><b>{settings.clinicName || 'Med Soft'}</b><small>{settings.address}</small></div><ChevronsUpDown size={15} aria-hidden /></div>
           <nav>{NAV.map(([group, items]) => {
             const mine = items.filter(([to, , , roles]) => (!roles || roles.includes(user.role)) && !(books && to === '/'))
             const links = mine.map(([to, Icon, label, , , subs]) => (subs

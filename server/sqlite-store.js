@@ -61,6 +61,7 @@ export function createSqliteStore(file) {
   let depth = 0
 
   return {
+    copyTo: (path) => db.prepare('VACUUM INTO ?').run(path), // ish to'xtamasdan to'liq nusxa
     close: () => db.close(),
     transaction(fn) {
       if (depth) return fn()

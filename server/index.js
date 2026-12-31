@@ -10,12 +10,15 @@ import { auth } from './auth.js'
 import { createSqliteStore } from './sqlite-store.js'
 import { createVoice } from './voice.js'
 import { createPush } from './push.js'
+import { createBackup } from './backup.js'
 
 const root = resolve(import.meta.dirname, '..')
 const dbFile = resolve(root, process.env.DB_FILE ?? 'data/med-soft.db')
 const port = Number(process.env.PORT ?? 3000)
 const store = createSqliteStore(dbFile)
 const voice = createVoice({ dir: resolve(dirname(dbFile), 'voice') })
+const filesDir = resolve(dirname(dbFile), 'files')
+const backup = createBackup({ store, filesDir, dir: resolve(process.env.BACKUP_DIR || resolve(dirname(dbFile), 'backup')) })
 const startedAt = Date.now()
 
 if (!store.count('users')) {
@@ -33,7 +36,7 @@ const live = createLive({ allowed: (cookie) => api.allowed(readCookie({ headers:
 const api = createApi({
   store, auth, changed: () => { live.changed(); push.soon() },
   info: () => ({
-    mode: 'server', screens: live.count(), dhp: dhpHost, voice: voice.status(), node: process.version, uptime: Math.round((Date.now() - startedAt) / 1000),
+    mode: 'server', screens: live.count(), dhp: dhpHost, voice: voice.status(), backup: backup.status(), node: process.version, uptime: Math.round((Date.now() - startedAt) / 1000),
     memoryMb: Math.round(process.memoryUsage().rss / 1048576), dbKb: Math.round(statSync(dbFile).size / 1024),
   }),
 })
@@ -48,8 +51,8 @@ async function prepareVoices() {
     for (const name of api.soonNames()) await voice.clip(name, 'uz')
   } catch (error) { console.error(error) } finally { preparing = false }
 }
-const timer = setInterval(() => { try { api.tick() } catch (error) { console.error(error) } push.run(); prepareVoices() }, 20e3)
-const server = createApp({ api, distDir: resolve(root, 'dist'), filesDir: resolve(dirname(dbFile), 'files'), voice, live, push }).listen(port, () => console.log(`med-soft: http://localhost:${port}`))
+const timer = setInterval(() => { try { api.tick() } catch (error) { console.error(error) } push.run(); prepareVoices(); backup.run() }, 20e3)
+const server = createApp({ api, distDir: resolve(root, 'dist'), filesDir, voice, live, push }).listen(port, () => console.log(`med-soft: http://localhost:${port}`))
 live.attach(server)
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

@@ -1,0 +1,2 @@
+import{at as e}from"./ui-BIwXEEha.js";var t=e=>{let t=String(e??``);return`"${(/^[=+\-@\t\r]/.test(t)&&!/^[+-][\d ()-]+$/.test(t)?`'${t}`:t).replaceAll(`"`,`""`)}"`};function n(n,r,i){let a=URL.createObjectURL(new Blob([`﻿`+[r.map(e),...i].map(e=>e.map(t).join(`;`)).join(`\r
+`)],{type:`text/csv;charset=utf-8`}));Object.assign(document.createElement(`a`),{href:a,download:`${n}.csv`}).click(),setTimeout(()=>URL.revokeObjectURL(a),1e3)}export{n as t};

@@ -4,3 +4,6 @@ data/
 .env
 *.log
 mobile/build/
+deploy/.env
+deploy/data/
+deploy/backup/

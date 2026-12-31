@@ -4,3 +4,6 @@ docs
 data
 .git
 .env
+deploy
+mobile
+test

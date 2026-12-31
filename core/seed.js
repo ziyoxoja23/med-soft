@@ -8,12 +8,12 @@ const SERVICES = [
   ['Biokimyoviy qon tahlili', 'lab', 95000, 'biochem'], ['Qalqonsimon bez gormonlari', 'lab', 140000, 'thyroid'], ['Koagulogramma', 'lab', 70000, 'coagulation'],
 ]
 
-// Yangi klinika uchun: bitta admin, sozlamalar va xizmatlar namunasi.
+// Yangi klinika uchun: bitta admin, sozlamalar va xizmat nomlari. Narx o'ylab topilmaydi: admin yozib, "Faol" qilmaguncha xizmat hisobga chiqmaydi.
 export function seedBase(store, auth, adminPassword) {
   store.transaction(() => {
     store.insert('users', { name: 'Administrator', login: 'admin', passHash: auth.hash(adminPassword), role: 'admin', specialty: '', room: '', phone: '', price: 0, active: true, createdAt: now() })
-    for (const [name, category, price, panel = 'free'] of SERVICES) store.insert('services', { name, category, price, panel, active: true })
-    for (const [key, value] of [['clinicName', 'Med Soft klinikasi'], ['phone', ''], ['address', '']]) store.insert('settings', { key, value })
+    for (const [name, category, , panel = 'free'] of SERVICES) store.insert('services', { name, category, price: 0, panel, active: false })
+    for (const [key, value] of [['clinicName', ''], ['phone', ''], ['address', '']]) store.insert('settings', { key, value })
   })
 }
 

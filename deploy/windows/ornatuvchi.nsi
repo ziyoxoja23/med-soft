@@ -126,8 +126,8 @@ Function Tayyor
   !insertmacro MUI_HEADER_TEXT "Tayyor, Med Soft ishlayapti" "Shu ma'lumotlarni yozib oling yoki oynani rasmga oling"
   nsDialogs::Create 1018
   Pop $0
-  !insertmacro Qator 2 "Havola (xodimlar uchun):" "$Sayt"
-  !insertmacro Qator 20 "Doktor va hamshira ilovasi:" "$Sayt/ilova"
+  !insertmacro Qator 2 "Sayt havolasi:" "$Sayt"
+  !insertmacro Qator 20 "Ilova havolasi:" "$Sayt/ilova"
   ${If} $Parol != ""
     !insertmacro Qator 38 "Login:" "admin"
     !insertmacro Qator 56 "Parol:" "$Parol"
@@ -135,13 +135,15 @@ Function Tayyor
     ${NSD_CreateLabel} 0 40u 100% 20u "Dastur yangilandi. Baza, login va parollar avvalgidek qoldi."
     Pop $0
   ${EndIf}
-  ${NSD_CreateLabel} 0 76u 100% 34u "Havolani klinika tarmog'iga (Wi-Fi yoki kabel) ulangan istalgan kompyuter yoki telefon brauzerida oching. Bu kompyuter doim yoniq tursin. Parol keyin ko'rsatilmaydi, unutilsa, Boshlash menyusidagi $\"Admin parolini tiklash$\" yordam beradi."
+  ${NSD_CreateLabel} 0 74u 100% 44u "Havolani klinika tarmog'iga (Wi-Fi yoki kabel) ulangan istalgan kompyuter yoki telefon brauzerida oching. Bu kompyuter doim yoniq tursin. Parol keyin ko'rsatilmaydi, unutilsa, Boshlash menyusidagi $\"Admin parolini tiklash$\" yordam beradi."
   Pop $0
-  ${NSD_CreateCheckbox} 0 114u 100% 12u "Yopilganda saytni ochish"
+  ${NSD_CreateCheckbox} 0 122u 100% 12u "Yopilganda saytni ochish"
   Pop $Ochish
   ${NSD_Check} $Ochish
   GetDlgItem $0 $HWNDPARENT 1
   SendMessage $0 ${WM_SETTEXT} 0 "STR:Tugatish"
+  GetDlgItem $0 $HWNDPARENT 2
+  EnableWindow $0 0
   GetDlgItem $0 $HWNDPARENT 3
   EnableWindow $0 0
   nsDialogs::Show

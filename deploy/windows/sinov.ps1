@@ -62,7 +62,7 @@ public static class Oyna {
     EnumChildWindows(top, (h, p) => {
       if (!IsWindowVisible(h)) return true;
       var c = new StringBuilder(64); GetClassName(h, c, 64); var s = new StringBuilder(4000); SendMessage(h, 0x0D, (IntPtr)4000, s);
-      if (s.Length == 0) return true;
+      if (s.ToString().Trim().Length == 0) return true;
       R r; GetWindowRect(h, out r); int w = r.r - r.l, k = r.b - r.t; var need = new R { r = w };
       var dc = GetDC(h); SelectObject(dc, SendMessage(h, 0x31, IntPtr.Zero, IntPtr.Zero));
       DrawText(dc, s.ToString(), -1, ref need, 0x410u);

@@ -39,14 +39,48 @@ Check 'eski parol ishlamaydi' ((Login $here $password) -eq 401)
 $again = Install
 Check "yangilashda parol o'zgarmaydi" ((-not $again[2]) -and (Login $here $new) -eq 200)
 
-# Oynalar ko'rinishi (rasm)
-try {
-  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-  New-Item -ItemType Directory -Force rasm | Out-Null
-  $shot = { param($n) $a = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $a.Width, $a.Height; [Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size); $m.Save("$PWD\rasm\$n.png") }
-  $ui = Start-Process $Exe -PassThru; Start-Sleep 4; $keys = New-Object -ComObject WScript.Shell
-  [void]$keys.AppActivate($ui.Id); & $shot 1; $keys.SendKeys('{ENTER}'); Start-Sleep 25; & $shot 2; $ui | Stop-Process -Force -ErrorAction SilentlyContinue
-} catch { Write-Host "rasm olinmadi: $_" }
+# O'rnatuvchi oynalari: tugma bosib o'tiladi, har bir yozuv o'z joyiga sig'ishi o'lchanadi
+Add-Type -ReferencedAssemblies System.Drawing @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class Oyna {
+  [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; }
+  delegate bool F(IntPtr h, IntPtr p);
+  [DllImport("user32")] static extern bool EnumChildWindows(IntPtr h, F f, IntPtr p);
+  [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, StringBuilder l);
+  [DllImport("user32")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int DrawText(IntPtr dc, string s, int n, ref R r, uint f);
+  [DllImport("user32")] static extern IntPtr GetDC(IntPtr h);
+  [DllImport("gdi32")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+  [DllImport("user32")] static extern IntPtr GetDlgItem(IntPtr h, int id);
+  [DllImport("user32")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+  public static void Keyingi(IntPtr h) { PostMessage(GetDlgItem(h, 1), 0x00F5, IntPtr.Zero, IntPtr.Zero); }
+  public static string[] Yozuvlar(IntPtr top) {
+    var rows = new List<string>();
+    EnumChildWindows(top, (h, p) => {
+      if (!IsWindowVisible(h)) return true;
+      var c = new StringBuilder(64); GetClassName(h, c, 64); var s = new StringBuilder(4000); SendMessage(h, 0x0D, (IntPtr)4000, s);
+      if (s.Length == 0) return true;
+      R r; GetWindowRect(h, out r); int w = r.r - r.l, k = r.b - r.t; var need = new R { r = w };
+      var dc = GetDC(h); SelectObject(dc, SendMessage(h, 0x31, IntPtr.Zero, IntPtr.Zero));
+      DrawText(dc, s.ToString(), -1, ref need, 0x410u);
+      rows.Add((need.b > k + 2 || need.r > w ? "SIGMAYDI " : "sigadi ") + c + " " + w + "x" + k + " kerak " + need.r + "x" + need.b + " | " + s.ToString().Replace("\r", "").Replace("\n", " / "));
+      return true;
+    }, IntPtr.Zero);
+    return rows.ToArray();
+  }
+}
+'@
+$ui = Start-Process $Exe -PassThru
+for ($i = 0; $i -lt 20 -and $ui.MainWindowHandle -eq 0; $i++) { Start-Sleep 1; $ui.Refresh() }
+$first = [Oyna]::Yozuvlar($ui.MainWindowHandle); $first; [Oyna]::Keyingi($ui.MainWindowHandle); $last = @()
+for ($i = 0; $i -lt 60 -and -not ($last -match 'Tugatish'); $i++) { Start-Sleep 1; $last = [Oyna]::Yozuvlar($ui.MainWindowHandle) }
+$last
+Check 'oxirgi oyna chiqdi' ([bool]($last -match 'Tugatish'))
+Check "yozuvlar oynaga sig'adi" (-not (($first + $last) -match '^SIGMAYDI'))
+$ui | Stop-Process -Force
 
 for ($i = 0; $i -lt 60 -and -not (Health $here); $i++) { Start-Sleep 1 }
 Start-Process "$app\ochirish.exe" -ArgumentList '/S' -Wait

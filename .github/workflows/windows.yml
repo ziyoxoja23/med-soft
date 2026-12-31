@@ -28,6 +28,3 @@ jobs:
         with: { name: MedSoft-Ornatish }
       - shell: powershell
         run: .\deploy\windows\sinov.ps1 .\MedSoft-Ornatish.exe
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "rasm-${{ matrix.os }}", path: rasm, if-no-files-found: ignore, retention-days: 7 }

@@ -10,6 +10,9 @@ Name "Med Soft"
 OutFile "${CHIQISH}"
 InstallDir "$PROGRAMFILES64\MedSoft"
 RequestExecutionLevel admin
+ManifestDPIAware true
+AutoCloseWindow true ; parol oynasi "Oldinga" bosilishini kutmaydi
+BrandingText " "
 SetCompressor /SOLID lzma
 VIProductVersion "${VERSIYA}.0"
 VIAddVersionKey "ProductName" "Med Soft"
@@ -25,13 +28,19 @@ VIAddVersionKey "LegalCopyright" "Med Soft"
 !define MUI_ABORTWARNING
 
 !define MUI_WELCOMEPAGE_TITLE "Med Soft'ni o'rnatish"
-!define MUI_WELCOMEPAGE_TEXT "Dastur shu kompyuterga o'rnatiladi. Boshqa kompyuter va telefonlarga hech narsa o'rnatilmaydi: ular klinika tarmog'idan havola orqali kiradi.$\r$\n$\r$\nO'rnatuvchi quyidagilarni o'zi qiladi:$\r$\n- dasturni kompyuter yonganda ishga tushadigan qiladi$\r$\n- klinika tarmog'idan kirishga ruxsat beradi$\r$\n- kompyuter rozetkada turganda uxlab qolishini o'chiradi$\r$\n$\r$\nBu 1-2 daqiqa oladi. Davom etish uchun $\"O'rnatish$\" ni bosing."
+!define MUI_WELCOMEPAGE_TEXT "Dastur faqat shu kompyuterga o'rnatiladi. Boshqa kompyuter va telefonlar klinika tarmog'idan havola orqali kiradi.$\r$\n$\r$\nO'rnatuvchining o'zi:$\r$\n- dasturni kompyuter yonganda ishga tushadigan qiladi$\r$\n- klinika tarmog'idan kirishga ruxsat beradi$\r$\n- rozetkadagi kompyuter uxlab qolishini o'chiradi$\r$\n$\r$\nBu 1-2 daqiqa oladi."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 Page custom Tayyor TayyorChiqish
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Uzbek"
+; NSIS'ning o'zbekcha tarjimasida xato va buzilgan harflar bor
+MiscButtonText "< Orqaga" "Keyingi >" "Bekor" "Yopish"
+InstallButtonText "O'rnatish"
+UninstallButtonText "O'chirish"
+DetailsButtonText "Batafsil"
+CompletedText "Tayyor"
 
 Var Natija
 Var Sayt

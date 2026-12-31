@@ -1698,4 +1698,6 @@ export const DICTIONARY = {
   "Oxirgi nusxa": ["Последняя копия", "Last backup"],
   "Baza va hujjatlar har kuni serverning o'zida saqlanadi, oxirgi 14 kunlik nusxa turadi. Server buzilsa ham yo'qolmasligi uchun papkadan boshqa joyga ham nusxa oling.": ["База и документы копируются на сервере каждый день, хранятся копии за 14 дней. Копируйте папку и в другое место, чтобы не потерять данные при поломке сервера.", "The database and documents are backed up on the server every day and kept for 14 days. Copy the folder elsewhere too, so nothing is lost if the server fails."],
   "Hali olinmagan": ["Ещё не создана", "Not created yet"],
+  "Xodimlar kiradigan manzil": ["Адрес для сотрудников", "Address for staff"],
+  "Klinika tarmog'iga ulangan kompyuter yoki telefon brauzerida ochiladi. Manzil o'zgarib turmasligi uchun routerda shu kompyuterga doimiy IP bering.": ["Открывается в браузере компьютера или телефона, подключённого к сети клиники. Чтобы адрес не менялся, закрепите за этим компьютером постоянный IP в роутере.", "Opens in the browser of any computer or phone on the clinic network. To keep the address from changing, give this computer a fixed IP in the router."],
 }

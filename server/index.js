@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { statSync } from 'node:fs'
+import { networkInterfaces } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { HELLO, createApi } from '../core/api.js'
 import { seedBase, seedDemo } from '../core/seed.js'
@@ -32,11 +33,15 @@ if (!store.count('users')) {
   }
 }
 
+// Klinika kompyuterida (Windows): xodimlar kiradigan manzil. Router uni o'zgartirsa, yangisi admin panelida ko'rinadi.
+const addresses = () => (process.platform !== 'win32' ? undefined : Object.values(networkInterfaces()).flat()
+  .filter((x) => x.family === 'IPv4' && !x.internal && !x.address.startsWith('169.254.')).map((x) => `http://${x.address}${port === 80 ? '' : `:${port}`}`))
+
 const live = createLive({ allowed: (cookie) => api.allowed(readCookie({ headers: { cookie } })) })
 const api = createApi({
   store, auth, changed: () => { live.changed(); push.soon() },
   info: () => ({
-    mode: 'server', screens: live.count(), dhp: dhpHost, voice: voice.status(), backup: backup.status(), node: process.version, uptime: Math.round((Date.now() - startedAt) / 1000),
+    mode: 'server', addresses: addresses(), screens: live.count(), dhp: dhpHost, voice: voice.status(), backup: backup.status(), node: process.version, uptime: Math.round((Date.now() - startedAt) / 1000),
     memoryMb: Math.round(process.memoryUsage().rss / 1048576), dbKb: Math.round(statSync(dbFile).size / 1024),
   }),
 })

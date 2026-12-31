@@ -1,0 +1,33 @@
+# Windows o'rnatuvchisini yig'ib, haqiqiy Windows'da o'rnatib tekshiradi
+name: Windows
+on:
+  workflow_dispatch:
+  push:
+    paths: [deploy/windows/**, .github/workflows/windows.yml]
+permissions: { contents: read }
+jobs:
+  yigish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis && npm ci --no-audit --no-fund
+      - run: bash deploy/windows/yigish.sh data/MedSoft-Ornatish.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: MedSoft-Ornatish, path: data/MedSoft-Ornatish.exe, compression-level: 0, retention-days: 7 }
+  sinash:
+    needs: yigish
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: MedSoft-Ornatish }
+      - shell: powershell
+        run: .\deploy\windows\sinov.ps1 .\MedSoft-Ornatish.exe
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "rasm-${{ matrix.os }}", path: rasm, if-no-files-found: ignore, retention-days: 7 }
